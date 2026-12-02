@@ -13,10 +13,10 @@
     "typecheck": "tsc -p . && tsc -p tests"
   },
   "dependencies": {
-    "ws": "^8.18.3"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
-    "@types/node": "^24.10.1",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.1"
   },
   "engines": {
