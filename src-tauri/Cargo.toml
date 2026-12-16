@@ -48,4 +48,4 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "
 # The Windows webview's own settings (browser shortcuts off in release builds: see lib.rs).
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows-core = "0.62"
+windows-core = "0.101"
