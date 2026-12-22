@@ -171,6 +171,62 @@ export function parseJoinSecret(secret: string): { server: string; code: string 
   }
 }
 
+/** A party's invite as a line to send a friend: who reads it understands it, and the game does too. */
+export const partyInvite = (server: string, code: string) => `Join my Soundwave party: ${joinSecret(server, code)}`;
+/** The party named somewhere in a pasted text (partyInvite, or a chat message around it), or null. */
+export function parsePartyInvite(text: string): { server: string; code: string } | null {
+  const found = /\b([A-Z0-9]{5}) +(https?:\/\/[^\s<>"]+)/.exec(text);
+  return found && parseJoinSecret(`${found[1]} ${found[2].replace(/[.,;:!?)]+$/, '')}`);
+}
+
+/** What a text typed or pasted as the way onto a server is, read before anything is sent. */
+export type WayIn =
+  | { kind: 'recovery' | 'invite'; server: string; code: string }
+  | { kind: 'party'; server: string; code: string }
+  /** A party's code alone, which says nothing of its server. */
+  | { kind: 'code'; code: string }
+  | { kind: 'address'; server: string };
+export function readWayIn(text: string): WayIn | null {
+  const recovery = parseRecovery(text);
+  if (recovery) return { kind: 'recovery', ...recovery };
+  const invite = parseInvite(text);
+  if (invite) return { kind: 'invite', server: invite.server, code: invite.invite };
+  const party = parsePartyInvite(text);
+  if (party) return { kind: 'party', ...party };
+  if (/^\s*[A-Z0-9]{5}\s*$/.test(text)) return { kind: 'code', code: text.trim() };
+  try {
+    return { kind: 'address', server: serverAddress(text) };
+  } catch {
+    return null;
+  }
+}
+
+/** The servers the player has been on, newest first, so going back to one takes a press. */
+export interface KnownServer {
+  server: string;
+  name: string;
+}
+const KNOWN_KEY = 'soundwave.servers';
+const KNOWN_MAX = 4;
+export function knownServers(): KnownServer[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? '[]');
+    if (!Array.isArray(list)) return [];
+    return list.filter((k): k is KnownServer => typeof k?.server === 'string' && typeof k?.name === 'string').slice(0, KNOWN_MAX);
+  } catch {
+    return [];
+  }
+}
+function keepServers(list: KnownServer[]) {
+  try {
+    localStorage.setItem(KNOWN_KEY, JSON.stringify(list.slice(0, KNOWN_MAX)));
+  } catch {
+    /* no storage: the address is typed again */
+  }
+}
+/** Takes a server off the list. */
+export const dropServer = (server: string) => keepServers(knownServers().filter((k) => k.server !== server));
+
 /**
  * An invite in any of the shapes it reaches the game: a server's join page
  * (https://play.example.com/join?invite=…), a soundwave://join?server=…&invite=… link, or the
@@ -423,6 +479,12 @@ class OnlineClient {
     this.refreshToken = s.refresh;
     this.save();
     this.set({ account: s.user, error: null, signedOut: false });
+    const { server, info } = this.state;
+    if (server) {
+      const known = knownServers();
+      const name = info?.name ?? known.find((k) => k.server === server)?.name ?? server.replace(/^https?:\/\//, '');
+      keepServers([{ server, name }, ...known.filter((k) => k.server !== server)]);
+    }
     return true;
   }
 
@@ -538,7 +600,7 @@ class OnlineClient {
     this.set({ signedOut: false });
   }
 
-  /** Signs out and forgets the server: another one is signed in to as usual. */
+  /** Signs out and lets go of the server (it stays among the known ones): another is signed in to as usual. */
   forget() {
     this.signOut();
     this.out = false;

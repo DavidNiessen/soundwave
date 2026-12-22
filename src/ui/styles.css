@@ -714,7 +714,7 @@ img.cover {
 }
 /* The ground the menus stand on, over the live stage: matte and dark, with light falling on it in
    soft-edged blocks. Where the stage itself is what the screen is about (choosing a stage, the
-   player's look, a party, the graphics settings), it thins out to a shade. */
+   player's look, a party), it thins out to a shade. */
 .veil {
   --patch: rgb(190 175 235 / 0.04);
   position: absolute;
@@ -729,7 +729,7 @@ img.cover {
     var(--night);
   transition: opacity 0.4s ease;
 }
-.menu:is(.on-party, .on-settings) .veil,
+.menu.on-party .veil,
 .menu:has(.home-body:is([data-tab='stage'], [data-tab='online'])) .veil {
   opacity: 0.72;
 }
@@ -2816,37 +2816,6 @@ input.text {
 }
 .detail-range .num {
   font-size: 2rem;
-}
-.option-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin-top: 0.3rem;
-}
-.option {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  width: 100%;
-  text-align: left;
-  padding: 0.55rem 0.9rem;
-  border-radius: var(--r-s);
-  color: var(--ink-2);
-  transition:
-    background 0.16s,
-    color 0.16s;
-}
-.option-help {
-  font-size: 0.92rem;
-  line-height: 1.4;
-}
-.option.on {
-  background: var(--lit);
-  color: var(--lit-ink);
-}
-:root[data-input='mouse'] .option:not(.on):hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.1);
-  color: var(--ink);
 }
 
 /* ------------------------------------------------------------------------------------------- */
@@ -7984,14 +7953,6 @@ a.btn {
 /* ------------------------------------------------------------------------------------------- */
 /* Playing together                                                                             */
 
-.party-center {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-}
 .party-row {
   display: flex;
   flex-wrap: wrap;
@@ -8042,11 +8003,6 @@ a.btn {
 .won {
   color: var(--focus);
   font-weight: 700;
-}
-.party-note {
-  max-width: 60ch;
-  text-align: center;
-  font-size: 0.9rem;
 }
 .party-error {
   display: flex;
@@ -8104,18 +8060,6 @@ a.btn {
 }
 
 /* Signing in: the server first, then you. */
-.party-server {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
-  border-radius: var(--r-m);
-  background: var(--well);
-}
-.party-server .song-text {
-  flex: 1;
-  min-width: 0;
-}
 
 /* Signed in, in no party: the party tiles, as the main menu's, and the account below them. */
 /* Centred in the screen, as one block no wider than the main menu's tiles. */
@@ -8139,162 +8083,9 @@ a.btn {
   max-width: 82rem;
   margin: 0 auto;
 }
-/* Signing in: one card in the middle, the server first and then you. */
-.party-connect {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  padding-bottom: clamp(1rem, 4vh, 3rem);
-}
-/* Centred by its margins, not justify-content: a card taller than the screen then scrolls from its top. */
-.party-connect > :first-child,
-.party-home > :first-child {
-  margin-top: auto;
-}
-.party-connect > :last-child,
-.party-home > :last-child {
-  margin-bottom: auto;
-}
-.connect-card {
-  flex: none;
-  width: min(100%, 32rem);
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: clamp(1.1rem, 2.4vw, 1.8rem);
-  border-radius: var(--r-l);
-  background: var(--panel);
-  animation: rise-in 0.45s var(--ease) backwards;
-}
-.connect-steps {
-  display: flex;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.connect-steps li {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 3px solid var(--line);
-  color: var(--ink-3);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.85rem;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-.connect-steps li.on {
-  color: var(--ink);
-  border-color: var(--act-text);
-}
-.connect-steps li.done {
-  color: var(--ok);
-  border-color: var(--ok);
-}
-.connect-steps .num {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  background: var(--well);
-  font-size: 0.85rem;
-}
-.connect-steps li.on .num {
-  background: var(--act);
-  color: var(--act-ink);
-}
-.connect-steps li.done .num {
-  background: var(--ok);
-  color: var(--night);
-}
-.connect-steps .num svg {
-  width: 1rem;
-  height: 1rem;
-}
-.connect-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  animation: fade-in 0.25s var(--ease);
-}
-.connect-title {
-  font-size: clamp(1.4rem, 2.2vw, 2rem);
-  font-weight: 700;
-  text-transform: uppercase;
-  line-height: 1;
-}
-/* A field with its icon inside, as one well. */
-.connect-input {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: calc(var(--target) + 0.25rem);
-  padding: 0 0.9rem;
-  border-radius: var(--r-m);
-  background: var(--well);
-  transition:
-    background 0.18s,
-    box-shadow 0.18s;
-}
-/* The game's focus ring goes round the whole field (data-ring-box), not the bare input inside it. */
-.connect-input:focus-within {
-  background: var(--well);
-}
-.connect-input svg {
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
-  color: var(--ink-3);
-}
-.connect-form .meta-field {
-  gap: 0.3rem;
-}
-.connect-input {
-  align-items: stretch;
-}
-.connect-input svg {
-  align-self: center;
-}
-/* The input fills the field's height, so its letters are never cut at the top or bottom. */
-.meta-field .connect-input input {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  padding: 0.55rem 0.2rem;
-  line-height: 1.4;
-  background: transparent;
-}
-.meta-field .connect-input input:focus {
-  background: transparent;
-}
-.connect-input:has(input[aria-invalid='true']) {
-  box-shadow: inset 0 0 0 2px #ffc98a;
-}
 .meta-field > .warn,
 .meta-field > .dim:last-child:not(:first-child) {
   font-size: 0.85rem;
-}
-.connect-go {
-  justify-content: center;
-  min-height: 3.2rem;
-  font-size: 1.1rem;
-}
-.connect-note {
-  font-size: 0.92rem;
-}
-.connect-card .party-error {
-  margin: 0;
 }
 .spin {
   animation: spin 0.9s linear infinite;
@@ -13043,15 +12834,7 @@ a.btn {
   }
 }
 
-/* Signing in through the browser (Connect, PartyScreen.tsx): the way in, and waiting for it. */
-.connect-browser {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-.connect-browser .hint {
-  margin: 0 0 0.2rem;
-}
+/* Waiting for a server. */
 .connect-wait {
   display: flex;
   align-items: center;
@@ -13067,243 +12850,6 @@ a.btn {
   width: 1.2rem;
   height: 1.2rem;
   color: var(--act-text);
-}
-
-/* The Online tab signed out (OnlinePanel.tsx, SignedOut): the whole page, the way in on the left
-   with the address typed right there, what playing online brings on the right. */
-.online-panel.signed-out {
-  flex: 1;
-}
-.online-landing {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 1fr);
-  gap: clamp(1.2rem, 3.5vw, 4rem);
-  align-items: center;
-  padding-bottom: 1rem;
-}
-.landing-hero {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(0.8rem, 1.8vh, 1.2rem);
-  max-width: 40rem;
-  animation: rise-in 0.4s var(--ease) backwards;
-}
-.landing-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--act-text);
-  font-size: 0.85rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-.landing-eyebrow svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-.landing-title {
-  margin: 0;
-  font-size: clamp(2.6rem, 6vw, 5.4rem);
-  font-weight: 700;
-  text-transform: uppercase;
-  line-height: 0.92;
-}
-.landing-lead {
-  margin: 0;
-  max-width: 34rem;
-  color: var(--ink-2);
-  font-size: clamp(1rem, 1.15vw, 1.15rem);
-  line-height: 1.5;
-}
-/* The address and Connect, as one bar. */
-.landing-connect,
-.landing-back {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 0.6rem;
-  margin-top: 0.4rem;
-}
-.landing-field {
-  flex: 1 1 18rem;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-height: calc(var(--target) + 0.5rem);
-  padding: 0 1rem;
-  border-radius: var(--r-m);
-  background: var(--panel-solid);
-  box-shadow: inset 0 0 0 1.5px var(--glass-edge);
-  color: var(--ink-2);
-}
-.landing-field:focus-within {
-  box-shadow: inset 0 0 0 2px var(--act);
-}
-.landing-field svg {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-}
-.landing-field input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--ink);
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-.landing-go {
-  min-height: calc(var(--target) + 0.5rem);
-  padding-inline: 1.4rem;
-}
-.landing-server {
-  flex: 1 1 16rem;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.6rem 1rem;
-  border-radius: var(--r-m);
-  background: var(--panel-solid);
-  box-shadow: inset 0 0 0 1.5px var(--glass-edge);
-}
-.landing-server-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.landing-server-name {
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.landing-small {
-  margin: 0;
-  color: var(--ink-3);
-  font-size: 0.9rem;
-}
-.landing-small code {
-  padding: 0.05rem 0.35rem;
-  border-radius: 0.35rem;
-  background: var(--well);
-  color: var(--ink-2);
-}
-/* What playing online brings, and running a server of one's own. */
-.landing-side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  min-width: 0;
-}
-.landing-features {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.landing-feature,
-.landing-own {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--r-l);
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--glass-edge);
-  animation:
-    tile-rise 0.5s var(--ease-soft) backwards,
-    tile-fade 0.25s ease-out backwards;
-  animation-delay: calc(var(--i, 0) * 60ms + 80ms);
-}
-.landing-feature-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.8rem;
-  height: 2.8rem;
-  border-radius: var(--r-m);
-  background: linear-gradient(135deg, rgb(123 77 255 / 0.55), rgb(123 77 255 / 0.4));
-  color: #fff;
-}
-.landing-feature-icon svg {
-  width: 1.35rem;
-  height: 1.35rem;
-}
-.landing-feature-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-.landing-feature-title {
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-}
-.landing-feature-cap {
-  color: var(--ink-2);
-  font-size: 0.9rem;
-  line-height: 1.35;
-}
-.landing-own {
-  --i: 4;
-  width: 100%;
-  margin-top: 0.3rem;
-  color: var(--ink);
-  text-align: left;
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--line);
-  border: 0;
-  transition: background 0.15s;
-}
-.landing-own:hover {
-  background: rgb(255 255 255 / 0.06);
-}
-.landing-own .landing-feature-icon {
-  background: var(--well);
-  color: var(--ink-2);
-}
-.landing-own-out {
-  flex: none;
-  width: 1.1rem;
-  height: 1.1rem;
-  color: var(--ink-3);
-}
-@media (max-width: 1000px) {
-  .online-landing {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-}
-/* A short window (720px and under): the five cards beside the way in tighten so the last one,
-   Run your own server, is not cut off by the action bar. */
-@media (max-height: 820px) and (min-width: 1001px) {
-  .landing-side,
-  .landing-features {
-    gap: 0.4rem;
-  }
-  .landing-feature,
-  .landing-own {
-    padding: 0.55rem 0.9rem;
-  }
-  .landing-feature-icon {
-    width: 2.4rem;
-    height: 2.4rem;
-  }
-  .landing-feature-cap {
-    font-size: 0.86rem;
-    line-height: 1.3;
-  }
 }
 
 /* Your stages, then the templates: two groups in one row that runs sideways. */
@@ -15193,4 +14739,895 @@ button.color-own {
 .replay-dock {
   --glyph: #0b0a0f;
   --glyph-ink: #fff;
+}
+
+/* ------------------------------------------------------------------------------------------- */
+/* Headliner: the settings                                                                      */
+
+/* The sections in a row, each setting on a card of its own under them, and what the highlighted
+   one does on a poster of the band. */
+.set-search {
+  flex: 0 1 22rem;
+  background: var(--raised-dark);
+}
+.set-tabs {
+  flex: none;
+  padding-bottom: 0.8rem;
+}
+.set-tabs .tab-row {
+  gap: 0.35rem;
+  padding: 0;
+  background: none;
+}
+.set-tabs .tab {
+  height: 2.9rem;
+  padding: 0 0.9rem;
+  color: var(--ink);
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+}
+.set-tabs .tab-label,
+.set-tabs .tab.on .tab-label {
+  display: inline;
+  animation: none;
+}
+.set-tabs .sel {
+  background: var(--act);
+}
+:root[data-input='mouse'] .set-tabs .tab:not(.on):hover {
+  background: rgb(255 255 255 / 0.07);
+}
+.settings-body {
+  grid-template-columns: minmax(0, 2.2fr) minmax(17rem, 1fr);
+  gap: 0.75rem;
+}
+.set-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  scroll-padding-block: 4rem;
+  border-radius: var(--r-l);
+  background: none;
+  box-shadow: none;
+}
+.set-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.set-heading {
+  margin: 1.1rem 0.25rem 0.25rem;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.set-section:first-child .set-heading {
+  margin-top: 0.4rem;
+}
+/* A setting, on a card of its own; the highlighted one is white paper with its choices in violet. */
+.set-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-height: 3.5rem;
+  padding: 0.3rem 0.5rem 0.3rem 1rem;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.055);
+  color: var(--ink);
+  transition:
+    background 0.12s ease,
+    opacity 0.2s;
+}
+.set-row.active,
+.set-row.is-focus {
+  --ink: #0b0a0f;
+  --ink-2: #514c5e;
+  --ink-3: #6a6478;
+  background: #fff;
+  color: var(--ink);
+}
+.set-label,
+.set-row.active .set-label {
+  flex: 1 1 11rem;
+  color: inherit;
+  font-size: 1.1rem;
+}
+/* A setting that is not as the game came. */
+.set-changed {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.55rem;
+  border-radius: 50%;
+  background: var(--act-text);
+  vertical-align: 0.12em;
+}
+.set-row.active .set-changed {
+  background: var(--act);
+}
+.set-row .set-control,
+:root[data-input='touch'] .set-row .set-control {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+.set-row .set-control.info {
+  flex: 0 1 auto;
+  padding-right: 0.6rem;
+  font-weight: 600;
+}
+.set-row .set-help {
+  flex: 1 0 100%;
+  max-width: none;
+}
+
+/* A few choices, all in view. */
+.set-row.choice .set-control.seg {
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 0.07);
+}
+.set-row.choice.active .set-control.seg {
+  background: #e9e4f5;
+}
+.seg-btn {
+  flex: 1 0 auto;
+  min-height: 2.35rem;
+  padding: 0 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+:root[data-input='touch'] .seg-btn {
+  min-height: 2.75rem;
+}
+.seg-btn.on {
+  background: var(--act);
+  color: #fff;
+}
+:root[data-input='mouse'] .seg-btn:not(.on, :disabled):hover {
+  background: rgb(123 77 255 / 0.2);
+}
+
+/* On or off. */
+.switch-word {
+  font-weight: 700;
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 3.6rem;
+  height: 2.1rem;
+  margin: 0 0.35rem;
+  border-radius: 1.05rem;
+  background: #8f889f;
+  transition: background 0.16s ease;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  left: 0.25rem;
+  top: 0.25rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.16s var(--ease-out);
+}
+.switch.on {
+  background: var(--act-hi);
+}
+.switch.on::after {
+  transform: translateX(1.5rem);
+}
+
+/* An amount: a line with a knob, the number beside it. */
+.set-row.slider .set-control {
+  flex: 0 1 24rem;
+}
+.set-bar,
+:root[data-input='touch'] .set-bar {
+  flex: 1;
+  min-width: 6rem;
+  height: 2.75rem;
+  margin: 0 0.55rem;
+  overflow: visible;
+  background: none;
+}
+.set-bar::before,
+.set-bar-fill {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 0.2rem) 0 auto;
+  height: 0.4rem;
+  border-radius: 0.2rem;
+  background: #8f889f;
+}
+.set-bar-fill {
+  background: var(--act-hi);
+}
+.set-bar-knob {
+  position: absolute;
+  left: calc(var(--p, 0) * 100%);
+  top: 50%;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: -0.575rem;
+  border-radius: 50%;
+  background: var(--act-hi);
+}
+.set-bar-value {
+  display: block;
+  flex: none;
+  height: auto;
+  min-width: 4.2rem;
+  padding-right: 0.5rem;
+  font-size: 1.1rem;
+  text-align: right;
+}
+/* Dragging does it with a mouse and the arrows with a keyboard; a finger gets the exact steps too. */
+.set-row.slider .step {
+  display: none;
+}
+:root[data-input='touch'] .set-row.slider .step {
+  display: grid;
+}
+.step,
+.set-row.active .step,
+:root[data-input='touch'] .step {
+  flex: none;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.08);
+  opacity: 1;
+}
+.set-row.active .step {
+  background: #e9e4f5;
+}
+.set-row.active .step:disabled,
+.step:disabled,
+:root[data-input='touch'] .step:disabled {
+  opacity: 0.35;
+}
+.set-row.choice .set-value {
+  width: 11rem;
+}
+
+.set-row .btn {
+  min-height: 2.85rem;
+  padding: 0 1.1rem;
+  border-radius: 0.75rem;
+  background: var(--act);
+  color: #fff;
+  text-transform: none;
+}
+:root[data-input='mouse'] .set-row .btn:not(:disabled):hover {
+  background: var(--act-hi);
+}
+.set-row .btn.danger,
+:root[data-input='mouse'] .set-row .btn.danger:not(:disabled):hover {
+  background: #fbe4e8;
+  color: #b31f3a;
+}
+.set-row .btn:disabled {
+  background: #8f889f;
+  color: #fff;
+}
+.set-row input.text {
+  min-height: 2.85rem;
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 0.09);
+}
+.set-row.active input.text {
+  background: #e9e4f5;
+  caret-color: var(--act);
+}
+.pill.warn {
+  background: rgb(255 201 138 / 0.18);
+  color: #ffc98a;
+}
+.set-row.active .pill {
+  background: #e9e4f5;
+  color: #0b0a0f;
+}
+.set-row.active .pill.ready {
+  background: #cdf3dc;
+  color: #0a5a30;
+}
+.set-row.active .pill:is(.warn, .error) {
+  background: #ffe9cc;
+  color: #7a4200;
+}
+
+/* Keys: flat caps. A lane's cap is ringed in the lane's colour. */
+.set-row .keycap {
+  min-width: 3.1rem;
+  height: 2.85rem;
+  border-radius: 0.65rem;
+  background: #373142;
+  color: #fff;
+  box-shadow: none;
+}
+.set-row .keycap:is(.lane-0, .lane-1, .lane-2, .lane-3, .lane-4) {
+  box-shadow: inset 0 0 0 2px var(--lane);
+}
+.set-row.active .keycap {
+  --ink-2: #c9c4d6;
+  background: #0b0a0f;
+}
+.set-row .keycap.listening {
+  background: var(--act);
+}
+
+.set-none {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1rem 0.25rem;
+  color: var(--ink-2);
+}
+.set-none-title {
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* What the highlighted setting does; the figure gives way to long help. */
+.set-detail {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.set-detail.poster:hover {
+  transform: none !important;
+}
+.set-detail-text {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+}
+.set-detail .detail-card {
+  gap: 0.7rem;
+  padding: 1.5rem 1.6rem;
+  background: none;
+  box-shadow: none;
+  font-weight: 600;
+}
+.set-detail .panel-title {
+  font-size: clamp(1.6rem, 2.6vw, 2.4rem);
+  line-height: 0.96;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.set-detail .detail-card :is(p, .dim) {
+  color: #fff;
+}
+.set-detail-art {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  container: set-art / size;
+}
+.set-detail-art .figure {
+  top: 4%;
+  height: 122%;
+  animation: fade-in 0.2s var(--ease-out);
+}
+@container set-art (max-height: 9rem) {
+  .set-detail-art .figure {
+    display: none;
+  }
+}
+
+/* Where the list is narrow, a setting's control takes a line of its own; a switch stays beside its name. */
+@container set-list (max-width: 31rem) {
+  .set-row {
+    padding: 0.6rem 0.7rem 0.6rem 0.9rem;
+  }
+  .set-row:is(.slider, .choice:not([role='switch'])) .set-control {
+    flex: 1 1 100%;
+  }
+  .set-row[role='switch'] .set-label {
+    flex: 1 1 0;
+  }
+  .seg-btn {
+    padding: 0 0.45rem;
+  }
+}
+@media (max-width: 1000px) {
+  /* The sections run sideways, and fade out where there are more. */
+  .set-tabs .tab-row {
+    padding-right: 2.5rem;
+    scroll-padding-inline: 3rem;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent);
+  }
+}
+@media (max-width: 900px) {
+  .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-detail {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .settings-head {
+    flex-wrap: nowrap;
+  }
+  .set-search {
+    flex: 1 1 0;
+  }
+  .set-tabs > :is(.keycap-hint, .hint-glyph) {
+    display: none;
+  }
+  .set-tabs .tab,
+  .set-tabs .tab.on {
+    flex: none;
+    padding: 0 0.8rem;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------- */
+/* Headliner: the way onto a server (WayIn.tsx)                                                 */
+
+.online-panel.signed-out {
+  flex: 1;
+  min-height: 0;
+}
+.page.way-page > .page-head {
+  padding-bottom: 0.8rem;
+}
+.way {
+  flex: 1;
+  min-height: 0;
+  max-height: 46rem;
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(17rem, 1fr);
+  gap: 0.65rem;
+}
+.way-poster:hover {
+  transform: none !important;
+}
+.way-poster .figure {
+  left: auto;
+  right: -13%;
+  top: 6%;
+  height: 112%;
+  transform: none !important;
+}
+/* Two of them are wide: smaller, so they stand beside the words and not behind them. */
+.way-poster .figure[data-who='duo'] {
+  top: 32%;
+  right: -7%;
+  height: 76%;
+}
+.way-poster .grooves {
+  left: auto;
+  right: -22%;
+  top: -12%;
+  width: 95%;
+}
+.way-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+  width: min(60%, 38rem);
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: clamp(1rem, 2.2vw, 2.2rem);
+}
+.way-title {
+  font-size: clamp(1.9rem, 3.6vw, 3.8rem);
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.way-lead {
+  max-width: 34ch;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.way-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+  width: 100%;
+}
+.way-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+}
+.way-label {
+  font-weight: 700;
+}
+.way-bar,
+.way-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* The field is white paper on the violet, so it is the first thing seen. */
+.way-input {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: calc(var(--target) + 0.25rem);
+  padding: 0 0.4rem 0 0.9rem;
+  border-radius: var(--r-m);
+  background: #fff;
+  color: var(--lit-ink);
+}
+.way-bar > .way-input {
+  flex: 1 1 15rem;
+}
+.way-input svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.way-input input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--lit-ink);
+  caret-color: var(--act);
+  font-size: 1.05rem;
+  font-weight: 700;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.way-input input::placeholder {
+  color: #6a6478;
+  font-weight: 500;
+  opacity: 1;
+}
+.way-in-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  justify-content: center;
+  padding: 0 0.6rem;
+  border-radius: var(--r-s);
+  background: #e9e5f3;
+  color: var(--lit-ink);
+  font-weight: 700;
+}
+.way-text .btn {
+  min-height: calc(var(--target) + 0.25rem);
+  background: rgb(11 10 15 / 0.28);
+  color: #fff;
+}
+.way-text .btn.way-go {
+  background: var(--raised-dark);
+  padding-inline: 1.2rem;
+}
+:root[data-input='mouse'] .way-text .btn:not(:disabled):hover {
+  background: rgb(11 10 15 / 0.45);
+}
+:root[data-input='mouse'] .way-text .btn.way-go:not(:disabled):hover {
+  background: #0b0a0f;
+}
+.way-read {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: rgb(255 255 255 / 0.92);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.way-read svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.way-read.warn {
+  color: #ffe2bd;
+  font-weight: 700;
+}
+.way-problem {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--r-m);
+  background: #fff;
+  color: #a3112b;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.way .connect-wait {
+  background: rgb(11 10 15 / 0.28);
+}
+.way .connect-wait svg {
+  color: #fff;
+}
+.way-server {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+.way-server-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.way-known {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+}
+.way-known ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+}
+.way-known li {
+  display: flex;
+  max-width: 100%;
+  border-radius: var(--r-m);
+  background: rgb(11 10 15 / 0.28);
+}
+.way-known-go {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: var(--target);
+  padding: 0.3rem 0.3rem 0.3rem 0.9rem;
+  border-radius: var(--r-m);
+  line-height: 1.2;
+}
+.way-known :is(.way-known-name, .way-known-host) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.way-known-name {
+  font-weight: 700;
+}
+.way-known-host {
+  font-size: 0.85rem;
+}
+.way-known-drop {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  border-radius: var(--r-m);
+}
+.way-known-drop svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.way-side {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.way-steps,
+.way-features {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  border-radius: var(--r-l);
+}
+/* The steps are a white card, like the seats and the scores: the one being taken is violet. */
+.way-steps {
+  gap: 0.2rem;
+  padding: 0.6rem;
+  background: linear-gradient(200deg, #d3cde2, #fff 62%);
+  color: var(--lit-ink);
+}
+.way-steps li {
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.7rem;
+  border-radius: var(--r-m);
+}
+.way-steps li.on {
+  background: var(--act);
+  color: #fff;
+}
+.way-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--r-s);
+  background: var(--lit-ink);
+  color: #fff;
+  font-weight: 700;
+}
+.way-num svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.way-steps li.on .way-num {
+  background: #fff;
+  color: var(--lit-ink);
+}
+.way-step-title,
+.way-step-text {
+  display: block;
+}
+.way-step-title {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.way-step-text {
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+.way-features {
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--panel);
+}
+.way-features li {
+  display: flex;
+  gap: 0.8rem;
+}
+.way-features svg {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-top: 0.1rem;
+  color: var(--act-text);
+}
+:is(.way-features, .way-own) .way-step-text {
+  color: var(--ink-2);
+}
+.way-own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--r-l);
+  background: var(--panel);
+  text-align: left;
+  transition: background 0.16s ease;
+}
+:root[data-input='mouse'] .way-own:hover {
+  background: var(--raised);
+}
+.way-own svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.way-note {
+  padding: 0 0.3rem;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.way-note b {
+  color: var(--ink);
+}
+
+.party-copy {
+  align-self: flex-start;
+  margin-top: 0.5rem;
+}
+.seats.full .party-copy {
+  align-self: center;
+  margin: 0 0 0 auto;
+}
+
+@media (max-width: 900px) {
+  .way {
+    max-height: none;
+    overflow: hidden auto;
+    border-radius: var(--r-l);
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+  }
+  .way-text {
+    width: min(100%, 34rem);
+    max-height: none;
+  }
+  .way-side {
+    overflow: visible;
+  }
+}
+@media (max-width: 640px) {
+  .way-poster .figure {
+    display: none;
+  }
+}
+
+/* The way in stands on bright ground with dark ink, and violet is what goes on. */
+.poster.way-poster,
+:root[data-input='mouse'] .poster.way-poster:hover {
+  background:
+    radial-gradient(62% 86% at 20% 50%, #fff 18%, rgb(255 255 255 / 0.55) 52%, transparent 82%),
+    linear-gradient(200deg, #6b3ff2, #cdbbff 78%);
+  color: var(--lit-ink);
+}
+.poster.way-poster::before {
+  opacity: 0;
+}
+.way-title {
+  font-size: clamp(2.2rem, 5vw, 5.4rem);
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+}
+.way-label {
+  color: #514c5e;
+}
+.way-input {
+  box-shadow: inset 0 0 0 2px #cfc6e4;
+}
+.way-text .btn:not(.way-go),
+.way-known li {
+  background: var(--raised-dark);
+  color: #fff;
+}
+.way-text .btn.way-go {
+  background: var(--act);
+}
+:root[data-input='mouse'] .way-text .btn:not(:disabled, .way-go):hover {
+  background: #34303f;
+}
+:root[data-input='mouse'] .way-text .btn.way-go:not(:disabled):hover {
+  background: var(--act-hi);
+}
+.way-read {
+  color: #514c5e;
+  font-weight: 600;
+}
+.way-read.warn {
+  color: #8a3b00;
+}
+.way-problem {
+  background: #fbe4e8;
+}
+.way .connect-wait {
+  background: #e9e4f5;
+}
+.way .connect-wait svg {
+  color: var(--act);
+}
+
+.home-body[data-tab='online'] {
+  overflow-x: hidden;
 }

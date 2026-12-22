@@ -1,18 +1,4 @@
-import {
-  Globe,
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  Command as CommandIcon,
-  Gamepad2,
-  Hand,
-  Monitor,
-  RotateCcw,
-  SlidersHorizontal,
-  Target,
-  Volume2,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw, Search, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { stemModel, type ModelStatus } from '../analysis/separation/model';
 import type { AnalysisDevice } from '../analysis/separation/support';
@@ -44,7 +30,9 @@ import { Calibration } from './Calibration';
 import { Dialog } from './Dialog';
 import { IdentityDialog } from './IdentityDialog';
 import { identity as identityStore, type IdentityState } from '../net/identity';
+import { findSettings } from './findSettings';
 import { ICON_STROKE } from './icons';
+import { Figure, Grooves, type Who } from './MatchArt';
 import { deleteAllReplays } from '../storage/db';
 import { REPLAY_LIMIT } from '../storage/replays';
 import { useLibraryBackup, type LibraryBackup } from './LibraryBackup';
@@ -70,6 +58,7 @@ function updateButton(u: UpdateStatus, upToDate: boolean): string {
   }
 }
 import { useSlide } from './useSlide';
+import { useStageCovered } from './useStageCovered';
 import { notify } from './notify';
 import {
   AREAS,
@@ -96,19 +85,32 @@ interface Props {
   inSong?: boolean;
   /** Every saved replay was deleted from here. */
   onReplaysDeleted?(): void;
+  /** Goes to the main menu's Online tab (absent over a paused song, which it would leave). */
+  onOnline?(): void;
 }
 
 type Tab = 'video' | 'audio' | 'game' | 'controller' | 'touch' | 'shortcuts' | 'online' | 'advanced';
-const TABS: [Tab, string, LucideIcon][] = [
-  ['video', 'Video', Monitor],
-  ['audio', 'Audio', Volume2],
-  ['game', 'Gameplay', Target],
-  ['controller', 'Controller', Gamepad2],
-  ['touch', 'Touch', Hand],
-  ['shortcuts', 'Shortcuts', CommandIcon],
-  ['online', 'Online', Globe],
-  ['advanced', 'Advanced', SlidersHorizontal],
+const TABS: [Tab, string][] = [
+  ['video', 'Video'],
+  ['audio', 'Audio'],
+  ['game', 'Gameplay'],
+  ['controller', 'Controller'],
+  ['touch', 'Touch'],
+  ['shortcuts', 'Shortcuts'],
+  ['online', 'Online'],
+  ['advanced', 'Advanced'],
 ];
+/** Who stands under each section's explanations. */
+const TAB_FIGURE: Record<Tab, Who> = {
+  video: 'band',
+  audio: 'vocals',
+  game: 'lead',
+  controller: 'bass',
+  touch: 'drums',
+  shortcuts: 'lead',
+  online: 'duo',
+  advanced: 'drums',
+};
 const TAB_KEY = 'soundwave.settings-tab';
 
 type KeyGroup = 'keys4' | 'keys5' | 'overdriveKey';
@@ -159,9 +161,19 @@ export type Row =
   | (Base & { kind: 'keys'; caps: Cap[]; /** One cap per lane, not a key, a button and a mouse button. */ lanes?: boolean })
   | (Base & { kind: 'text'; value: string; set(v: string): void; note?: ReactNode })
   | (Base & { kind: 'info'; body: ReactNode });
-interface Section {
+export interface Section {
   title: string;
   rows: Row[];
+}
+
+/** Stage options that follow the Quality preset: they differ from the defaults whenever it does. */
+const FOLLOWS_QUALITY = new Set(['resolution', 'dynamicResolution', 'fpsCap', 'antialias', 'glow', 'crowd', 'beams', 'lights', 'effects']);
+
+/** How a setting's value reads. */
+function valueText(row: Row): string {
+  if (row.kind === 'slider') return row.format(row.value);
+  if (row.kind === 'choice') return row.options.find((o) => o.value === row.value)?.label ?? '';
+  return '';
 }
 
 function loadTab(): Tab {
@@ -201,8 +213,12 @@ const PRESET_LABEL: Record<Exclude<GraphicsPreset, 'auto' | 'custom'>, string> =
 };
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-export function SettingsScreen({ settings, model, device, onChange, onBack, inSong = false, onReplaysDeleted }: Props) {
+export function SettingsScreen({ settings, model, device, onChange, onBack, inSong = false, onReplaysDeleted, onOnline }: Props) {
   const [tab, setTabState] = useState<Tab>(loadTab);
+  /** What is looked for: with something here, the list holds the settings found on every tab. */
+  const [query, setQuery] = useState('');
+  const searching = !!query.trim();
+  const searchField = useRef<HTMLInputElement>(null);
   const [binding, setBinding] = useState<Binding | null>(null);
   const [calibrating, setCalibrating] = useState(false);
   /** Asking whether to put the open tab's settings back to their defaults. */
@@ -234,10 +250,13 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
   const set = (patch: Partial<Settings>) => onChange({ ...settingsRef.current, ...patch });
   const hints = useHints(settings);
   const snap = usePads();
+  // Plain ground, so the settings are all there is to look at; a paused song stays in view behind.
+  useStageCovered(!inSong);
 
   const setTab = (t: Tab) => {
     setTurn(TABS.findIndex(([id]) => id === t) >= TABS.findIndex(([id]) => id === tabRef.current) ? 'fwd' : 'back');
     setTabState(t);
+    setQuery('');
     setBinding(null);
     setActiveId(null);
     try {
@@ -380,7 +399,7 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
   const ps5 = snap.pads.some((p) => p.family === 'ps5');
   const [haptics, setHaptics] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!ps5 || tab !== 'controller') return setHaptics(null);
+    if (!ps5 || (tab !== 'controller' && !searching)) return setHaptics(null);
     let live = true;
     const check = () => void dualSenseHaptics().then((ok) => live && setHaptics(ok));
     check();
@@ -389,13 +408,13 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
       live = false;
       clearInterval(timer);
     };
-  }, [ps5, tab]);
+  }, [ps5, tab, searching]);
 
   // A PlayStation controller's light bar can be set by the desktop app over USB; say which it is.
   const playstation = snap.pads.some((p) => p.family === 'ps5' || p.family === 'ps4');
   const [lights, setLights] = useState<LightPad[] | null>(null);
   useEffect(() => {
-    if (!playstation || tab !== 'controller') return setLights(null);
+    if (!playstation || (tab !== 'controller' && !searching)) return setLights(null);
     let live = true;
     const check = () => void lightPads().then((found) => live && setLights(found));
     check();
@@ -404,13 +423,13 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
       live = false;
       clearInterval(timer);
     };
-  }, [playstation, tab]);
+  }, [playstation, tab, searching]);
 
   // The audio outputs, kept current while the Audio tab is open (plugging one in changes the list).
   const [outputs, setOutputs] = useState<OutputList>({ devices: [], listed: false });
   const [outputsRefused, setOutputsRefused] = useState(false);
   useEffect(() => {
-    if (tab !== 'audio' || !canPickOutput()) return;
+    if ((tab !== 'audio' && !searching) || !canPickOutput()) return;
     let live = true;
     const load = () => void listOutputs().then((o) => live && setOutputs(o));
     load();
@@ -419,7 +438,7 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
       live = false;
       navigator.mediaDevices.removeEventListener('devicechange', load);
     };
-  }, [tab]);
+  }, [tab, searching]);
   const askOutputs = async () => {
     const ok = await allowOutputList();
     setOutputsRefused(!ok);
@@ -436,12 +455,7 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
     set(patch);
   };
 
-  useActions([
-    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: onBack },
-    { id: 'reset', label: 'Restore defaults', icon: RotateCcw, ...keysOf('settings.reset'), run: () => setAskReset(true) },
-  ]);
-
-  const sections = buildSections(tab, {
+  const ctx: Ctx = {
     settings,
     set,
     binding,
@@ -463,53 +477,125 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
     askOutputs: () => void askOutputs(),
     identity: me,
     openIdentity: setIdentityDialog,
-  });
+    onOnline,
+  };
+  const everyTab = (c: Ctx) =>
+    TABS.flatMap(([id, label]) =>
+      buildSections(id, c).map((sec) => ({ ...sec, title: sec.title === label ? label : `${label} · ${sec.title}` })),
+    );
+  const build = (c: Ctx) => (searching ? everyTab(c) : buildSections(tab, c));
+  const sections = searching ? findSettings(build(ctx), query) : build(ctx);
   const rows = sections.flatMap((s) => s.rows);
   const active = rows.find((r) => r.id === activeId) ?? rows[0];
-  const tabRow = useSlide<HTMLDivElement>(tab);
+
+  // The same rows with the settings the game came with say what each one's default is.
+  const defaults = new Map(
+    build({ ...ctx, settings: DEFAULT_SETTINGS })
+      .flatMap((sec) => sec.rows)
+      .map((r) => [r.id, r]),
+  );
+  /** A setting's default, where the player has it another way (null otherwise). */
+  const changedFrom = (row: Row): Row | null => {
+    const def = defaults.get(row.id);
+    if (!def || FOLLOWS_QUALITY.has(row.id)) return null;
+    if (row.kind === 'choice' && def.kind === 'choice') return row.value === def.value ? null : def;
+    if (row.kind === 'slider' && def.kind === 'slider') return Math.abs(row.value - def.value) < row.step / 2 ? null : def;
+    return null;
+  };
+  const activeDefault = active && !active.disabled ? changedFrom(active) : null;
+  const resetActive = () => {
+    if (!active || !activeDefault) return;
+    playSfx('toggle-off');
+    if (active.kind === 'choice' && activeDefault.kind === 'choice') active.set(activeDefault.value);
+    else if (active.kind === 'slider' && activeDefault.kind === 'slider') active.set(activeDefault.value);
+  };
+
+  useActions([
+    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: () => (searching ? leaveSearch() : onBack()) },
+    { id: 'search', label: 'Search', icon: Search, ...keysOf('settings.search'), bar: false, run: () => searchField.current?.focus() },
+    ...(activeDefault
+      ? [
+          {
+            id: 'reset-one',
+            label: `Back to ${valueText(activeDefault)}`,
+            icon: Undo2,
+            ...keysOf('settings.resetOne'),
+            sfx: 'none' as const,
+            run: resetActive,
+          },
+        ]
+      : []),
+    // Found settings come from several tabs: there is no one tab to put back.
+    ...(searching
+      ? []
+      : [{ id: 'reset', label: 'Restore defaults', icon: RotateCcw, ...keysOf('settings.reset'), run: () => setAskReset(true) }]),
+  ]);
+  /** Back from the settings found to the tab that was open. */
+  const leaveSearch = () => {
+    setQuery('');
+    setActiveId(null);
+    searchField.current?.blur();
+  };
+  const tabRow = useSlide<HTMLDivElement>(searching ? '' : tab);
   const tabName = TABS.find(([id]) => id === tab)![1];
 
   return (
     <div className="page settings">
       <header className="page-head settings-head">
         <h1 className="page-title">Settings</h1>
-        <p className="head-count tab-name" aria-hidden>
-          {tabName}
-        </p>
-        <div className="tabs">
-          <Hint {...keysOf('menus.tabPrev')} {...hints} />
-          <div className="tab-row slide" role="tablist" aria-label="Settings sections" ref={tabRow} data-nav-group="tabs">
-            <span className="sel" aria-hidden />
-            {TABS.map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls="settings-panel"
-                aria-label={label}
-                title={label}
-                data-on={tab === id}
-                className={`tab ${tab === id ? 'on' : ''}`}
-                onClick={() => setTab(id)}
-              >
-                <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                <span className="tab-label">{label}</span>
-              </button>
-            ))}
-          </div>
-          <Hint {...keysOf('menus.tabNext')} {...hints} />
-        </div>
+        <label className="search set-search" data-ring-box>
+          <Search strokeWidth={ICON_STROKE} aria-hidden />
+          <input
+            ref={searchField}
+            type="search"
+            value={query}
+            placeholder="Search all settings"
+            aria-label="Search all settings"
+            spellCheck={false}
+            enterKeyHint="search"
+            onChange={(e) => (setQuery(e.target.value), setActiveId(null))}
+          />
+          {query ? (
+            <button type="button" className="icon-btn small" aria-label="Clear search" onClick={leaveSearch}>
+              <X strokeWidth={ICON_STROKE} />
+            </button>
+          ) : (
+            <Hint {...keysOf('settings.search')} {...hints} />
+          )}
+        </label>
       </header>
+
+      <div className="tabs set-tabs">
+        <Hint {...keysOf('menus.tabPrev')} {...hints} />
+        <div className="tab-row slide" role="tablist" aria-label="Settings sections" ref={tabRow} data-nav-group="tabs">
+          <span className="sel" aria-hidden />
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls="settings-panel"
+              data-on={tab === id && !searching}
+              className={`tab ${tab === id && !searching ? 'on' : ''}`}
+              onClick={() => setTab(id)}
+            >
+              <span className="tab-label">{label}</span>
+            </button>
+          ))}
+        </div>
+        <Hint {...keysOf('menus.tabNext')} {...hints} />
+      </div>
 
       <div className="settings-body">
         <div
           className={`set-list ${turn}`}
-          key={tab}
+          key={searching ? 'found' : tab}
           id="settings-panel"
           role="tabpanel"
-          aria-labelledby={`tab-${tab}`}
+          aria-labelledby={searching ? undefined : `tab-${tab}`}
+          aria-label={searching ? 'Settings found' : undefined}
           data-nav-group="settings"
         >
           {sections.map((sec) => (
@@ -522,14 +608,30 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
                   active={active?.id === row.id}
                   first={sec === sections[0] && i === 0}
                   touch={hints.mode === 'touch'}
+                  changed={!!changedFrom(row)}
                   onActive={() => setActiveId(row.id)}
                 />
               ))}
             </section>
           ))}
+          {searching && !sections.length && (
+            <div className="set-none">
+              <p className="set-none-title">No setting matches “{query.trim()}”</p>
+              <p>Try one word, like volume, speed or rumble.</p>
+              <button type="button" className="btn small" onClick={leaveSearch}>
+                Show every setting
+              </button>
+            </div>
+          )}
         </div>
-        <aside className="set-detail" aria-live="polite">
-          {active && <Detail row={active} key={active.id} />}
+        <aside className="set-detail poster lit">
+          <Grooves />
+          <div className="set-detail-text" aria-live="polite">
+            {active && <Detail row={active} from={activeDefault} key={active.id} />}
+          </div>
+          <div className="set-detail-art" key={tab} aria-hidden>
+            <Figure who={TAB_FIGURE[tab]} />
+          </div>
         </aside>
       </div>
 
@@ -629,6 +731,7 @@ interface Ctx {
   /** The player's identity (null before it is made), and the dialogs that back it up and bring it back. */
   identity: IdentityState | null;
   openIdentity(kind: 'export' | 'import'): void;
+  onOnline?(): void;
 }
 
 function buildSections(tab: Tab, c: Ctx): Section[] {
@@ -782,7 +885,7 @@ function buildSections(tab: Tab, c: Ctx): Section[] {
             help: 'Caps how often the stage redraws. The highway is never capped.',
             value: String(shown.fpsCap),
             options: [
-              { value: '0', label: 'Display' },
+              { value: '0', label: 'No limit', help: 'As often as your screen refreshes.' },
               { value: '30', label: '30' },
               { value: '60', label: '60' },
               { value: '120', label: '120' },
@@ -863,6 +966,18 @@ function buildSections(tab: Tab, c: Ctx): Section[] {
           volume('volume', 'Songs', 'The songs you play and their previews.'),
           volume('musicVolume', 'Menu music', 'The theme behind the menus.'),
           volume('sfxVolume', 'Interface sounds', 'Moves, presses and the results fanfare.'),
+          {
+            kind: 'action',
+            id: 'testSound',
+            label: 'Test the sound',
+            help:
+              s.sfxVolume > 0
+                ? 'Plays a short fanfare through the output the game uses, as loud as the interface sounds are set.'
+                : 'Interface sounds are at 0%, so there is nothing to hear. Raise them first.',
+            button: 'Play a sound',
+            disabled: s.sfxVolume <= 0,
+            run: () => playSfx('best'),
+          },
         ],
       },
       {
@@ -901,7 +1016,7 @@ function buildSections(tab: Tab, c: Ctx): Section[] {
           {
             kind: 'slider',
             id: 'trackSpeed',
-            label: 'Track speed',
+            label: 'Note speed',
             help: 'How fast the track and its notes come towards you; 1.00x is the usual speed. Faster spreads dense passages apart; slower gives more time to read.',
             value: s.trackSpeed,
             min: TRACK_SPEED.min,
@@ -1127,10 +1242,10 @@ function buildSections(tab: Tab, c: Ctx): Section[] {
           {
             kind: 'info',
             id: 'connected',
-            label: 'Connected',
+            label: 'Connected controllers',
             help: 'Every controller the game can see. Press any button on a controller to wake it.',
             body: none ? (
-              <span className="dim">None found. Connect one and press any button on it.</span>
+              <span className="dim">None yet. Press any button on yours.</span>
             ) : (
               <ul className="pad-list">
                 {c.snap.pads.map((p) => (
@@ -1406,15 +1521,15 @@ function buildSections(tab: Tab, c: Ctx): Section[] {
         {
           kind: 'info',
           id: 'analysisDevice',
-          label: 'Runs on',
+          label: 'Songs are analyzed by',
           help: 'On a graphics card a song takes about a minute. Without one the processor does the work, which takes several minutes per song. Splitting a song into its instruments needs about 2.5 GB of memory while it runs: on a phone or tablet the browser may close the game partway through, and the song is then best analyzed on a computer.',
           body:
             c.device === 'gpu'
-              ? 'Graphics card'
+              ? 'Your graphics card'
               : c.device === 'native'
-                ? 'The app itself (graphics card and processor)'
+                ? 'Graphics card and processor'
                 : c.device === 'cpu'
-                  ? 'Processor (slower)'
+                  ? 'Your processor (slower)'
                   : c.device === 'none'
                     ? 'Not available on this device'
                     : 'Checking…',
@@ -1493,17 +1608,24 @@ function useBindingMoves(ref: React.RefObject<HTMLElement | null>, on: boolean) 
   }, [ref, on]);
 }
 
+const isSwitch = (options: Option[]) => options.length === 2 && options[0].value === 'off' && options[1].value === 'on';
+/** Whether a setting's choices fit beside its name, all of them in view. */
+const isShort = (options: Option[]) => options.length <= 5 && options.reduce((n, o) => n + o.label.length, 0) <= 52;
+
 export function RowView({
   row,
   active,
   first,
   touch,
+  changed = false,
   onActive,
 }: {
   row: Row;
   active: boolean;
   first: boolean;
   touch: boolean;
+  /** The player has it another way than the game came. */
+  changed?: boolean;
   onActive(): void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1531,7 +1653,8 @@ export function RowView({
       row.set(Number(next.toFixed(4)));
     }
   };
-  useSideways(ref, (d) => step(d), row.kind !== 'keys');
+  // The other kinds have nothing to step: left and right go on to what stands beside them.
+  useSideways(ref, (d) => step(d), row.kind === 'choice' || row.kind === 'slider');
   useBindingMoves(ref, row.kind === 'keys');
 
   // A touch screen reader cannot send a slider its arrow keys, so on touch the row is a group whose
@@ -1558,6 +1681,79 @@ export function RowView({
     'data-autofocus': first ? '' : undefined,
   };
   const help = <p className="set-help">{row.help}</p>;
+  const label = (
+    <span className="set-label">
+      {row.label}
+      {changed && (
+        <span className="set-changed" title="Changed from the default">
+          <span className="sr-only"> (changed from the default)</span>
+        </span>
+      )}
+    </span>
+  );
+
+  // On or off is a switch: the whole row turns it.
+  if (row.kind === 'choice' && isSwitch(row.options)) {
+    const on = row.value === 'on';
+    return (
+      <div
+        {...common}
+        role="switch"
+        aria-checked={on}
+        aria-label={row.label}
+        tabIndex={0}
+        data-sfx="none"
+        aria-disabled={row.disabled}
+        onClick={() => step(on ? -1 : 1)}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), step(on ? -1 : 1))}
+      >
+        {label}
+        <span className="set-control toggle" aria-hidden>
+          <span className="switch-word">{on ? 'On' : 'Off'}</span>
+          <span className={`switch ${on ? 'on' : ''}`} />
+        </span>
+        {help}
+      </div>
+    );
+  }
+
+  // A few short choices all stand in view, each a press away.
+  if (row.kind === 'choice' && isShort(row.options)) {
+    return (
+      <div
+        {...common}
+        {...valueProps(0, row.options.length - 1, index, row.options[index]?.label ?? '')}
+        tabIndex={0}
+        data-sfx="none"
+        aria-disabled={row.disabled}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), step(1, true))}
+      >
+        {label}
+        <span className="set-control seg">
+          {row.options.map((o, i) => (
+            <button
+              key={o.value}
+              type="button"
+              className={`seg-btn ${i === index ? 'on' : ''}`}
+              tabIndex={-1}
+              data-nav-skip
+              data-sfx="none"
+              disabled={row.disabled}
+              {...(touch ? { 'aria-pressed': i === index } : { 'aria-hidden': true })}
+              onClick={() => {
+                if (i === index) return;
+                playSfx(i > index ? 'toggle-on' : 'toggle-off');
+                row.set(o.value);
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
+        </span>
+        {help}
+      </div>
+    );
+  }
 
   if (row.kind === 'choice') {
     const opt = row.options[index];
@@ -1571,7 +1767,7 @@ export function RowView({
         onClick={() => step(1, true)}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), step(1, true))}
       >
-        <span className="set-label">{row.label}</span>
+        {label}
         <span className="set-control">
           <button
             type="button"
@@ -1629,7 +1825,7 @@ export function RowView({
         aria-disabled={row.disabled}
         onKeyDown={(e) => (e.key === 'Home' ? row.set(row.min) : e.key === 'End' ? row.set(row.max) : undefined)}
       >
-        <span className="set-label">{row.label}</span>
+        {label}
         <span className="set-control">
           <button
             type="button"
@@ -1654,7 +1850,7 @@ export function RowView({
             onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && drag(e)}
           >
             <span className="set-bar-fill" />
-            <span className="set-bar-value">{row.format(row.value)}</span>
+            <span className="set-bar-knob" />
           </span>
           <button
             type="button"
@@ -1667,6 +1863,7 @@ export function RowView({
           >
             <ChevronRight strokeWidth={3} />
           </button>
+          <span className="set-bar-value">{row.format(row.value)}</span>
         </span>
         {help}
       </div>
@@ -1676,7 +1873,7 @@ export function RowView({
   if (row.kind === 'action') {
     return (
       <div {...common}>
-        <span className="set-label">{row.label}</span>
+        {label}
         <span className="set-control">
           <button type="button" className={`btn small ${row.danger ? 'danger' : ''}`} disabled={row.disabled} onClick={row.run}>
             {row.button}
@@ -1691,7 +1888,7 @@ export function RowView({
   if (row.kind === 'keys') {
     return (
       <div {...common} role="group" aria-label={row.label}>
-        <span className="set-label">{row.label}</span>
+        {label}
         <span className="set-control caps">
           {row.caps.map((cap) =>
             cap.bind ? (
@@ -1742,38 +1939,24 @@ export function RowView({
 
   return (
     <div {...common} tabIndex={0} role="group" aria-label={row.label}>
-      <span className="set-label">{row.label}</span>
+      {label}
       <span className="set-control info">{row.body}</span>
       {help}
     </div>
   );
 }
 
-/** The side pane on wide screens: what the highlighted setting does, and its choices to pick directly. */
-function Detail({ row }: { row: Row }) {
+/** The poster on wide screens: what the highlighted setting does, as it is set now. */
+function Detail({ row, from }: { row: Row; from: Row | null }) {
+  const chosen = row.kind === 'choice' ? row.options.find((o) => o.value === row.value) : undefined;
   return (
     <div className="detail-card">
       <h2 className="panel-title">{row.label}</h2>
       <p className="detail-help">{row.help}</p>
-      {row.kind === 'choice' && (
-        <ul className="option-list">
-          {row.options.map((o) => (
-            <li key={o.value}>
-              <button
-                type="button"
-                className={`option ${o.value === row.value ? 'on' : ''}`}
-                tabIndex={-1}
-                data-nav-skip
-                disabled={row.disabled}
-                aria-pressed={o.value === row.value}
-                onClick={() => row.set(o.value)}
-              >
-                <span className="option-label">{o.label}</span>
-                {o.help && <span className="option-help">{o.help}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+      {chosen?.help && (
+        <p className="detail-help">
+          <b>{chosen.label}:</b> {chosen.help}
+        </p>
       )}
       {row.kind === 'slider' && (
         <p className="detail-range">
@@ -1781,6 +1964,11 @@ function Detail({ row }: { row: Row }) {
           <span className="dim">
             {row.format(row.min)} to {row.format(row.max)}
           </span>
+        </p>
+      )}
+      {from && (
+        <p className="detail-default">
+          The game came with <b>{valueText(from)}</b>.
         </p>
       )}
       {row.disabled && (
@@ -1822,15 +2010,14 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
       title: 'Your server',
       rows: [
         {
-          kind: 'info',
+          ...(c.onOnline
+            ? { kind: 'action' as const, button: signedIn ? 'Open' : 'Sign in…', run: c.onOnline }
+            : { kind: 'info' as const, body: signedIn ? '' : 'Not signed in' }),
           id: 'serverInfo',
-          label: signedIn ? `Signed in as ${o.account!.name}` : 'Not signed in',
-          help: 'The Soundwave server you play on. Connect, sign out or switch servers on the main menu’s Online tab.',
-          body: signedIn
-            ? `On ${where}${o.status === 'online' ? '' : ', connecting…'}`
-            : o.server
-              ? `${where} is your server, but you are not signed in. Sign in on the Online tab.`
-              : 'No server yet. Pick one on the main menu’s Online tab; the settings below apply once you are on one.',
+          label: signedIn ? `${o.account!.name} on ${where}` : o.server ? `${where}: signed out` : 'No server yet',
+          help: signedIn
+            ? 'The Soundwave server you play on. The Online tab has your parties, your account and the way to another server.'
+            : 'Playing with friends needs a Soundwave server. The Online tab takes its address or an invite link; the settings below apply once you are on one.',
         },
       ],
     },
@@ -1840,13 +2027,19 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
         {
           kind: 'info',
           id: 'identityInfo',
-          label: c.identity ? (c.identity.backedUp ? 'Backed up' : 'Not backed up yet') : 'Not made yet',
-          help: 'This game signs you in to every server with its identity: no passwords. Each server sees a key of its own, so servers cannot tell they see the same player.',
-          body: !c.identity
-            ? 'It is made the first time you join a server.'
+          label: 'Backup',
+          help: !c.identity
+            ? 'Your identity signs you in, with no passwords. It is made the first time you join a server and kept on this device.'
             : c.identity.backedUp
-              ? 'Keep the backup file and its passphrase somewhere safe. Bring it back on another device or a new installation.'
-              : 'Back it up: if this device is lost or the game’s data is cleared, the backup is the way back to your accounts.',
+              ? 'Keep the backup file and its passphrase somewhere safe: they sign you in on another device or a new installation.'
+              : 'Your identity signs you in, and it is only on this device. If it is lost or the game’s data is cleared, a backup is the way back to your accounts.',
+          body: !c.identity ? (
+            'Nothing to back up yet'
+          ) : c.identity.backedUp ? (
+            <span className="pill ready">Backed up</span>
+          ) : (
+            <span className="pill warn">Not backed up</span>
+          ),
         },
         {
           kind: 'text',
@@ -1860,7 +2053,7 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
           kind: 'action',
           id: 'identityExport',
           label: 'Back up',
-          help: 'Saves your identity as a small file locked with a passphrase you pick.',
+          help: 'Saves your identity as a small file, locked with a passphrase you pick. It holds your accounts on every server.',
           button: 'Back up…',
           disabled: !c.identity,
           run: () => c.openIdentity('export'),
@@ -1869,8 +2062,8 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
           kind: 'action',
           id: 'identityImport',
           label: 'Bring back',
-          help: 'Takes an identity from its backup file, on a new installation or another device. It replaces the one here.',
-          button: 'Bring back…',
+          help: 'Signs you in with a backup file from another device or an earlier installation. It replaces the identity here.',
+          button: 'Choose file…',
           run: () => c.openIdentity('import'),
         },
       ],
@@ -1881,16 +2074,16 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
         {
           kind: 'choice',
           id: 'serverSongs',
-          label: 'Play them by',
+          label: 'When you play one',
           help: 'How a song you do not have reaches you: one shared on the server, or one a party plays.',
           value: s.serverSongs,
           options: [
             {
               value: 'stream',
-              label: 'Streaming',
+              label: 'Stream it',
               help: 'Plays without going into your library. Kept on this device for a while, so it starts at once next time.',
             },
-            { value: 'download', label: 'Downloading', help: 'Goes into your library, to keep and to play offline.' },
+            { value: 'download', label: 'Download it', help: 'Goes into your library, to keep and to play offline.' },
           ],
           set: (v) => set({ serverSongs: v as Settings['serverSongs'] }),
         },
@@ -1915,14 +2108,14 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
       rows: [
         onOff(
           'shareLibrary',
-          'Share my library with the server',
+          'Share my songs with the server',
           'Your analysed songs go to the server, where its owner takes songs, so everyone there can play them. Songs you add later go too. Off: nothing of yours is shared.',
           s.shareLibrary,
           (v) => set({ shareLibrary: v }),
         ),
         onOff(
           'shareSongs',
-          'Send my party’s songs to who lacks them',
+          'Send party songs to friends without them',
           'In a party you host, a song a player does not have reaches them through the server, so nobody sits it out. The server keeps it only for your party.',
           s.shareSongs,
           (v) => set({ shareSongs: v }),

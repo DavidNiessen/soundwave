@@ -410,7 +410,7 @@ components:
 
 The menus are being tried in a new look. Where this section and the rest of the page disagree, this section holds; the rest is rewritten once the look is settled.
 
-- **Ground:** matte near-black under every menu, light falling on it in soft blocks. The live stage shows only where the screen is about it (Stage, Online, parties, settings) and rests while it is covered (`useStageCovered`). Nothing is frosted glass.
+- **Ground:** matte near-black under every menu, light falling on it in soft blocks. The live stage shows only where the screen is about it (Stage, Online, parties) and rests while it is covered (`useStageCovered`). Nothing is frosted glass.
 - **Type:** Bai Jamjuree at 500, 600 and 700, upright, uppercase for titles and controls. Archivo, its width axis and all italics are gone.
 - **Light roles:** violet acts (`--act`), pale violet is the focus ring (`--focus`), white with dark ink is the selection and the keycap (`--lit`), gold is earned. Pink and mint are gone. Lane colours stay data.
 - **Buttons** are flat and small: one fill, no lip, no shadow and no glow.
@@ -421,6 +421,8 @@ The menus are being tried in a new look. Where this section and the rest of the 
 - **A Strike** is a bolt across the page (`strikeBolt.ts`), from who struck to whom it hits, and the one hit shakes as it lands.
 - **Your look** stands on a violet poster while it is edited. Changing the part walks the next band member on as the last walks off; "Surprise me" turns them once around.
 - **A song's page** is headed by its sleeve on the song's colours; its record slides out and turns while the preview plays. A leaderboard lies on the same ground.
+- **Settings** are cards on the plain ground, one a setting, with the sections as words in a row over them (the open one violet). The highlighted card is white with dark ink, and a violet poster beside the list says what it does. On and off is a switch, up to five short choices all stand in view with the chosen one violet, an amount is a line with a knob. A violet dot marks a setting changed from its default; one action puts it back. Search looks through every section at once.
+- **Joining a server** (`WayIn.tsx`) stands on one bright poster from the address to the name, with the three steps beside it and the current one violet. The field says what it read before anything is sent, and a button is never dead: pressed too early, it says what is missing and goes to that field.
 - **Nothing here yet** is a poster too (`EmptyPoster`). With no songs, adding music is the first and largest card.
 - **Controller buttons** (`PadGlyph`) are solid white with dark symbols, as keycaps are, and swap on a white card (`--glyph`, `--glyph-ink`). Xbox and PlayStation 4 face buttons keep their colours; the pressed direction of a D-pad is violet.
 - **HUD:** white cards with dark ink around the highway. The highway itself is unchanged. The replay's controls are a card of the same kind, and an exported video carries the same HUD (`videoHud.ts`).

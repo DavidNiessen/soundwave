@@ -55,13 +55,13 @@ export function download(name: string, data: string | Blob, type = 'application/
  * Copies a link for the player to send, and says whether it worked: a browser can refuse the
  * clipboard (no permission, a page not in front), and a silent failure leaves them pasting nothing.
  */
-export function copyLink(link: string, what = 'The link'): Promise<boolean> {
+export function copyLink(link: string, what = 'The link', done = `${what} is copied.`): Promise<boolean> {
   if (!navigator.clipboard) {
     notify.error(`${what} could not be copied here. Select it and copy it yourself.`);
     return Promise.resolve(false);
   }
   return navigator.clipboard.writeText(link).then(
-    () => (notify.success(`${what} is copied.`), true),
+    () => (notify.success(done), true),
     () => (notify.error(`${what} could not be copied. Select it and copy it yourself.`), false),
   );
 }

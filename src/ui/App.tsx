@@ -1700,23 +1700,27 @@ export function App() {
     // Discord refuses a status whose party id is its join secret: the id only names the party.
     setDiscordJoin({ secret, id: partyId(onlineState.server, partyCode), size: partySize, max: PARTY_MAX });
   }, [joinable, partyCode, partySize, onlineState.server]);
+  /** A friend's party on a server, from Discord or an invite pasted in: asks first where it means leaving another. */
+  const joinInvitedRef = useRef<(server: string, code: string) => void>(() => {});
+  joinInvitedRef.current = (server, code) =>
+    takeLinkRef.current({
+      kind: 'discord',
+      server,
+      open: () => {
+        // The party screen opens once the party is there (signing in to its server may come first).
+        joiningRef.current = code;
+        online.joinFrom(server, code);
+        if (!online.snapshot().account && !['play', 'replay', 'export', 'editor'].includes(viewRef.current.name))
+          setView({ name: 'party' });
+      },
+    });
   // A friend's party, joined from their Discord status: Play together opens, signed in or to sign in.
   useEffect(
     () =>
       onDiscordJoin((secret) => {
         const party = parseJoinSecret(secret);
         if (!party) return notify.error('Discord sent a party this game cannot read. Update Soundwave, or join with the party’s code.');
-        takeLinkRef.current({
-          kind: 'discord',
-          server: party.server,
-          open: () => {
-            // The party screen opens once the party is there (signing in to its server may come first).
-            joiningRef.current = party.code;
-            online.joinFrom(party.server, party.code);
-            if (!online.snapshot().account && !['play', 'replay', 'export', 'editor'].includes(viewRef.current.name))
-              setView({ name: 'party' });
-          },
-        });
+        joinInvitedRef.current(party.server, party.code);
       }),
     [],
   );
@@ -1930,6 +1934,7 @@ export function App() {
           onChange={updateSettings}
           onBack={() => setView(view.back)}
           onReplaysDeleted={() => void refreshReplays()}
+          onOnline={goOnline}
         />
       );
     } else if (view.name === 'library') {
@@ -2002,6 +2007,7 @@ export function App() {
           settings={settings}
           onBack={goHome}
           onLeft={goOnline}
+          onPartyInvite={(server, code) => joinInvitedRef.current(server, code)}
           lastRun={lastRun}
           partsOf={(id) => songParts(id, thin)}
           onPickSongs={() => setView({ name: 'library', from: 'party' })}
@@ -2065,6 +2071,7 @@ export function App() {
           onSet={(ids) => setView({ name: 'lobby', ids, from: 'home' })}
           online={{
             onParty: () => setView({ name: 'party' }),
+            onPartyInvite: (server, code) => joinInvitedRef.current(server, code),
             onBoards: () => setView({ name: 'boards' }),
             onAdmin: () => setView({ name: 'admin' }),
             part: pick.part,
@@ -2158,7 +2165,7 @@ export function App() {
                   {linkAsk.kind === 'recover'
                     ? `It is for an account on ${there}: that account signs in with this game’s identity from now on. Open it only if an admin of ${there} sent it to you.`
                     : linkAsk.kind === 'discord'
-                      ? `The party you joined from Discord plays on ${there}.`
+                      ? `The party you are joining plays on ${there}.`
                       : `The invite you opened is for ${there}.`}
                   {here && ` You are signed out of ${here}; your account there stays, to go back to any time.`}
                 </p>

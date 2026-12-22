@@ -8,7 +8,6 @@ import {
   ExternalLink,
   LoaderCircle,
   Music,
-  Server as ServerIcon,
   Swords,
   Download,
   Gavel,
@@ -27,7 +26,7 @@ import {
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
-import { online, parseInvite, parseRecovery } from '../net/client';
+import { dropServer, knownServers, online, parsePartyInvite } from '../net/client';
 import { REPOSITORY_URL } from '../app/release';
 import { PARTY_MAX, type Role } from '../net/protocol';
 import { Hint, keyName, useActions, useHints, type Action } from './actions';
@@ -42,6 +41,7 @@ import { Figure, Grooves } from './MatchArt';
 import { OnlineSidebar } from './OnlineSidebar';
 import { MODES } from './PartyScreen';
 import { download, InvitePanel } from './ServerAdmin';
+import { KnownServers, takeWayIn, WayInField, WayPoster, WaySteps } from './WayIn';
 
 /** A role as players read it: the server's owner is its admin. */
 const ROLE_LABEL: Record<Role, string> = { owner: 'Admin', moderator: 'Moderator', player: 'Player' };
@@ -50,6 +50,8 @@ export interface OnlinePanelProps {
   settings: Settings;
   /** Opens the Play together screen: signing in, or the party's lobby. */
   onParty(): void;
+  /** Goes to a friend's party on a server, from its invite: signing in there first if need be. */
+  onPartyInvite(server: string, code: string): void;
   onBoards(): void;
   /** Opens the admin page (the owner and moderators). */
   onAdmin(): void;
@@ -80,18 +82,18 @@ function openExternal(url: string) {
 }
 
 const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: PartyPopper, title: 'Parties', text: `Up to ${PARTY_MAX} friends play the same set at the same moment, each on their own part.` },
-  { icon: Swords, title: 'Showdown', text: 'Strike the players above you, survive the cuts, and be the last one standing.' },
-  { icon: Trophy, title: 'Leaderboards', text: 'Every song’s best runs on the server, checked from each run. Watch any of them.' },
-  { icon: Music, title: 'Shared songs', text: 'The server’s library plays for everyone, and a party’s songs reach whoever lacks them.' },
+  { icon: PartyPopper, title: 'Parties', text: `Up to ${PARTY_MAX} friends, one set, each on their own part.` },
+  { icon: Swords, title: 'Showdown', text: 'Strike the players above you and be the last one standing.' },
+  { icon: Trophy, title: 'Leaderboards', text: 'The best runs of every song. Watch any of them.' },
+  { icon: Music, title: 'Shared songs', text: 'A song you do not have reaches you by itself.' },
 ];
 
 /**
  * Signed out: the Online tab as a page of its own. The way in first (a server's address or an
- * invite link, typed right here, or the server the player was on), what playing online brings
- * beside it, and how to run a server of one's own.
+ * invite, typed right here, or the server the player was on), the steps from here to playing
+ * together beside it, what else a server brings, and how to run one.
  */
-function SignedOut({ settings, onParty, base }: OnlinePanelProps) {
+function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   const [address, setAddress] = useState('');
@@ -101,6 +103,9 @@ function SignedOut({ settings, onParty, base }: OnlinePanelProps) {
   const [other, setOther] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const known = !other && s.server ? s.server.replace(/^https?:\/\//, '') : null;
+  /** The player has an account there, as far as this device knows: else they only chose the server. */
+  const been = s.signedOut || knownServers().some((k) => k.server === s.server);
+  const name = s.info?.name ?? knownServers().find((k) => k.server === s.server)?.name ?? known;
   const waiting = s.status === 'connecting' || s.status === 'reconnecting';
   /** Back to the server known: a player who signed out asked to sign in, so the identity may again. */
   const signIn = () => {
@@ -108,17 +113,15 @@ function SignedOut({ settings, onParty, base }: OnlinePanelProps) {
     onParty();
   };
 
-  const connect = async () => {
-    if (!address.trim()) return field.current?.focus();
+  const connect = async (to = address) => {
+    if (!to.trim()) {
+      setProblem('Type or paste the server’s address first.');
+      return field.current?.focus();
+    }
     setBusy(true);
     setProblem(null);
     try {
-      // A recovery link an admin sent is pasted here too (its page says to): it signs in at once.
-      const recovery = parseRecovery(address);
-      const invite = parseInvite(address);
-      if (recovery) await online.recover(recovery.server, recovery.code);
-      else if (invite) await online.useInvite(invite);
-      else await online.choose(address);
+      await takeWayIn(to, onPartyInvite);
       onParty();
     } catch (e) {
       setProblem((e as Error).message);
@@ -130,7 +133,7 @@ function SignedOut({ settings, onParty, base }: OnlinePanelProps) {
     ...base,
     {
       id: 'online-connect',
-      label: known ? 'Sign in' : 'Connect',
+      label: known ? (been ? 'Sign in' : 'Go on') : 'Connect',
       icon: LogIn,
       ...keysOf('party.create'),
       bar: false,
@@ -139,129 +142,102 @@ function SignedOut({ settings, onParty, base }: OnlinePanelProps) {
   ]);
 
   return (
-    <>
-      <h2 className="page-title">Play online</h2>
-      <div className="online-panel signed-out">
-        <div className="online-landing">
-          <section className="landing-hero" aria-label="Play together">
-            <h2 className="landing-title">Play together</h2>
-            <p className="landing-lead">
-              Soundwave servers are run by players, for their friends. Join one with its address, or the invite link someone sent you.
-            </p>
-
-            {known ? (
-              <div className="landing-back">
-                <div className="landing-server">
-                  <span className={`online-dot ${waiting ? '' : 'on'}`} aria-hidden />
-                  <span className="landing-server-text">
-                    <span className="landing-server-name">{s.info?.name ?? known}</span>
-                    <span className="dim">{waiting ? 'Connecting…' : known}</span>
-                  </span>
-                </div>
-                <button type="button" className="btn primary landing-go" data-action="online-connect" data-autofocus onClick={signIn}>
-                  <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-                  Sign in
-                  <Hint {...keysOf('party.create')} {...hints} />
-                </button>
-                <button type="button" className="btn quiet" onClick={() => setOther(true)}>
-                  Use another server
-                </button>
-              </div>
-            ) : (
-              <form
-                className="landing-connect"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void connect();
-                }}
-              >
-                <label className="landing-field" data-ring-box>
-                  <ServerIcon strokeWidth={ICON_STROKE} aria-hidden />
-                  <input
-                    ref={field}
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Server address or invite link"
-                    aria-label="Server address or invite link"
-                    spellCheck={false}
-                    autoComplete="url"
-                    inputMode="url"
-                    data-autofocus
-                  />
-                </label>
-                <button type="submit" className="btn primary landing-go" data-action="online-connect" disabled={busy}>
-                  {busy ? (
-                    <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-                  ) : (
-                    <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-                  )}
-                  {busy ? 'Connecting…' : 'Connect'}
-                  {!busy && <Hint {...keysOf('party.create')} {...hints} />}
-                </button>
-                {other && (
-                  <button type="button" className="btn quiet" onClick={() => setOther(false)}>
-                    Back to {s.info?.name ?? s.server?.replace(/^https?:\/\//, '')}
-                  </button>
-                )}
-              </form>
-            )}
-            {problem ? (
-              <p className="party-error" role="alert">
-                {problem}
-              </p>
-            ) : (
-              s.error && (
-                <p className="party-error" role="alert">
-                  {s.error}
-                  <button type="button" className="btn small" onClick={() => online.clearError()}>
-                    OK
-                  </button>
-                </p>
-              )
-            )}
-            {!known && (
-              <p className="landing-small">
-                Looks like <code>play.example.com</code>, or a link ending in <code>/join?invite=…</code>. Nothing is sent anywhere until
-                you connect.
-              </p>
-            )}
-          </section>
-
-          <aside className="landing-side" aria-label="What playing online brings">
-            <ul className="landing-features">
-              {FEATURES.map(({ icon: Icon, title, text }, i) => (
-                <li key={title} className="landing-feature" style={{ ['--i' as string]: i }}>
-                  <span className="landing-feature-icon" aria-hidden>
-                    <Icon strokeWidth={ICON_STROKE} />
-                  </span>
-                  <span className="landing-feature-text">
-                    <span className="landing-feature-title">{title}</span>
-                    <span className="landing-feature-cap">{text}</span>
+    <div className="online-panel signed-out">
+      <WayPoster
+        who="duo"
+        title="Play together"
+        lead={
+          known
+            ? been
+              ? 'You have been here before. Sign in and pick up where you left off.'
+              : 'You found the server. Next you pick the name the others see.'
+            : 'Join the server your friends are on. They send you its address or an invite.'
+        }
+        side={
+          <>
+            <WaySteps at={known ? 2 : 1} />
+            <ul className="way-features" aria-label="What playing online brings">
+              {FEATURES.map(({ icon: Icon, title, text }) => (
+                <li key={title}>
+                  <Icon strokeWidth={ICON_STROKE} aria-hidden />
+                  <span>
+                    <span className="way-step-title">{title}</span>
+                    <span className="way-step-text">{text}</span>
                   </span>
                 </li>
               ))}
             </ul>
-            <button type="button" className="landing-own" onClick={() => openExternal(SERVER_GUIDE_URL)}>
-              <span className="landing-feature-icon" aria-hidden>
-                <ServerIcon strokeWidth={ICON_STROKE} />
+            <button type="button" className="way-own" onClick={() => openExternal(SERVER_GUIDE_URL)}>
+              <span>
+                <span className="way-step-title">Nobody has a server yet?</span>
+                <span className="way-step-text">Run your own: one small program on a PC or any host.</span>
               </span>
-              <span className="landing-feature-text">
-                <span className="landing-feature-title">Run your own server</span>
-                <span className="landing-feature-cap">
-                  One small program for you and your friends, on a PC or any host. Your data stays yours.
-                </span>
-              </span>
-              <ExternalLink className="landing-own-out" strokeWidth={ICON_STROKE} aria-hidden />
+              <ExternalLink strokeWidth={ICON_STROKE} aria-label="Opens in your browser" />
             </button>
-          </aside>
-        </div>
-      </div>
-    </>
+          </>
+        }
+      >
+        {known ? (
+          <>
+            <div className="way-server">
+              <span className="way-server-name">{name}</span>
+              {(waiting || name !== known) && <span>{waiting ? 'Connecting…' : known}</span>}
+            </div>
+            <div className="way-buttons">
+              <button type="button" className="btn way-go" data-action="online-connect" data-autofocus onClick={signIn}>
+                <LogIn strokeWidth={ICON_STROKE} aria-hidden />
+                {been ? 'Sign in' : 'Go on'}
+                <Hint {...keysOf('party.create')} {...hints} />
+              </button>
+              <button type="button" className="btn" onClick={() => setOther(true)}>
+                Use another server
+              </button>
+            </div>
+          </>
+        ) : (
+          <form
+            className="way-form"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void connect();
+            }}
+          >
+            <WayInField
+              value={address}
+              onChange={(v) => (setAddress(v), setProblem(null), s.error && online.clearError())}
+              inputRef={field}
+            >
+              <button type="submit" className="btn way-go" data-action="online-connect" disabled={busy}>
+                {busy ? (
+                  <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
+                ) : (
+                  <LogIn strokeWidth={ICON_STROKE} aria-hidden />
+                )}
+                {busy ? 'Connecting…' : 'Connect'}
+                {!busy && <Hint {...keysOf('party.create')} {...hints} />}
+              </button>
+            </WayInField>
+            <KnownServers busy={busy} onPick={(server) => (setAddress(server), void connect(server))} />
+            {other && (
+              <button type="button" className="btn way-back" onClick={() => setOther(false)}>
+                Back to {s.info?.name ?? s.server?.replace(/^https?:\/\//, '')}
+              </button>
+            )}
+          </form>
+        )}
+        {(problem || s.error) && (
+          <p className="way-problem" role="alert">
+            {problem ?? s.error}
+          </p>
+        )}
+      </WayPoster>
+    </div>
   );
 }
 
 /** Signed in: the party, the server's boards and songs, who is online, and the account. */
-function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePanelProps) {
+function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, part }: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   /** The window open over the tab: the account, an invite, or the server's tools. */
@@ -442,6 +418,17 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
                           ref={codeInput}
                           value={code}
                           disabled={away}
+                          // A whole invite pasted here goes straight to its party, on whichever server that is.
+                          onPaste={(e) => {
+                            const invite = parsePartyInvite(e.clipboardData.getData('text'));
+                            if (!invite) return;
+                            e.preventDefault();
+                            if (invite.server === s.server) {
+                              setCode(invite.code);
+                              asked.current = true;
+                              online.joinParty(invite.code);
+                            } else onPartyInvite(invite.server, invite.code);
+                          }}
                           onChange={(e) =>
                             setCode(
                               e.target.value
@@ -603,7 +590,11 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
                 <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
                   Keep it
                 </button>
-                <button type="button" className="btn primary wide danger" onClick={() => online.forget()}>
+                <button
+                  type="button"
+                  className="btn primary wide danger"
+                  onClick={() => (s.server && dropServer(s.server), online.forget())}
+                >
                   Forget it
                 </button>
               </div>

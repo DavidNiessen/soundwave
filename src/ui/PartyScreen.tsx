@@ -14,6 +14,7 @@ import {
   Check,
   CloudDownload,
   CloudUpload,
+  Copy,
   Crosshair,
   Disc3,
   Pause,
@@ -22,8 +23,6 @@ import {
   Download,
   Link as LinkIcon,
   LoaderCircle,
-  Pencil,
-  Server as ServerIcon,
   ShieldCheck,
   UserRound,
   Gauge,
@@ -54,7 +53,7 @@ import { formatTime, type Pick } from '../game/setlist';
 import { keysOf } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
 import { confirmInput } from '../input/pads';
-import { online, parseInvite, parseRecovery, type OnlineState } from '../net/client';
+import { online, parseInvite, partyInvite, type OnlineState } from '../net/client';
 import { identity, identitySupported } from '../net/identity';
 import { partySongs, type Transfer } from '../net/partySongs';
 import {
@@ -80,8 +79,10 @@ import { HoldButton } from './HoldButton';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
 import { Figure, Grooves, SceneGround } from './MatchArt';
 import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
+import { copyLink } from './ServerAdmin';
 import { useSlide } from './useSlide';
 import { useStageCovered } from './useStageCovered';
+import { KnownServers, takeWayIn, WayInField, WayPoster, WaySteps } from './WayIn';
 
 interface Props {
   /** The player's library, by song id. */
@@ -102,6 +103,8 @@ interface Props {
   onSettings(patch: Partial<Settings>): void;
   /** Signed in and in no party (just signed in, or left one): the main menu's Online tab takes over. */
   onLeft(): void;
+  /** Goes to a friend's party on a server, from its invite (see OnlinePanel). */
+  onPartyInvite(server: string, code: string): void;
   /** The player's own last song in this party, for the stats between a Showdown's songs. */
   lastRun?: LastRun;
   /** The parts a song has (in the player's library), for picking one for the next song. */
@@ -176,12 +179,14 @@ export function PartyScreen(props: Props) {
   let title = 'Play together';
   let sub: string = s.info?.name ?? 'On a Soundwave server';
   let body: React.ReactNode;
+  /** On the way in the poster carries the title. */
+  const wayIn = s.status === 'off' || s.status === 'signed-out' || !s.account;
   if (s.status === 'off' || s.status === 'signed-out' || !s.account) {
     body =
       s.status === 'connecting' || (s.status === 'reconnecting' && !s.account) ? (
         <Waiting s={s} onBack={onBack} />
       ) : (
-        <Connect s={s} settings={settings} onBack={onBack} />
+        <Connect s={s} settings={settings} onBack={onBack} onPartyInvite={props.onPartyInvite} />
       );
   } else if (!party) body = <NoParty onLeft={props.onLeft} />;
   else {
@@ -211,11 +216,11 @@ export function PartyScreen(props: Props) {
   if (podium) return <PodiumPage song={props.library.get(party.set[party.songIndex]?.id) ?? party.set[party.songIndex]}>{body}</PodiumPage>;
 
   return (
-    <div className={`page party ${party ? '' : 'centered'}`}>
+    <div className={`page party ${wayIn ? 'way-page' : party ? '' : 'centered'}`}>
       <header className="page-head">
         <h1 className="page-title">{title}</h1>
         <p className="head-count">
-          {sub}
+          {wayIn ? '' : sub}
           {s.status === 'reconnecting' && s.account && (
             <span className="warn">
               {' · '}
@@ -263,41 +268,33 @@ function PodiumPage({ song, children }: { song?: { cover?: Blob; title: string }
 
 function Waiting({ s, onBack }: { s: OnlineState; onBack(): void }) {
   useActions([backAction(onBack)]);
-  const [asking, setAsking] = useState(false);
-  const name = s.info?.name ?? s.server?.replace(/^https?:\/\//, '');
+  const host = s.server?.replace(/^https?:\/\//, '');
   return (
-    <div className="party-center">
-      <p className="hint">Connecting to {s.server?.replace(/^https?:\/\//, '')}…</p>
-      <button type="button" className="btn" onClick={() => setAsking(true)}>
+    <WayPoster who="duo" title={s.info?.name ?? host ?? 'Play together'} side={<WaySteps at={2} />}>
+      <p className="connect-wait" role="status">
+        <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
+        Connecting to {host}…
+      </p>
+      {/* The server stays among the ones the player has been on, so this can be taken back with a press. */}
+      <button type="button" className="btn way-back" onClick={() => online.forget()}>
         Use another server
       </button>
-      {/* Another server means forgetting this one, and a stray press must not do that. */}
-      {asking && (
-        <Dialog title="Use another server" variant="card" closeLabel="Keep waiting" onClose={() => setAsking(false)}>
-          {(close) => (
-            <div className="pause-card">
-              <h2 className="display">Forget {name}?</h2>
-              <p className="hint">
-                The game stops connecting to it and no longer knows it. Your account and scores stay on it; to come back you need its
-                address or an invite again.
-              </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                Keep waiting
-              </button>
-              <button type="button" className="btn primary wide danger" onClick={() => online.forget()}>
-                Forget it
-              </button>
-            </div>
-          )}
-        </Dialog>
-      )}
-    </div>
+    </WayPoster>
   );
 }
 
 /* Connecting and signing in --------------------------------------------------------------- */
 
-function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): void }) {
+function Connect({
+  s,
+  onBack,
+  onPartyInvite,
+}: {
+  s: OnlineState;
+  settings: Settings;
+  onBack(): void;
+  onPartyInvite(server: string, code: string): void;
+}) {
   useActions([backAction(onBack)]);
   const me = useSyncExternalStore(identity.subscribe, identity.snapshot);
   const [address, setAddress] = useState(s.server?.replace(/^https?:\/\//, '') ?? '');
@@ -305,6 +302,11 @@ function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): 
   const [serverPassword, setServerPassword] = useState('');
   /** The invite field: filled in from an invite link the game was opened with, or typed. */
   const [code, setCode] = useState(s.invite ?? '');
+  /** The invite field is open: the player has one, on a server that does not ask for it. */
+  const [hasCode, setHasCode] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'connect' | 'account' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** The player chose to type another address while one is known. */
@@ -366,26 +368,34 @@ function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): 
     })();
   }, [info, s.server, s.signedOut, unsupported]);
 
-  /** The server field takes an address, a whole invite link, or a recovery link an admin sent. */
-  const connect = () =>
+  const connect = (to = address) =>
     run('connect', async () => {
-      const recovery = parseRecovery(address);
-      const invite = parseInvite(address);
-      if (recovery) {
-        await online.recover(recovery.server, recovery.code);
-        setAddress(recovery.server.replace(/^https?:\/\//, ''));
-      } else if (invite) {
-        await online.useInvite(invite);
-        setAddress(invite.server.replace(/^https?:\/\//, ''));
-      } else await online.choose(address);
+      if (!to.trim()) throw new Error('Type or paste the server’s address first.');
+      await takeWayIn(to, onPartyInvite);
       setChanging(false);
     });
 
   const mode = info?.mode;
   /** A code typed or pasted (a whole link works too), else the invite a link brought. */
   const invite = (code.trim() && (parseInvite(code)?.invite ?? code.trim())) || s.invite || undefined;
-  const join = () =>
-    run('account', () => online.join({ name: name.trim(), ...(invite ? { invite } : mode === 'password' ? { serverPassword } : {}) }));
+  const join = () => {
+    // What is missing is said, with the field it goes in, rather than a button that does nothing.
+    const [missing, field]: [string, React.RefObject<HTMLInputElement | null>] | [null, null] =
+      name.trim().length < 2
+        ? ['Pick a name of at least 2 letters. The other players see it.', nameField]
+        : needsCode
+          ? ['This server lets people in with an invite. Paste the link or code someone on it sent you.', codeField]
+          : mode === 'password' && !invite && !serverPassword
+            ? ['Type the server’s password. Whoever runs the server has it.', passwordField]
+            : [null, null];
+    if (missing) {
+      setProblem(missing);
+      return field.current?.focus();
+    }
+    return run('account', () =>
+      online.join({ name: name.trim(), ...(invite ? { invite } : mode === 'password' ? { serverPassword } : {}) }),
+    );
+  };
   /** Signs in again after signing out; an identity with no account here (deleted, say) goes on to join. */
   const signInAgain = () =>
     run('account', async () => {
@@ -393,176 +403,207 @@ function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): 
     });
   const needsCode = mode === 'invite' && !invite;
 
-  return (
-    <div className="party-connect">
-      <div className="connect-card">
-        <ol className="connect-steps" aria-label="Steps">
-          <li className={info ? 'done' : 'on'}>
-            <span className="num">{info ? <Check strokeWidth={ICON_STROKE} aria-hidden /> : 1}</span>
-            Server
-          </li>
-          <li className={info ? 'on' : ''}>
-            <span className="num">2</span>
-            You
-          </li>
-        </ol>
+  const problemLine = problem && (
+    <p className="way-problem" role="alert">
+      {problem}
+    </p>
+  );
+  const keeps = (
+    <p className="way-note">
+      A server keeps your name, a public key that only recognises you, and what its features need. You can save all of it, or delete your
+      account, at any time.
+    </p>
+  );
 
-        {unsupported ? (
-          <div className="connect-form">
-            <h2 className="connect-title">Update your browser</h2>
-            <p className="hint">
-              Playing online signs you in with a key this browser cannot make: it is from before 2023. Update it, or use the Soundwave app.
-            </p>
-          </div>
-        ) : !info ? (
-          <form
-            className="connect-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void connect();
-            }}
-          >
-            <h2 className="connect-title">Connect to a server</h2>
-            <p className="hint">
-              Soundwave servers are run by players, for their friends. Type the address of one, or paste the invite link someone sent you.
-            </p>
-            <label className="meta-field">
-              <span className="dim">Address or invite link</span>
-              <span className="connect-input" data-ring-box>
-                <ServerIcon strokeWidth={ICON_STROKE} aria-hidden />
-                <input
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="play.example.com"
-                  spellCheck={false}
-                  autoComplete="url"
-                  inputMode="url"
-                  data-autofocus
-                />
-              </span>
-            </label>
-            <button type="submit" className="btn primary wide connect-go" disabled={!!busy || !address.trim()}>
+  if (unsupported)
+    return (
+      <WayPoster
+        who="lead"
+        title="Update your browser"
+        lead="Playing online signs you in with a key this browser cannot make: it is from before 2023. Update it, or use the Soundwave app."
+        side={<WaySteps at={1} />}
+      >
+        {null}
+      </WayPoster>
+    );
+
+  if (!info)
+    return (
+      <WayPoster
+        who="duo"
+        title="Join a server"
+        lead="Join the server your friends are on. They send you its address or an invite."
+        side={<WaySteps at={1} />}
+      >
+        <form
+          className="way-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void connect();
+          }}
+        >
+          <WayInField value={address} onChange={(v) => (setAddress(v), setProblem(null))}>
+            <button type="submit" className="btn way-go" disabled={!!busy}>
               {busy === 'connect' ? (
                 <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
               ) : (
-                <LinkIcon strokeWidth={ICON_STROKE} aria-hidden />
+                <LogIn strokeWidth={ICON_STROKE} aria-hidden />
               )}
               {busy === 'connect' ? 'Connecting…' : 'Connect'}
             </button>
-            {changing && (
-              <button type="button" className="btn quiet wide" onClick={() => setChanging(false)}>
-                Keep {s.info?.name ?? 'the server I had'}
-              </button>
-            )}
-          </form>
-        ) : (
-          <form
-            className="connect-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void (step === 'out' ? signInAgain() : join());
-            }}
-          >
-            <div className="party-server">
-              <span className="online-dot on" aria-hidden />
-              <span className="song-text">
-                <span className="song-title">{info.name}</span>
-                <span className="song-artist">
-                  {info.description && `${info.description} · `}
-                  {info.online} online
-                </span>
-              </span>
-              <button type="button" className="btn small quiet" onClick={() => setChanging(true)}>
-                <Pencil strokeWidth={ICON_STROKE} aria-hidden />
-                Change
-              </button>
-            </div>
-            {step === 'checking' ? (
-              <p className="connect-wait">
+          </WayInField>
+          <KnownServers busy={!!busy} onPick={(server) => (setAddress(server), void connect(server))} />
+          {changing && (
+            <button type="button" className="btn way-back" onClick={() => setChanging(false)}>
+              Back to {s.info?.name ?? 'the server I had'}
+            </button>
+          )}
+        </form>
+        {problemLine}
+      </WayPoster>
+    );
+
+  const other = (
+    <button type="button" className="btn" onClick={() => setChanging(true)}>
+      Use another server
+    </button>
+  );
+  const about = [info.description, `${info.online} online now`].filter(Boolean).join(' · ');
+  /** An invite that came with a link: said in a line, not shown as a code to puzzle over. */
+  const invited = !!s.invite && code.trim() === s.invite;
+
+  if (step === 'checking')
+    return (
+      <WayPoster who="vocals" title={info.name} lead={about} side={<WaySteps at={2} />}>
+        <p className="connect-wait" role="status">
+          <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
+          Signing you in…
+        </p>
+      </WayPoster>
+    );
+
+  if (step === 'out')
+    return (
+      <WayPoster who="vocals" title="Welcome back" lead={`You signed out of ${info.name}. ${about}`} side={<WaySteps at={2} />}>
+        <form
+          className="way-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void signInAgain();
+          }}
+        >
+          <div className="way-buttons">
+            <button type="submit" className="btn way-go" data-autofocus disabled={!!busy}>
+              {busy === 'account' ? (
                 <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-                Signing in with your identity…
-              </p>
-            ) : step === 'out' ? (
-              <>
-                <h2 className="connect-title">You signed out</h2>
-                <p className="hint connect-note">Sign in again with this game’s identity: no password needed.</p>
-                <button type="submit" className="btn primary wide connect-go" data-autofocus disabled={!!busy}>
-                  {busy === 'account' ? (
-                    <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-                  ) : (
-                    <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-                  )}
-                  {busy === 'account' ? 'Signing in…' : 'Sign in'}
-                </button>
-              </>
-            ) : (
-              <>
-                <h2 className="connect-title">Join {info.name}</h2>
-                <p className="hint connect-note">
-                  {s.invite && code.trim() === s.invite
-                    ? 'Your invite is filled in below: it lets you in. '
-                    : {
-                        public: 'Anyone can join. ',
-                        password: 'Joining needs the server’s password, or an invite. ',
-                        invite: 'Joining needs an invite from someone on it. ',
-                      }[info.mode]}
-                  No password of your own: this game’s identity signs you in, here and on every server.
-                </p>
-                <label className="meta-field">
-                  <span className="dim">Your name here</span>
-                  <span className="connect-input" data-ring-box>
-                    <UserRound strokeWidth={ICON_STROKE} aria-hidden />
-                    <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      maxLength={24}
-                      autoComplete="nickname"
-                      spellCheck={false}
-                      data-autofocus
-                    />
-                  </span>
-                </label>
-                {mode === 'password' && !invite && (
-                  <label className="meta-field">
-                    <span className="dim">The server’s password</span>
-                    <span className="connect-input" data-ring-box>
-                      <ShieldCheck strokeWidth={ICON_STROKE} aria-hidden />
-                      <input type="password" value={serverPassword} onChange={(e) => setServerPassword(e.target.value)} />
-                    </span>
-                  </label>
-                )}
-                <label className="meta-field">
-                  <span className="dim">{mode === 'invite' ? 'Your invite link or code' : 'An invite link or code (if you have one)'}</span>
-                  <span className="connect-input" data-ring-box>
-                    <LinkIcon strokeWidth={ICON_STROKE} aria-hidden />
-                    <input value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} />
-                  </span>
-                  <span className="dim">Setting up this server? Enter the set-up code it printed.</span>
-                </label>
-                <button type="submit" className="btn primary wide connect-go" disabled={!!busy || name.trim().length < 2 || needsCode}>
-                  {busy === 'account' ? (
-                    <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-                  ) : (
-                    <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-                  )}
-                  {busy === 'account' ? 'One moment…' : 'Join'}
-                </button>
-              </>
-            )}
-          </form>
-        )}
-        {problem && (
-          <p className="party-error" role="alert">
-            {problem}
+              ) : (
+                <LogIn strokeWidth={ICON_STROKE} aria-hidden />
+              )}
+              {busy === 'account' ? 'Signing in…' : 'Sign in'}
+            </button>
+            {other}
+          </div>
+          <p className="way-read">This device signs you in. There is no password to remember.</p>
+        </form>
+        {problemLine}
+      </WayPoster>
+    );
+
+  return (
+    <WayPoster
+      who="vocals"
+      title={`Join ${info.name}`}
+      lead={about}
+      side={
+        <>
+          <WaySteps at={2} />
+          <p className="way-note">
+            <b>Played here before on another device?</b> Bring your sign-in over with a backup, under Settings, Online. Lost it? An admin of
+            the server can send you a recovery link.
           </p>
+          {keeps}
+        </>
+      }
+    >
+      <form
+        className="way-form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void join();
+        }}
+      >
+        <label className="way-field">
+          <span className="way-label">Your name</span>
+          <span className="way-input" data-ring-box>
+            <UserRound strokeWidth={ICON_STROKE} aria-hidden />
+            <input
+              ref={nameField}
+              value={name}
+              onChange={(e) => (setName(e.target.value), setProblem(null))}
+              maxLength={24}
+              placeholder="What the others see"
+              autoComplete="nickname"
+              spellCheck={false}
+              data-autofocus
+            />
+          </span>
+        </label>
+        {mode === 'password' && !invite && (
+          <label className="way-field">
+            <span className="way-label">The server’s password</span>
+            <span className="way-input" data-ring-box>
+              <ShieldCheck strokeWidth={ICON_STROKE} aria-hidden />
+              <input
+                ref={passwordField}
+                type="password"
+                value={serverPassword}
+                placeholder="From whoever runs it"
+                onChange={(e) => (setServerPassword(e.target.value), setProblem(null))}
+              />
+            </span>
+          </label>
         )}
-      </div>
-      <p className="hint party-note">
-        Nothing is sent anywhere until you connect. A server keeps your name, your identity’s public key for it (never anything secret) and
-        what its features need. You can save all of it, or delete your account, at any time. Lost your identity? An admin of the server can
-        send you a recovery link.
-      </p>
-    </div>
+        {invited ? (
+          <p className="way-read">
+            <Check strokeWidth={ICON_STROKE} aria-hidden /> Your invite is in. It lets you onto the server.
+          </p>
+        ) : mode === 'invite' || hasCode ? (
+          <label className="way-field">
+            <span className="way-label">Invite link or code</span>
+            <span className="way-input" data-ring-box>
+              <LinkIcon strokeWidth={ICON_STROKE} aria-hidden />
+              <input
+                ref={codeField}
+                value={code}
+                placeholder="Paste what you were sent"
+                autoFocus={hasCode}
+                spellCheck={false}
+                onChange={(e) => (setCode(e.target.value), setProblem(null))}
+              />
+            </span>
+            <span className="way-read">Setting up this server yourself? Its set-up code goes here.</span>
+          </label>
+        ) : null}
+        <div className="way-buttons">
+          <button type="submit" className="btn way-go" disabled={!!busy}>
+            {busy === 'account' ? (
+              <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
+            ) : (
+              <LogIn strokeWidth={ICON_STROKE} aria-hidden />
+            )}
+            {busy === 'account' ? 'One moment…' : 'Join'}
+          </button>
+          {!invited && !hasCode && mode !== 'invite' && (
+            <button type="button" className="btn" onClick={() => setHasCode(true)}>
+              I have an invite or set-up code
+            </button>
+          )}
+          {other}
+        </div>
+      </form>
+      {problemLine}
+    </WayPoster>
   );
 }
 
@@ -626,6 +667,18 @@ function usePartySounds(party: PartyState, me: string) {
   }, [party, me]);
 }
 
+/** Copies a line that brings a friend to the party: they paste it on their Online tab. */
+const copyPartyInvite = (server: string, code: string) =>
+  void copyLink(partyInvite(server, code), 'The invite', 'Invite copied. Your friend pastes it on the Online tab.');
+const copyAction = (server: string, code: string): Action => ({
+  id: 'party-copy',
+  label: 'Copy invite',
+  icon: Copy,
+  ...keysOf('party.copy'),
+  bar: false,
+  run: () => copyPartyInvite(server, code),
+});
+
 /**
  * The party's code, to invite friends with; the host's switch that keeps it off Discord; and, in the
  * desktop app, each player's own switch for showing it on their Discord status (which Discord's
@@ -636,12 +689,14 @@ function PartyCode({
   host,
   settings,
   hints,
+  onCopy,
   onDiscord,
 }: {
   party: PartyState;
   host: boolean;
   settings: Settings;
   hints: Hints;
+  onCopy(): void;
   onDiscord(): void;
 }) {
   const toggle = () => online.setPrivate(!party.private);
@@ -651,9 +706,14 @@ function PartyCode({
       <span className="label">Party code</span>
       <span className="display party-code-text">{party.code}</span>
       <span className="dim">
-        Friends on this server join with it.
+        Friends on this server type it on their Online tab. For anyone else, copy an invite: it brings them to the server too.
         {party.private ? ' Private: never offered on Discord.' : settings.discordJoin ? ' Discord friends can join from your status.' : ''}
       </span>
+      <button type="button" className="btn small primary party-copy" data-action="party-copy" onClick={onCopy}>
+        <Hint {...keysOf('party.copy')} {...hints} />
+        <Copy strokeWidth={ICON_STROKE} aria-hidden />
+        Copy invite
+      </button>
       {host && (
         <button type="button" className="btn small party-private" data-action="party-private" onClick={toggle}>
           <Hint {...keysOf('party.private')} {...hints} />
@@ -682,7 +742,21 @@ function PartyCode({
  * The players as cards, each in their look's colours with their part, difficulty and ready state;
  * the host can remove one. While there is room, a last card says how friends join.
  */
-function Players({ party, me, host, showReady }: { party: PartyState; me: Member; host: boolean; showReady: boolean }) {
+function Players({
+  party,
+  me,
+  host,
+  showReady,
+  hints,
+  onCopy,
+}: {
+  party: PartyState;
+  me: Member;
+  host: boolean;
+  showReady: boolean;
+  hints: Hints;
+  onCopy(): void;
+}) {
   const ready = party.members.filter((m) => m.ready).length;
   const n = party.members.length;
   /** The player the host asked to remove, waiting for them to say yes. */
@@ -720,6 +794,14 @@ function Players({ party, me, host, showReady }: { party: PartyState; me: Member
             <span className="player-pick">
               Friends join with <span className="party-code-chip">{party.code}</span>
             </span>
+            {/* The room has this button beside the code; in a mode's lobby it stands here. */}
+            {showReady && (
+              <button type="button" className="btn small party-copy" data-action="party-copy" onClick={onCopy}>
+                <Hint {...keysOf('party.copy')} {...hints} />
+                <Copy strokeWidth={ICON_STROKE} aria-hidden />
+                Copy invite
+              </button>
+            )}
           </li>
         )}
       </ul>
@@ -862,6 +944,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
 
   useActions([
     backAction(onBack),
+    copyAction(s.server!, party.code),
     ...(host
       ? PARTY_MODES.map((m) => ({
           id: `party-mode-${m}`,
@@ -905,7 +988,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
   return (
     <div className="lobby-body party-room">
       <div className="party-main">
-        <Players party={party} me={me} host={host} showReady={false} />
+        <Players party={party} me={me} host={host} showReady={false} hints={hints} onCopy={() => copyPartyInvite(s.server!, party.code)} />
         <h2 className="label">{host ? 'Pick what to play' : `${hostName} picks what to play`}</h2>
         <div className="mode-tiles" role="list" data-nav-group="modes">
           {PARTY_MODES.map((m, i) => {
@@ -963,6 +1046,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
           host={host}
           settings={settings}
           hints={hints}
+          onCopy={() => copyPartyInvite(s.server!, party.code)}
           onDiscord={() => onSettings({ discordJoin: !settings.discordJoin })}
         />
         <LeaveButton host={host} hints={hints} />
@@ -1068,6 +1152,7 @@ function ModeLobby({
 
   useActions([
     backAction(onBack),
+    copyAction(s.server!, party.code),
     {
       id: 'party-ready',
       label: me.ready ? 'Not ready' : 'Ready',
@@ -1228,7 +1313,7 @@ function ModeLobby({
         {mode === 'showdown' && sd && (
           <ShowdownOptionsPanel party={party} host={host} me={me} hints={hints} on={{ toggleHits, toggleOnePart, toggleRotation }} />
         )}
-        <Players party={party} me={me} host={host} showReady />
+        <Players party={party} me={me} host={host} showReady hints={hints} onCopy={() => copyPartyInvite(s.server!, party.code)} />
       </div>
       {sd && <div className="ring-window" aria-hidden />}
 

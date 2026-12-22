@@ -155,6 +155,7 @@ export const COMMANDS: Command[] = [
     { id: 'party.onePart', label: 'Showdown on one part, or any', key: 'KeyO' },
     { id: 'party.rotation', label: 'Showdown on the server’s rotation, or my set', key: 'KeyW' },
     { id: 'party.cheer', label: 'Cheer the players on', key: 'KeyY' },
+    { id: 'party.copy', label: 'Copy an invite to the party', key: 'KeyI', pad: 'b10' },
     { id: 'party.private', label: 'Private party, or open to friends on Discord', key: 'KeyT' },
     { id: 'party.discord', label: 'Show the party on my Discord status, or not', key: 'KeyH' },
   ]),
@@ -194,7 +195,11 @@ export const COMMANDS: Command[] = [
     { id: 'admin.add', label: 'Add songs to the server library', key: 'KeyA', pad: 'b3' },
     { id: 'admin.sort', label: 'Sort the server library another way', key: 'KeyS', pad: 'b2' },
   ]),
-  ...cmd('settings', [{ id: 'settings.reset', label: 'Restore defaults', key: 'KeyR', pad: 'b3' }]),
+  ...cmd('settings', [
+    { id: 'settings.search', label: 'Search all settings', key: 'Slash', pad: 'b8' },
+    { id: 'settings.resetOne', label: 'Put one setting back to its default', key: 'KeyX', pad: 'b2' },
+    { id: 'settings.reset', label: 'Restore defaults', key: 'KeyR', pad: 'b3' },
+  ]),
   ...cmd('stages', [
     // New stage sits where the library's Add songs does; Customize is in a stage's menu for a controller.
     { id: 'stages.new', label: 'New stage', key: 'KeyN', pad: 'b8' },
