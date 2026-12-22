@@ -22,6 +22,7 @@ import type { SongMeta } from '../storage/db';
 import { Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
+import { EmptyPoster, Grooves, tintStyle, useTint } from './MatchArt';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
 import { useSlide } from './useSlide';
 
@@ -65,6 +66,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
     const q = find.trim().toLowerCase();
     return q ? songs.filter((x) => `${x.title} ${x.artist}`.toLowerCase().includes(q)) : songs;
   }, [songs, find]);
+  const tint = useTint(song);
   const own = song ? songParts(song.id, thin) : PARTS;
   const shown: Pick = { part: partAmong(part, own) ?? part, difficulty };
 
@@ -221,7 +223,8 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
           )}
         </aside>
 
-        <main className="boards-main">
+        <main className={`boards-main ${view === 'songs' && song ? 'tinted' : ''}`} style={view === 'songs' ? tintStyle(tint) : undefined}>
+          {view === 'songs' && song && <Grooves />}
           {view === 'songs' ? (
             <>
               {song && (
@@ -302,7 +305,9 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
               {song ? (
                 <SongBoard song={song} pick={shown} week={week} mod={mod} onWatch={onWatch} onProblem={setProblem} />
               ) : (
-                <p className="hint boards-empty">Add a song and play it to see its board.</p>
+                <EmptyPoster who="lead" title="No boards yet">
+                  Add a song and play it to see its board.
+                </EmptyPoster>
               )}
             </>
           ) : (
@@ -512,7 +517,12 @@ function SharedRuns({ library, onWatch, onProblem }: { library: SongMeta[]; onWa
   /** Where the music of a run comes from: the library, streamed from the server, or none. */
   const music = (id: string) => (have(id) || server.held[id] ? 'own' : server.list.some((x) => x.id === id && x.audio) ? 'stream' : 'none');
   if (!shared) return <p className="hint boards-empty">Loading the shared replays…</p>;
-  if (!shared.length) return <p className="hint boards-empty">Nobody has shared a replay yet. Share yours from a song’s board.</p>;
+  if (!shared.length)
+    return (
+      <EmptyPoster who="vocals" title="Nothing shared yet">
+        Nobody has shared a replay. Share yours from a song’s board.
+      </EmptyPoster>
+    );
   return (
     <div className="boards-list">
       <ol className="board-rows" aria-label="Shared replays">

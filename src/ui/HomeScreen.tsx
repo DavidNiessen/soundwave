@@ -206,7 +206,7 @@ export function HomeScreen({
   const late = (id: string) => (opening.current!.has(id) ? '' : 'late');
 
   /** The card that is lit: the one under the pointer or the focus, or the player's own set. */
-  const [lit, setLit] = useState('own');
+  const [lit, setLit] = useState(empty ? 'add' : 'own');
   const light = (id: string) => ({
     onFocus: () => setLit(id),
     onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && setLit(id),
@@ -386,12 +386,37 @@ export function HomeScreen({
         ) : tab === 'play' ? (
           <>
             <h2 className="sr-only">Pick a set</h2>
-            <div className="tiles posters" data-nav-group="tiles" data-sets={sets.length + (empty ? 1 : 0)} ref={lean}>
+            <div
+              className="tiles posters"
+              data-nav-group="tiles"
+              data-sets={sets.length + (empty ? 1 : 0)}
+              data-first={empty || undefined}
+              ref={lean}
+            >
+              {/* An empty library starts with the music: its card stands first and largest. */}
+              {empty && (
+                <button
+                  type="button"
+                  data-autofocus
+                  className={`tile poster add ${late('add')} ${lit === 'add' ? 'lit' : ''}`}
+                  style={{ ['--i' as string]: 0 }}
+                  {...light('add')}
+                  onClick={onAdd}
+                >
+                  <Grooves />
+                  <Figure who="band" />
+                  <TileText
+                    title="Add your music"
+                    cap={`${touch ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG and M4A. Each song takes about a minute to turn into charts.`}
+                  />
+                  {go('add', 'Add songs')}
+                </button>
+              )}
               {/* The feature: the player's own set, with the band and its covers in order. */}
               <button
                 type="button"
                 className={`tile poster hero ${lit === 'own' ? 'lit' : ''}`}
-                data-autofocus
+                data-autofocus={empty ? undefined : true}
                 aria-label={
                   setlist.length
                     ? `Your setlist: ${summary(setlist).replace(' · ', ', ')}. ${setlist.map((s) => s.title).join(', ')}.`
@@ -443,23 +468,6 @@ export function HomeScreen({
                   </button>
                 );
               })}
-              {empty && (
-                <button
-                  type="button"
-                  className={`tile poster add ${late('add')} ${lit === 'add' ? 'lit' : ''}`}
-                  style={{ ['--i' as string]: sets.length + 1 }}
-                  {...light('add')}
-                  onClick={onAdd}
-                >
-                  <Grooves />
-                  <Figure who="bass" />
-                  <TileText
-                    title="Add your music"
-                    cap={`${touch ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG and M4A. Each song takes about a minute to turn into charts.`}
-                  />
-                  {go('add', 'Add songs')}
-                </button>
-              )}
             </div>
           </>
         ) : (

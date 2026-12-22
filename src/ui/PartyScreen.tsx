@@ -78,8 +78,10 @@ import { Dialog } from './Dialog';
 import { playShowdownSfx } from '../audio/showdownSfx';
 import { HoldButton } from './HoldButton';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
-import { Figure, Grooves } from './MatchArt';
+import { Figure, Grooves, SceneGround } from './MatchArt';
+import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
 import { useSlide } from './useSlide';
+import { useStageCovered } from './useStageCovered';
 
 interface Props {
   /** The player's library, by song id. */
@@ -204,6 +206,10 @@ export function PartyScreen(props: Props) {
       </div>
     );
 
+  // A Versus song's results stand on a bright ground of their own, in the song's colours.
+  const podium = party?.phase === 'results' && party.members.some((m) => m.id === s.account?.id);
+  if (podium) return <PodiumPage song={props.library.get(party.set[party.songIndex]?.id) ?? party.set[party.songIndex]}>{body}</PodiumPage>;
+
   return (
     <div className={`page party ${party ? '' : 'centered'}`}>
       <header className="page-head">
@@ -229,6 +235,29 @@ export function PartyScreen(props: Props) {
       )}
       {body}
     </div>
+  );
+}
+
+function PodiumPage({ song, children }: { song?: { cover?: Blob; title: string }; children: React.ReactNode }) {
+  const s = useOnline();
+  // A press shows the whole result at once.
+  const [skipped, setSkipped] = useState(false);
+  useStageCovered();
+  return (
+    <>
+      <SceneGround song={song} />
+      <div className="page party results podium-page" data-skipped={skipped || undefined} onPointerDown={() => setSkipped(true)}>
+        {s.error && (
+          <p className="party-error" role="alert">
+            {s.error}
+            <button type="button" className="btn small" onClick={() => online.clearError()}>
+              OK
+            </button>
+          </p>
+        )}
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -658,6 +687,7 @@ function Players({ party, me, host, showReady }: { party: PartyState; me: Member
   const n = party.members.length;
   /** The player the host asked to remove, waiting for them to say yes. */
   const [removing, setRemoving] = useState<Member | null>(null);
+  const seats = useSeats(party.members.map((m) => m.id));
   return (
     <section className="party-players" aria-label="Players">
       <h2 className="label">
@@ -668,9 +698,10 @@ function Players({ party, me, host, showReady }: { party: PartyState; me: Member
           </span>
         )}
       </h2>
-      <ul className="player-cards">
+      <PartyNews party={party} me={me.id} />
+      <ul className={`seats ${n > 3 ? 'full' : ''} ${n > 5 ? 'many' : ''}`} ref={seats.ref}>
         {party.members.map((m, i) => (
-          <PlayerCard
+          <PlayerSeat
             key={m.id}
             m={m}
             i={i}
@@ -678,19 +709,16 @@ function Players({ party, me, host, showReady }: { party: PartyState; me: Member
             me={m.id === me.id}
             setSize={party.set.length}
             showReady={showReady}
+            landed={seats.landed(m.id)}
             onRemove={host && m.id !== me.id ? () => setRemoving(m) : undefined}
           />
         ))}
         {n < PARTY_MAX && (
-          <li className="player-card invite" style={{ ['--i' as string]: n }}>
-            <span className="player-art" aria-hidden>
-              <UserPlus strokeWidth={ICON_STROKE} />
-            </span>
-            <span className="player-text">
-              <span className="player-name">Room for {PARTY_MAX - n} more</span>
-              <span className="player-pick">
-                Friends join with <span className="party-code-chip">{party.code}</span>
-              </span>
+          <li className="seat-free" data-seat="free">
+            <UserPlus strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="player-name">Room for {PARTY_MAX - n} more</span>
+            <span className="player-pick">
+              Friends join with <span className="party-code-chip">{party.code}</span>
             </span>
           </li>
         )}
@@ -722,13 +750,14 @@ function Players({ party, me, host, showReady }: { party: PartyState; me: Member
   );
 }
 
-function PlayerCard({
+function PlayerSeat({
   m,
   i,
   host,
   me,
   setSize,
   showReady,
+  landed,
   onRemove,
 }: {
   m: Member;
@@ -737,52 +766,43 @@ function PlayerCard({
   me: boolean;
   setSize: number;
   showReady: boolean;
+  /** They joined while this screen was open. */
+  landed: boolean;
   /** The host removes this player from the party (absent for the host's own card, and for everyone else). */
   onRemove?: () => void;
 }) {
-  const Icon = PART_ICON[m.part];
   const missing = setSize - m.have.length;
   const notes = [
     !m.connected ? 'Reconnecting…' : '',
     missing > 0 && setSize > 0 ? `Missing ${missing} ${missing === 1 ? 'song' : 'songs'}` : '',
     m.calibrated ? '' : 'Not calibrated',
   ].filter(Boolean);
-  // Their look's colours, where they made one: the band member they play wears them on stage.
-  const look = m.avatar ? { ['--top' as string]: m.avatar.top, ['--bottom' as string]: m.avatar.bottom } : {};
+  // In a lobby a seat lights up when its player is ready; in the room, where nobody gets ready, yours is lit.
   return (
-    <li
-      className={`player-card ${me ? 'me' : ''} ${m.connected ? '' : 'gone'} ${showReady && m.ready ? 'ready' : ''}`}
-      style={{ ['--i' as string]: i, ...look }}
-    >
-      <span className={`player-art ${m.avatar ? 'dressed' : ''}`} aria-hidden>
-        <span className="player-initial">{m.name.slice(0, 1).toUpperCase()}</span>
-        <span className="player-part">
-          <Icon strokeWidth={ICON_STROKE} />
-        </span>
-        {showReady && m.ready && (
-          <span className="player-ready">
-            <Check strokeWidth={ICON_STROKE} />
-          </span>
-        )}
-      </span>
-      <span className="player-text">
-        <span className="player-name">
+    <Seat id={m.id} i={i} part={m.part} look={m.avatar} lit={showReady ? m.ready : me} landed={landed} gone={!m.connected}>
+      <span className="tile-text">
+        <span className="tile-title player-name">
           <span className="player-name-text">{m.name}</span>
           {host && <Crown strokeWidth={ICON_STROKE} aria-label="Host" />}
           {me && <span className="player-you">You</span>}
         </span>
         <span className="player-pick">
-          {PART_LABEL[m.part]} · <Pips difficulty={m.difficulty} /> {DIFFICULTY_LABEL[m.difficulty]}
+          {PART_LABEL[m.part]} <Pips difficulty={m.difficulty} /> <span className="sr-only">{DIFFICULTY_LABEL[m.difficulty]}</span>
         </span>
         {notes.length > 0 && <span className="player-notes">{notes.join(' · ')}</span>}
-        {showReady && <span className="sr-only">{m.ready ? 'Ready' : 'Not ready'}</span>}
       </span>
+      {showReady && (
+        <span className={`seat-ready ${m.ready ? 'on' : ''}`}>
+          <Check strokeWidth={ICON_STROKE} aria-hidden />
+          {m.ready ? 'Ready' : <span className="sr-only">Not ready</span>}
+        </span>
+      )}
       {onRemove && (
         <button type="button" className="icon-btn party-remove" aria-label={`Remove ${m.name} from the party`} onClick={onRemove}>
           <UserMinus strokeWidth={ICON_STROKE} aria-hidden />
         </button>
       )}
-    </li>
+    </Seat>
   );
 }
 
@@ -885,6 +905,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
   return (
     <div className="lobby-body party-room">
       <div className="party-main">
+        <Players party={party} me={me} host={host} showReady={false} />
         <h2 className="label">{host ? 'Pick what to play' : `${hostName} picks what to play`}</h2>
         <div className="mode-tiles" role="list" data-nav-group="modes">
           {PARTY_MODES.map((m, i) => {
@@ -944,7 +965,6 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
           hints={hints}
           onDiscord={() => onSettings({ discordJoin: !settings.discordJoin })}
         />
-        <Players party={party} me={me} host={host} showReady={false} />
         <LeaveButton host={host} hints={hints} />
       </section>
     </div>
@@ -1546,8 +1566,6 @@ function ShowdownOptionsPanel({
 const nameOf = (party: PartyState | null, id: string) => party?.members.find((m) => m.id === id)?.name ?? 'Left';
 
 /** The party's board beside the highway: every player's score and streak, live. */
-/** A share of par as a percentage, one decimal. */
-const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
 
 export function PartyBoard({ me }: { me: string }) {
   const s = useOnline();
@@ -1866,6 +1884,14 @@ function ShowdownBetween({
     },
   ]);
 
+  // Everyone in the order they ended up in: those still in, then the latest out.
+  const places: Place[] = [...stays, ...outNow, ...outBefore].map((l) => ({
+    id: l.id,
+    name: l.name,
+    part: member(l.id)?.part ?? 'lead',
+    look: member(l.id)?.avatar,
+    score: l.result?.score ?? null,
+  }));
   const mineAt = stays.findIndex((l) => l.id === me.id);
   const mineLine = lines.find((l) => l.id === me.id);
   const place = mineAt >= 0 ? mineAt + 1 : lines.findIndex((l) => l.id === me.id) + 1;
@@ -1975,7 +2001,8 @@ function ShowdownBetween({
           {outBefore.length > 0 && <p className="sdr-earlier">Out earlier: {outBefore.map((l) => l.name).join(', ')}</p>}
         </section>
       ) : (
-        <section className="sdb-next" key="next" aria-label="Next up">
+        <section className={`sdb-next ${last ? 'over' : ''}`} key="next" aria-label={last ? 'The end' : 'Next up'}>
+          {last && places.length > 0 && <Podium places={places} />}
           <div className="sdb-col">
             {nextSong && !last ? (
               <>
@@ -2165,11 +2192,10 @@ function ShowdownBetween({
 
 function PartyResults({ party, s, settings, onBack, onStartSong }: PartyProps & { me: Member }) {
   const hints = useHints(settings);
-  const host = party.host === s.account!.id;
+  const me = s.account!.id;
+  const host = party.host === me;
   const results = party.results.find((r) => r.songIndex === party.songIndex);
-  // A Showdown is over at the end of the set, or once one player is left.
-  const decided = !!party.showdown && party.members.filter((m) => !m.eliminated).length <= 1;
-  const last = party.songIndex + 1 >= party.set.length || decided;
+  const last = party.songIndex + 1 >= party.set.length;
   const song = party.set[party.songIndex];
   const next = () => onStartSong(party.songIndex + 1);
   const lobby = () => online.backToLobby();
@@ -2183,47 +2209,68 @@ function PartyResults({ party, s, settings, onBack, onStartSong }: PartyProps & 
     ...leaveAction(host),
   ]);
 
+  // After the last of several songs the podium is the whole set's; before that, this song's.
+  const whole = last && party.results.length > 1;
+  const ranked = whole
+    ? totalsOf(party)
+    : (results?.lines ?? []).filter((l) => l.result).map((l) => ({ id: l.id, name: l.name, score: l.result!.score }));
+  const places: Place[] = ranked.map((r) => {
+    const m = party.members.find((x) => x.id === r.id);
+    return { ...r, part: m?.part ?? 'lead', look: m?.avatar };
+  });
+  const [first, second] = ranked;
+  const wins = whole
+    ? party.set.filter((_, i) => party.results.find((r) => r.songIndex === i)?.lines.find((l) => l.result)?.id === me).map((x) => x.title)
+    : [];
+  const at = ranked.findIndex((r) => r.id === me);
+  const lines = [
+    first && second && (first.score > second.score ? `By ${(first.score - second.score).toLocaleString()} points.` : 'Level on points.'),
+    at > 0 && `You are ${ordinal(at + 1)}.`,
+    at > 0 && wins.length > 0 && `You won ${wins.join(' and ')}.`,
+  ].filter(Boolean);
+
   return (
-    <div className="lobby-body party-lobby">
-      <div className="party-main">
-        <h2 className="label">
-          Song {party.songIndex + 1} of {party.set.length}: {song?.title}
-        </h2>
-        {results && <ResultTable lines={results.lines} me={s.account!.id} />}
-        {party.showdown && (
-          <>
-            <h2 className="label">The Showdown</h2>
-            <ShowdownStandings party={party} me={s.account!.id} />
-          </>
-        )}
-        {!party.showdown && last && party.results.length > 1 && (
-          <>
-            <h2 className="label">The set</h2>
-            <Standings party={party} me={s.account!.id} />
-          </>
-        )}
-      </div>
-      <section className="ready-panel">
-        {host ? (
-          <>
-            {!last && (
-              <button type="button" className="btn primary wide" data-action="party-next" data-autofocus onClick={next}>
-                <Hint {...keysOf('party.next')} {...hints} />
-                <SkipForward strokeWidth={ICON_STROKE} aria-hidden />
-                Next song: {party.set[party.songIndex + 1]?.title}
+    <div className="podium-body">
+      <Podium places={places} />
+      <div className="podium-main">
+        <p className="podium-kicker">
+          {whole ? `The set, ${party.set.length} songs` : `Song ${party.songIndex + 1} of ${party.set.length}: ${song?.title}`}
+        </p>
+        <h1 className="podium-title">{first ? (first.id === me ? 'You take it' : `${first.name} takes it`) : 'Nobody finished'}</h1>
+        {lines.length > 0 && <p className="podium-line">{lines.join(' ')}</p>}
+        <div className="podium-tables">
+          {whole && <Standings party={party} me={me} />}
+          {whole && <h2 className="label">Last song: {song?.title}</h2>}
+          {results && <ResultTable lines={results.lines} me={me} />}
+        </div>
+        <div className="podium-actions">
+          {host ? (
+            <>
+              {!last && (
+                <button type="button" className="btn primary" data-action="party-next" data-autofocus onClick={next}>
+                  <Hint {...keysOf('party.next')} {...hints} />
+                  <SkipForward strokeWidth={ICON_STROKE} aria-hidden />
+                  Next song: {party.set[party.songIndex + 1]?.title}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`btn ${last ? 'primary' : ''}`}
+                data-action="party-lobby"
+                data-autofocus={last || undefined}
+                onClick={lobby}
+              >
+                <Hint {...keysOf('party.lobby')} {...hints} />
+                <Undo2 strokeWidth={ICON_STROKE} aria-hidden />
+                Back to the lobby
               </button>
-            )}
-            <button type="button" className={`btn wide ${last ? 'primary' : ''}`} data-action="party-lobby" onClick={lobby}>
-              <Hint {...keysOf('party.lobby')} {...hints} />
-              <Undo2 strokeWidth={ICON_STROKE} aria-hidden />
-              Back to the lobby
-            </button>
-          </>
-        ) : (
-          <p className="hint">{last ? 'That was the set. The host picks what comes next.' : 'The host starts the next song.'}</p>
-        )}
-        <LeaveButton host={host} hints={hints} />
-      </section>
+            </>
+          ) : (
+            <p className="hint">{last ? 'That was the set. The host picks what comes next.' : 'The host starts the next song.'}</p>
+          )}
+          <LeaveButton host={host} hints={hints} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -2265,23 +2312,27 @@ function ResultTable({ lines, me }: { lines: ResultLine[]; me: string }) {
   );
 }
 
-/** The whole set: every player's songs added up, the winner first. */
-function Standings({ party, me }: { party: PartyState; me: string }) {
-  const totals = new Map<string, { name: string; score: number; songs: number }>();
+/** The whole set: every player's songs added up, the best first. */
+function totalsOf(party: PartyState) {
+  const totals = new Map<string, { id: string; name: string; score: number; songs: number }>();
   for (const r of party.results as SongResults[])
     for (const l of r.lines) {
-      const t = totals.get(l.id) ?? { name: l.name, score: 0, songs: 0 };
+      const t = totals.get(l.id) ?? { id: l.id, name: l.name, score: 0, songs: 0 };
       if (l.result) {
         t.score += l.result.score;
         t.songs++;
       }
       totals.set(l.id, t);
     }
-  const rows = [...totals.entries()].sort((a, b) => b[1].score - a[1].score);
+  return [...totals.values()].sort((a, b) => b.score - a.score);
+}
+
+function Standings({ party, me }: { party: PartyState; me: string }) {
+  const rows = totalsOf(party);
   return (
     <ol className="set-cards party-results">
-      {rows.map(([id, t], i) => (
-        <li key={id} className={`set-card party-result ${id === me ? 'me' : ''}`} style={{ ['--i' as string]: i }}>
+      {rows.map((t, i) => (
+        <li key={t.id} className={`set-card party-result ${t.id === me ? 'me' : ''}`} style={{ ['--i' as string]: i }}>
           <span className="slot-num">{i === 0 ? <Crown strokeWidth={ICON_STROKE} aria-label="Winner" /> : i + 1}</span>
           <span className="song-text">
             <span className="song-title">{t.name}</span>
@@ -2294,43 +2345,6 @@ function Standings({ party, me }: { party: PartyState; me: string }) {
           </span>
         </li>
       ))}
-    </ol>
-  );
-}
-
-/**
- * A Showdown so far: the players still in first (the winner, once one is left), then those out,
- * the latest out first. Each with the share of their last song.
- */
-function ShowdownStandings({ party, me }: { party: PartyState; me: string }) {
-  const outAt = new Map<string, number>();
-  const lastShare = new Map<string, number>();
-  for (const r of [...party.results].sort((a, b) => a.songIndex - b.songIndex))
-    for (const l of r.lines) {
-      if (l.eliminated) outAt.set(l.id, r.songIndex);
-      if (l.share !== undefined) lastShare.set(l.id, l.share);
-    }
-  const rows = [...party.members].sort(
-    (a, b) => (outAt.get(b.id) ?? Infinity) - (outAt.get(a.id) ?? Infinity) || (lastShare.get(b.id) ?? 0) - (lastShare.get(a.id) ?? 0),
-  );
-  const left = party.members.filter((m) => !m.eliminated).length;
-  return (
-    <ol className="set-cards party-results">
-      {rows.map((m, i) => {
-        const out = outAt.get(m.id);
-        return (
-          <li key={m.id} className={`set-card party-result ${m.id === me ? 'me' : ''}`} style={{ ['--i' as string]: i }}>
-            <span className="slot-num">{i === 0 && left === 1 ? <Crown strokeWidth={ICON_STROKE} aria-label="Winner" /> : i + 1}</span>
-            <span className="song-text">
-              <span className="song-title">{m.name}</span>
-              <span className="song-artist">
-                {out === undefined ? (left === 1 ? 'Won the Showdown' : 'Still in') : `Out after song ${out + 1}`}
-              </span>
-            </span>
-            <span className="set-best">{lastShare.has(m.id) && <span className="num">{percent(lastShare.get(m.id)!)}</span>}</span>
-          </li>
-        );
-      })}
     </ol>
   );
 }

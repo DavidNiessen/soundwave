@@ -7673,17 +7673,6 @@ a.btn {
 .replays-panel .song-item.current .song-row {
   background: var(--row-hi);
 }
-.replays-none {
-  align-items: center;
-  text-align: center;
-  margin: auto;
-  padding: 2.5rem 1rem;
-}
-.replays-none > svg {
-  width: 2.4rem;
-  height: 2.4rem;
-  color: var(--act-text);
-}
 .replay-card-what {
   display: flex;
   align-items: center;
@@ -8429,7 +8418,6 @@ a.btn {
 .mode-tile .tile-title {
   font-size: clamp(1.1rem, 1.55vw, 1.5rem);
 }
-/* The party's own tile glows as the modes do, so the screen reads as one family. */
 /* The party tile and the modes are posters: a band member on violet, in front of a record. */
 .party-tiles .tile.hero .mosaic.blank,
 .mode-art {
@@ -8544,84 +8532,11 @@ a.btn {
   vertical-align: -0.12em;
   color: var(--ink-2);
 }
-/* The players as cards: their look's colours, their part, and whether they are ready. */
-.player-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.player-card {
-  --top: var(--violet);
-  --bottom: var(--deep);
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 4.2rem;
-  padding: 0.55rem 0.7rem 0.55rem 0.55rem;
-  border-radius: var(--r-m);
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--glass-edge);
-  animation: card-in 0.5s var(--ease-soft) backwards;
-  animation-delay: calc(var(--i, 0) * 45ms);
-  transition:
-    box-shadow 0.25s,
-    background 0.25s;
-}
-.player-card.me {
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.1), transparent 70%), var(--panel);
-}
-.player-card.ready {
-  box-shadow:
-    inset 0 0 0 1.5px rgb(98 232 154 / 0.7),
-    0 0 1.4rem -0.4rem rgb(98 232 154 / 0.5);
-}
-.player-card.gone {
-  opacity: 0.55;
-}
 @keyframes card-in {
   from {
     opacity: 0;
     transform: translateY(0.6rem) scale(0.96);
   }
-}
-/* The player's initial on their look: the top's colour over the trousers', with the part they play. */
-.player-art {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
-  border-radius: 50%;
-  background: linear-gradient(160deg, var(--top) 0 55%, var(--bottom) 55%);
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.18);
-}
-.player-initial {
-  color: var(--ink);
-  font-weight: 700;
-  font-size: 1.15rem;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
-}
-.player-part {
-  position: absolute;
-  right: -0.3rem;
-  bottom: -0.3rem;
-  display: grid;
-  place-items: center;
-  width: 1.45rem;
-  height: 1.45rem;
-  border-radius: 50%;
-  background: var(--night);
-  box-shadow: 0 0 0 2px var(--night);
-  color: var(--ink-2);
-}
-.player-part svg {
-  width: 0.9rem;
-  height: 0.9rem;
 }
 .player-text {
   flex: 1;
@@ -8670,30 +8585,6 @@ a.btn {
   color: #ffc98a;
   font-size: 0.8rem;
 }
-.player-card .party-remove {
-  flex: none;
-  width: 2.1rem;
-  height: 2.1rem;
-}
-/* Ready: a tick pops onto the player's picture and the card lights up green. */
-.player-ready {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.35rem;
-  display: grid;
-  place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
-  border-radius: 50%;
-  background: var(--ok);
-  box-shadow: 0 0 0 2px var(--night);
-  color: var(--night);
-  animation: pop-in 0.35s var(--ease);
-}
-.player-ready svg {
-  width: 0.9rem;
-  height: 0.9rem;
-}
 /* A Showdown's lobby on a wide screen leaves its middle open: the players' ring stands there on the stage. */
 .ring-window {
   display: none;
@@ -8705,29 +8596,6 @@ a.btn {
   .party-lobby.ringside .ring-window {
     display: block;
   }
-}
-/* Beside the room's mode tiles the panel is narrow: one card a row, so names fit. */
-.party-room .player-cards {
-  grid-template-columns: minmax(0, 1fr);
-}
-/* The last card while there is room: how friends join. */
-.player-card.invite {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
-  border: 0;
-  outline: 1.5px dashed rgb(255 255 255 / 0.22);
-  outline-offset: -1.5px;
-}
-.player-card.invite .player-art {
-  background: var(--well);
-  color: var(--ink-3);
-}
-.player-card.invite .player-art svg {
-  width: 1.3rem;
-  height: 1.3rem;
-}
-.player-card.invite .player-name {
-  color: var(--ink-2);
 }
 .label-note.all-ready {
   color: var(--ok);
@@ -9346,18 +9214,6 @@ a.btn {
   overflow-y: auto;
   padding-bottom: 1rem;
 }
-.boards-cover {
-  width: min(100%, 22rem);
-  aspect-ratio: 1;
-  border-radius: var(--r-l);
-  overflow: hidden;
-  animation: rise-in 0.45s var(--ease) backwards;
-}
-.boards-cover .cover {
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-}
 .boards-song {
   display: flex;
   align-items: center;
@@ -9569,9 +9425,6 @@ a.btn {
   .boards-layout {
     grid-template-columns: 1fr;
     overflow-y: auto;
-  }
-  .boards-cover {
-    width: 9rem;
   }
   .boards-tab-strip {
     flex-wrap: wrap;
@@ -10433,9 +10286,6 @@ a.btn {
 }
 
 /* The leaderboard's songs, as a list to pick from under the chosen one's cover. */
-.boards-cover {
-  width: min(100%, 12rem);
-}
 .boards-songs {
   flex: 1;
   min-height: 6rem;
@@ -14265,4 +14115,1074 @@ button.color-own {
   padding: 0;
   font-size: 0.8rem;
   line-height: 1.3;
+}
+
+/* ------------------------------------------------------------------------------------------- */
+/* Headliner: the party, the look, boards, replays and running a server                         */
+
+/* Dark ink on a bright ground, and back to light on the dark controls that lie on it. */
+.sheet-head,
+.boards-main.tinted,
+.replay-dock,
+.replay-export-box {
+  --ink: #0b0a0f;
+  --ink-2: #37323f;
+  --ink-3: #514c5e;
+  --line: rgb(11 10 15 / 0.2);
+  color: var(--ink);
+}
+:is(.boards-main.tinted, .podium-page) :is(.choice-pair, .boards-tab-strip, .btn, .icon-btn) {
+  --ink: #fff;
+  --ink-2: #c9c4d6;
+  --ink-3: #958ea8;
+}
+:is(.boards-main.tinted, .podium-page) :is(.btn:not(.primary), .icon-btn, .choice-pair) {
+  background: var(--raised-dark);
+  color: #fff;
+}
+.empty-poster {
+  max-width: none;
+  min-height: 16rem;
+}
+.empty-poster .figure {
+  left: auto;
+  right: 4%;
+  top: 8%;
+  height: 120%;
+  transform: none;
+}
+.empty-poster .grooves {
+  left: auto;
+  right: -12%;
+  top: -30%;
+  width: 80%;
+}
+.empty-poster .tile-text {
+  max-width: 55%;
+}
+.empty-poster .tile-cap {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+}
+.empty-poster .btn {
+  background: var(--raised-dark);
+  color: #fff;
+}
+.replays-none {
+  grid-column: 1 / -1;
+  display: flex;
+  min-height: 100%;
+  list-style: none;
+}
+.replays-none .empty-poster {
+  flex: 1;
+}
+.replays-none .figure {
+  top: auto;
+  right: 2%;
+  bottom: -4%;
+  height: 74%;
+}
+.replays-none .tile-title {
+  font-size: clamp(1.8rem, 4.4vw, 4.4rem);
+}
+:root[data-input='mouse'] .poster:is(.empty-poster, .seat):hover {
+  transform: none;
+}
+
+/* A library with nothing in it: the music comes first, in a card as large as the space. */
+.posters[data-first] {
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+}
+.posters[data-first] > .add .figure,
+.song-item.add.only .figure {
+  left: auto;
+  right: -4%;
+  top: auto;
+  bottom: -12%;
+  height: 78%;
+  transform: none;
+}
+.posters[data-first] > .add .tile-cap {
+  max-width: 34ch;
+  font-size: 1.1rem;
+}
+.posters[data-first] > .add .tile-title,
+.song-item.add.only .tile-title {
+  font-size: clamp(2.2rem, 5vw, 5rem);
+}
+.posters[data-first] > .add .grooves,
+.song-item.add.only .grooves {
+  left: 22%;
+  top: -12%;
+  width: 90%;
+}
+.song-item.add.only {
+  grid-column: 1 / -1;
+}
+.song-item.add.only .poster {
+  width: 100%;
+  max-width: none;
+  min-height: min(46rem, calc(100vh - 17rem));
+  text-align: left;
+}
+
+/* The party's seats. */
+.party-players {
+  position: relative;
+}
+.seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 45%), 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat {
+  max-width: none;
+  min-height: clamp(9.5rem, 25vh, 16rem);
+}
+.seats.many .seat,
+.seats.many .seat-free {
+  min-height: 8.6rem;
+}
+.tone {
+  position: absolute;
+}
+.seat-figure {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  animation: seat-rise 0.42s var(--ease-out) backwards;
+}
+.seat-figure .figure {
+  top: 34%;
+  height: 128%;
+}
+.seat-figure .figure[data-who='drums'] {
+  height: 88%;
+}
+.seat.landed {
+  animation: seat-land 0.46s var(--ease-out) backwards;
+}
+.seat.landed .seat-figure {
+  animation-duration: 0.6s;
+  animation-delay: 0.14s;
+}
+.seat.gone {
+  opacity: 0.5;
+}
+@keyframes seat-land {
+  from {
+    opacity: 0;
+    transform: translateY(-1.6rem) scale(1.06);
+  }
+}
+@keyframes seat-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24%);
+  }
+}
+.seat .tile-text {
+  padding: 0.7rem 0.8rem;
+}
+.seat .tile-title {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: clamp(1.05rem, 1.5vw, 1.5rem);
+  line-height: 1.1;
+}
+.seat :is(.player-pick, .player-notes, .player-name svg) {
+  color: inherit;
+}
+.seat .player-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.seat .pips {
+  padding: 0.2rem 0.35rem;
+  border-radius: var(--r-s);
+  background: #0b0a0f;
+}
+.seat .player-notes {
+  display: block;
+  font-weight: 600;
+}
+.seat-ready {
+  position: absolute;
+  left: 0.7rem;
+  bottom: 0.7rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.4rem;
+  border-radius: var(--r-s);
+  background: #fff;
+  color: #0b0a0f;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateY(0.4rem);
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s var(--ease-out);
+}
+.seat-ready.on {
+  opacity: 1;
+  transform: none;
+}
+.seat-ready svg {
+  width: 1rem;
+  height: 1rem;
+}
+.seat .party-remove {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 2;
+  background: #0b0a0f;
+  color: #fff;
+}
+.seat-free {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-height: clamp(9.5rem, 25vh, 16rem);
+  padding: 0.8rem;
+  border: 2px dashed rgb(255 255 255 / 0.2);
+  border-radius: var(--r-l);
+  color: var(--ink-2);
+}
+.seat-free > svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  margin-bottom: auto;
+}
+.seat-free .player-name {
+  white-space: normal;
+}
+/* From four players on, the free seat is a strip under the seats and not a row of its own. */
+.seats.full .seat-free {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.7rem;
+  min-height: 0;
+  padding: 0.5rem 0.8rem;
+}
+.seats.full .seat-free > svg {
+  margin: 0;
+}
+.party-news {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--safe-t) + 1rem);
+  z-index: 45;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.party-news span {
+  display: block;
+  width: max-content;
+  max-width: 88vw;
+  padding: 0.55rem 1rem;
+  border-radius: var(--r-m);
+  background: #fff;
+  color: #0b0a0f;
+  font-weight: 700;
+  animation:
+    news-in 0.3s var(--ease-out) backwards,
+    news-out 0.24s ease 2.3s forwards;
+}
+@keyframes news-in {
+  from {
+    opacity: 0;
+    transform: translateY(-120%);
+  }
+}
+@keyframes news-out {
+  to {
+    opacity: 0;
+  }
+}
+/* With the seats above them the modes are wide and low: the band beside how it plays. */
+.party-room .mode-tiles {
+  min-height: 0;
+}
+.party-room .mode-tile {
+  flex-direction: row;
+  min-height: 0;
+}
+.party-room .mode-art {
+  width: clamp(6rem, 34%, 12rem);
+  height: auto;
+}
+.party-room .mode-tile[data-mode] .mode-art .figure {
+  top: auto;
+  bottom: 0;
+  height: clamp(13rem, 90%, 17rem);
+}
+.party-room .mode-tile[data-mode='versus'] .mode-art .figure {
+  left: 20%;
+}
+.party-room .mode-art .grooves {
+  left: -60%;
+  top: 6%;
+  width: 220%;
+}
+
+/* The podium. */
+.podium {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  width: min(48%, 46rem);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: clip;
+  overflow-clip-margin: 6rem;
+}
+.podium-step {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 34%;
+  min-width: 0;
+  animation: podium-up 0.62s var(--ease-out) backwards;
+}
+.podium-step[data-place='1'] {
+  order: 2;
+  animation-delay: 0.36s;
+}
+.podium-step[data-place='2'] {
+  order: 1;
+  animation-delay: 0.18s;
+}
+.podium-step[data-place='3'] {
+  order: 3;
+}
+@keyframes podium-up {
+  from {
+    transform: translateY(110%);
+  }
+}
+.podium-step .figure {
+  top: auto;
+  bottom: calc(100% - 7rem);
+  height: min(46vh, 26rem);
+}
+.podium-step[data-place='1'] {
+  z-index: 1;
+}
+.podium-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  height: 28vh;
+  padding: 0.7rem 0.5rem;
+  border-radius: var(--r-l) var(--r-l) 0 0;
+  background: var(--raised-dark);
+  color: #fff;
+  text-align: center;
+}
+.podium-step[data-place='1'] .podium-block {
+  height: 38vh;
+  background: var(--act);
+}
+.podium-step[data-place='3'] .podium-block {
+  height: 22vh;
+}
+.podium-place {
+  font-size: clamp(1.8rem, 3.4vw, 3.4rem);
+  line-height: 1;
+}
+.podium-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.podium-page {
+  position: relative;
+}
+/* On a bright ground a warning and a way out are cards of their own. */
+.podium-page .party-error {
+  margin-top: 1rem;
+  background: #0b0a0f;
+  color: #ff9db0;
+}
+.podium-page .hold-btn.danger {
+  background: #a31535;
+  color: #fff;
+}
+.podium-page .hold-btn.danger .hold-hint {
+  color: #fff;
+}
+.podium-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.podium-main {
+  position: relative;
+  z-index: 1;
+  width: min(50%, 46rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 0.7rem;
+  min-height: 0;
+  padding-block: 1.4rem;
+}
+.podium-kicker,
+.podium-line {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.podium-title {
+  margin: 0;
+  font-size: clamp(2.6rem, 6.4vw, 6.4rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+/* The name lands with the winner's step. */
+.podium-title,
+.podium-line {
+  animation: podium-words 0.4s var(--ease-out) 0.56s backwards;
+}
+@keyframes podium-words {
+  from {
+    opacity: 0;
+    transform: translateY(1.4rem);
+  }
+}
+[data-skipped] :is(.podium-step, .podium-title, .podium-line) {
+  animation-delay: 0s;
+  animation-duration: 0.01ms;
+}
+.podium-tables {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.podium-tables .label {
+  flex: none;
+  color: var(--ink);
+}
+.podium-tables .set-cards {
+  flex: none;
+  gap: 0;
+}
+.podium-tables .set-card {
+  border-top: 2px solid #0b0a0f;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  animation: none;
+}
+.podium-tables :is(.slot-num, .song-artist) {
+  color: var(--ink-2);
+}
+.podium-tables .slot-num svg {
+  color: var(--ink);
+}
+.podium-tables .party-result.me {
+  --ink: #fff;
+  --ink-2: #fff;
+  outline: none;
+  border-color: var(--act);
+  border-radius: var(--r-m);
+  background: var(--act);
+}
+/* Scores are what this table is for: they stay on a phone too, under the stars. */
+.podium-tables .set-best {
+  display: grid;
+  justify-items: end;
+}
+.podium-tables .set-best .num {
+  display: block;
+}
+.podium-tables .party-result.me .stars svg {
+  color: rgb(255 255 255 / 0.4);
+}
+.podium-tables .party-result.me .stars svg.on {
+  color: #fff;
+  fill: #fff;
+}
+.podium-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.podium-actions .btn {
+  flex: 0 1 auto;
+}
+.podium-actions .hint {
+  color: var(--ink);
+}
+/* The end of a Showdown, over the ring. */
+.sdb-next.over {
+  position: relative;
+}
+.sdb-next.over .podium {
+  left: 50%;
+  right: auto;
+  bottom: 0;
+  width: min(46%, 40rem);
+  translate: -50% 0;
+}
+.sdb-next.over .podium-block {
+  height: 17vh;
+}
+.sdb-next.over .podium-step[data-place='1'] .podium-block {
+  height: 25vh;
+}
+.sdb-next.over .podium-step[data-place='3'] .podium-block {
+  height: 13vh;
+}
+
+/* A Strike in flight. */
+.strike-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.strike-bolt {
+  position: absolute;
+  left: -11rem;
+  top: -0.25rem;
+  width: 11rem;
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(90deg, transparent, var(--act-text) 55%, #fff);
+  transform-origin: 100% 50%;
+}
+
+/* A look on its band member: one walks on as the other walks off. */
+.avatar-stand {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.online-me {
+  overflow-x: clip;
+}
+.avatar-stand.waiting {
+  opacity: 0;
+}
+.avatar-stand.on {
+  animation: stand-on 0.36s var(--ease-out);
+}
+.avatar-stand.off {
+  animation: stand-off 0.26s var(--ease-out) forwards;
+}
+@keyframes stand-on {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir) * 7rem));
+  }
+}
+@keyframes stand-off {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--dir) * -7rem));
+  }
+}
+.look-poster {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.34) 0 1.9px, transparent 2.3px) 0 0 / 15px 15px,
+    linear-gradient(200deg, var(--act-hi), var(--act));
+  animation: fade-in 0.25s ease;
+}
+.look-poster .grooves {
+  left: -20%;
+  top: 10%;
+  width: 140%;
+  color: #fff;
+  opacity: 0.4;
+}
+.look-poster .grooves svg {
+  animation-play-state: running;
+}
+.online-panel.editing :is(.lobby-light) {
+  display: none;
+}
+
+/* A song's page: its sleeve on its own colours, and the record that comes out of it. */
+.sheet-head {
+  --t1: #8a5cff;
+  --t2: #cdbbff;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+  margin: -1.3rem calc(-1 * clamp(1rem, 2vw, 1.6rem)) 0;
+  padding: 1.6rem clamp(1rem, 2vw, 1.6rem) 1.2rem;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 80% at 12% 92%, #fff 10%, rgb(255 255 255 / 0.5) 50%, transparent 82%),
+    linear-gradient(200deg, var(--t1), var(--t2) 80%);
+}
+.sheet-head .grooves {
+  left: auto;
+  right: -30%;
+  top: -55%;
+  width: 120%;
+  color: #fff;
+}
+.sleeve {
+  position: relative;
+  align-self: flex-end;
+  width: clamp(8rem, 46%, 11rem);
+  aspect-ratio: 1;
+  margin-right: 3rem;
+  rotate: 4deg;
+}
+.sleeve .cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-m);
+  transition: transform 0.5s var(--ease-in-out);
+}
+.disc {
+  position: absolute;
+  inset: 3%;
+  transition: transform 0.5s var(--ease-in-out);
+}
+.disc span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0 3%, var(--t1) 3.5% 33%, transparent 34%),
+    conic-gradient(from 20deg, rgb(255 255 255 / 0.24), transparent 12% 48%, rgb(255 255 255 / 0.18) 54%, transparent 64%),
+    repeating-radial-gradient(circle, #1d1a25 0 3px, #0b0a0f 3px 6px);
+  animation: record-turn 1.8s linear infinite paused;
+}
+.sleeve[data-out] .disc {
+  transform: translateX(-58%);
+}
+.sleeve[data-out] .cover {
+  transform: translateX(8%) rotate(1.5deg);
+}
+.sleeve[data-out] .disc span {
+  animation-play-state: running;
+}
+.sheet-head .pill {
+  background: #0b0a0f;
+  color: #fff;
+}
+.sheet-head :is(.now-playing, .error) {
+  color: var(--ink);
+}
+
+/* A song's board, on the song's colours. */
+.boards-main.tinted {
+  --t1: #8a5cff;
+  --t2: #cdbbff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(0.9rem, 1.6vw, 1.5rem);
+  border-radius: var(--r-l);
+  background:
+    radial-gradient(80% 90% at 22% 78%, #fff 16%, rgb(255 255 255 / 0.6) 54%, transparent 88%),
+    linear-gradient(200deg, var(--t1), var(--t2) 80%);
+}
+.boards-main.tinted > .grooves {
+  left: auto;
+  right: -16%;
+  top: -40%;
+  width: 74%;
+  color: #fff;
+}
+.tinted .boards-song-head {
+  padding: 0;
+  background: none;
+  animation: none;
+}
+.tinted .boards-title {
+  font-size: clamp(1.6rem, 3vw, 3rem);
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+.tinted .boards-tabs {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.tinted .boards-tabs-label {
+  color: var(--ink);
+}
+.tinted .boards-tab-strip {
+  padding: 0.2rem 0.5rem;
+}
+.tinted .board-rows {
+  gap: 0;
+}
+.tinted .board-row {
+  min-height: 3.1rem;
+  border-top: 2px solid #0b0a0f;
+  border-radius: 0;
+  background: none;
+}
+.tinted .board-row .board-rank {
+  color: var(--ink);
+}
+.tinted .board-row .stars svg {
+  color: rgb(11 10 15 / 0.3);
+}
+.tinted .board-row .stars svg.on {
+  color: #0b0a0f;
+  fill: #0b0a0f;
+}
+.tinted .board-row .stars.gold svg.on {
+  fill: var(--gold);
+}
+.tinted .board-pill {
+  background: #0b0a0f;
+  color: #fff;
+  border-radius: var(--r-s);
+}
+.tinted .board-pill:is(.perfect, .fc) {
+  box-shadow: none;
+  color: var(--gold);
+}
+.tinted .board-row .board-acts .btn {
+  opacity: 1;
+}
+.tinted .board-row.me {
+  --ink: #fff;
+  --ink-2: #fff;
+  border-color: var(--act);
+  border-radius: var(--r-m);
+  background: var(--act);
+  box-shadow: none;
+  color: #fff;
+}
+.tinted .board-row.me .dim {
+  color: #fff;
+}
+.tinted .board-row.me .stars svg {
+  color: rgb(255 255 255 / 0.4);
+}
+.tinted .board-row.me .stars svg.on {
+  color: #fff;
+  fill: #fff;
+}
+.tinted .boards-empty,
+.tinted .boards-foot .dim {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.export-card .btn.wide {
+  justify-content: center;
+}
+
+/* The replay's controls, a card of the HUD's own. */
+.replay-dock,
+.replay-export-box {
+  --raised: #e9e4f5;
+  --raised-hi: #dbd3ee;
+  --well: #e9e4f5;
+  --act-text: var(--act);
+  background: var(--panel-hud, #fff);
+  box-shadow: none;
+}
+.replay-dock .btn:not(.primary, .quiet),
+.replay-dock .icon-btn {
+  background: var(--raised);
+  color: var(--ink);
+}
+.replay-dock .btn.quiet {
+  color: var(--ink-2);
+}
+.replay-dock .keycap-hint {
+  background: #0b0a0f;
+  color: #fff;
+}
+.replay-dock .replay-track {
+  background: rgb(11 10 15 / 0.24);
+}
+.replay-dock .replay-fill {
+  background: var(--act);
+}
+.replay-dock .replay-head-dot {
+  background: #0b0a0f;
+  box-shadow: none;
+}
+.replay-badge {
+  border-radius: var(--r-m);
+  background: #fff;
+  box-shadow: none;
+  color: #0b0a0f;
+}
+.replay-badge svg {
+  color: var(--act);
+}
+
+/* Running a server: its numbers on one violet poster. */
+.admin-stats {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  gap: 0;
+  padding: 0.5rem;
+  border-radius: var(--r-l);
+  background: linear-gradient(200deg, var(--act-hi), var(--act));
+}
+.admin-stats .grooves {
+  left: auto;
+  right: -8%;
+  top: -120%;
+  width: 60%;
+  color: #fff;
+  opacity: 0.4;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.admin-stats .admin-stat {
+  background: none;
+  box-shadow: none;
+  color: #fff;
+}
+.admin-stats .admin-stat:is(.is-focus, :hover) {
+  background: rgb(11 10 15 / 0.18);
+}
+.admin-stats .admin-stat :is(.admin-stat-top, .admin-stat-sub) {
+  color: #fff;
+  letter-spacing: 0;
+}
+.admin-stats .admin-stat-value {
+  font-size: clamp(2.4rem, 4.4vw, 4.4rem);
+  letter-spacing: -0.045em;
+}
+.admin-stats .admin-stat.alert {
+  background: #fff;
+  color: #0b0a0f;
+}
+.admin-stats .admin-stat.alert :is(.admin-stat-top, .admin-stat-sub) {
+  color: #a31535;
+}
+.admin-nav-item.on {
+  background: var(--act);
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* In the page's one column, the podium comes first. */
+  .sdb-next.over .podium {
+    position: relative;
+    left: auto;
+    width: 100%;
+    height: 17rem;
+    translate: none;
+  }
+  .sdb-next.over .podium-step .figure {
+    height: 12rem;
+    bottom: calc(100% - 4rem);
+  }
+  .sdb-next.over .podium-block,
+  .sdb-next.over .podium-step[data-place='3'] .podium-block {
+    height: 6.2rem;
+  }
+  .sdb-next.over .podium-step[data-place='1'] .podium-block {
+    height: 8.4rem;
+  }
+}
+@media (max-width: 640px) {
+  .posters[data-first] > .add {
+    min-height: 26rem;
+  }
+  .posters[data-first] > .add .figure {
+    right: -30%;
+    height: 56%;
+  }
+  .posters[data-first] > .add .tile-text,
+  .song-item.add.only .tile-text {
+    max-width: none;
+  }
+  .song-item.add.only .figure {
+    right: -30%;
+    height: 56%;
+  }
+  .empty-poster .tile-text {
+    max-width: 66%;
+  }
+}
+
+/* One column: the board is as long as its rows, and the page scrolls. */
+@media (max-width: 900px) {
+  .boards-layout {
+    grid-auto-rows: max-content;
+    align-content: start;
+  }
+  .boards-side {
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .boards-side .boards-songs {
+    flex: none;
+    max-height: 11rem;
+  }
+  .boards-list,
+  .board-rows {
+    flex: none;
+    overflow: visible;
+  }
+  .admin-stats {
+    flex: none;
+  }
+}
+/* A name needs the width more than the word on its button does. */
+@media (max-width: 640px) {
+  .board-row {
+    column-gap: 0.5rem;
+  }
+  .board-row .board-acts .btn {
+    justify-content: center;
+    gap: 0;
+    width: var(--target);
+    padding: 0;
+    font-size: 0;
+  }
+  .board-row .board-acts .btn svg {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+}
+/* Upright, the podium stands above who took it; the table is under both. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .podium-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .podium-main {
+    flex: none;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .podium-tables {
+    flex: none;
+    overflow: visible;
+  }
+  .podium-body .podium {
+    position: relative;
+    flex: none;
+    width: 100%;
+    height: 19rem;
+  }
+  .podium-body .podium-step .figure {
+    height: 13rem;
+    bottom: calc(100% - 4.5rem);
+  }
+  .podium-body .podium-block {
+    height: 7.5rem;
+  }
+  .podium-body .podium-step[data-place='3'] .podium-block {
+    height: 6rem;
+  }
+  .podium-body .podium-step[data-place='1'] .podium-block {
+    height: 9.5rem;
+  }
+  .podium-block .podium-name {
+    font-size: 0.95rem;
+  }
+}
+/* On its side there is little height: the words and the table scroll as one beside the podium. */
+@media (max-height: 520px) and (orientation: landscape) {
+  /* A short card has no room for its words above the band: they stay on the left of it. */
+  .posters[data-first] > .add .tile-cap {
+    max-width: 30ch;
+    font-size: 0.92rem;
+  }
+  .posters[data-first] > :not(.add) .tile-cap {
+    display: none;
+  }
+  .podium-main {
+    justify-content: flex-start;
+    overflow-y: auto;
+    gap: 0.4rem;
+    padding-block: 0.8rem;
+  }
+  .podium-tables {
+    flex: none;
+    overflow: visible;
+  }
+  .podium-title {
+    font-size: 2.4rem;
+  }
+  .podium-body .podium-step .figure {
+    height: 62vh;
+    bottom: calc(100% - 4rem);
+  }
+  .podium-body .podium-block {
+    height: 10.5rem;
+  }
+  .podium-body .podium-step[data-place='3'] .podium-block {
+    height: 9rem;
+  }
+  .podium-body .podium-step[data-place='1'] .podium-block {
+    height: 12rem;
+  }
+}
+
+/* Calm: everything is in its place at once. */
+:root[data-motion='reduced'] :is(.seat, .seat-figure, .podium-step, .podium-title, .podium-line, .avatar-stand) {
+  animation: none;
+}
+:root[data-motion='reduced'] .avatar-stand.off {
+  opacity: 0;
+}
+:root[data-motion='reduced'] .party-news span {
+  animation: news-out 0.24s ease 2.3s forwards;
+}
+:root[data-motion='reduced'] :is(.disc, .sleeve .cover) {
+  transition: none;
+}
+:root[data-motion='reduced'] :is(.disc span, .look-poster .grooves svg) {
+  animation-play-state: paused;
 }

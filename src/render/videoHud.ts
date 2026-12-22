@@ -36,19 +36,19 @@ import type { GameSession } from '../game/GameSession';
 import { MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from '../game/scoring';
 
 const FONT = '"Bai Jamjuree", system-ui, sans-serif';
-const DIAL: Record<number, string> = { 1: '#d2c9fa', 2: '#3a8bff', 3: '#3ddc5a', 4: '#ffd23d', 5: '#ff8a1f', 6: '#ffd23d' };
-const TAG: Record<string, [string, string, string]> = {
-  perfect: ['#ffe489', '#ff7d3d', '#3a1500'],
-  great: ['#a6f9ea', '#3ab8ff', '#05283a'],
-  good: ['#cbbcff', '#6a4cf0', '#ffffff'],
-  miss: ['#ff97a6', '#bb2447', '#ffffff'],
-  od: ['#e2f5ff', '#bfe6ff', '#06203a'],
+const DIAL: Record<number, string> = { 1: '#6b3ff2', 2: '#3a8bff', 3: '#3ddc5a', 4: '#ffd23d', 5: '#ff8a1f', 6: '#ffd23d' };
+/** The tag of how a note went: its colour and its ink, as in the game (.fb-tag in styles.css). */
+const TAG: Record<string, [string, string]> = {
+  perfect: ['#ffc94a', '#3a1500'],
+  great: ['#7fe3ff', '#05283a'],
+  good: ['#6b3ff2', '#ffffff'],
+  miss: ['#d5304f', '#ffffff'],
+  od: ['#bfe6ff', '#06203a'],
 };
 const PANEL = '#ffffff';
 const DARK = '#0b0a0f';
 const SOFT = '#514c5e';
 const VIOLET = '#6b3ff2';
-const STAR = '#ab90ff';
 const GOLD = '#ffd23d';
 const OD = '#bfe6ff';
 
@@ -64,12 +64,6 @@ function font(ctx: CanvasRenderingContext2D, px: number, weight = 700) {
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
-}
-
-function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  roundRect(ctx, x, y, w, h, r);
-  ctx.fillStyle = PANEL;
-  ctx.fill();
 }
 
 /** A five-pointed star centred on (x, y). */
@@ -101,14 +95,21 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   const boxW = portrait ? width - 64 * u : 400 * u;
   const left = portrait ? 32 * u : 0.016 * width;
   const songH = 88 * u;
-  const starsH = 52 * u;
-  const scoreH = 70 * u;
-  const gap = 12 * u;
-  const total = songH + starsH + scoreH + gap * 2;
+  const starsH = 64 * u;
+  const scoreH = 72 * u;
+  const total = songH + starsH + scoreH;
   const top = portrait ? 36 * u : height * 0.965 - total;
 
+  // One card, as in the game: the song, the stars, and the score on its violet foot.
+  roundRect(ctx, left, top, boxW, total, 16 * u);
+  ctx.fillStyle = PANEL;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(left, top + songH + starsH, boxW, scoreH, [0, 0, 16 * u, 16 * u]);
+  ctx.fillStyle = VIOLET;
+  ctx.fill();
+
   // The song and how far through it is.
-  panel(ctx, left, top, boxW, songH, 14 * u);
   font(ctx, 17 * u, 600);
   ctx.fillStyle = SOFT;
   ctx.fillText(fitText(ctx, f.artist, boxW - 40 * u), left + 18 * u, top + 26 * u);
@@ -136,32 +137,31 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   ctx.textAlign = 'left';
 
   // The five stars: earned ones lit, the next one filling, all gold beyond five.
-  const starY = top + songH + gap + starsH / 2;
+  const starY = top + songH + starsH / 2 + 2 * u;
   const gold = f.stars >= 6;
   for (let i = 0; i < 5; i++) {
-    const cx = left + 24 * u + i * 50 * u;
+    const cx = left + 42 * u + i * Math.min(79 * u, (boxW - 84 * u) / 4);
     const lit = gold || i < f.stars;
     ctx.beginPath();
     ctx.arc(cx, starY, 22 * u, 0, Math.PI * 2);
-    ctx.fillStyle = lit ? (gold ? '#c85c00' : '#221f30') : 'rgba(6, 4, 14, 0.6)';
+    ctx.fillStyle = lit ? (gold ? DARK : VIOLET) : '#e6e1f2';
     ctx.fill();
     if (!gold && i === f.stars && f.starP > 0) {
       ctx.beginPath();
       ctx.arc(cx, starY, 20 * u, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f.starP);
-      ctx.strokeStyle = STAR;
+      ctx.strokeStyle = VIOLET;
       ctx.lineWidth = 3 * u;
       ctx.stroke();
     }
     starPath(ctx, cx, starY + 1 * u, 13 * u);
-    ctx.fillStyle = gold ? GOLD : lit ? STAR : 'rgba(210, 201, 250, 0.28)';
+    ctx.fillStyle = gold ? GOLD : lit ? '#ffffff' : '#b9b1cf';
     ctx.fill();
   }
 
   // The score.
-  const scoreY = top + songH + starsH + gap * 2;
-  panel(ctx, left, scoreY, boxW, scoreH, 14 * u);
+  const scoreY = top + songH + starsH;
   font(ctx, 15 * u);
-  ctx.fillStyle = SOFT;
+  ctx.fillStyle = '#ffffff';
   const [first, ...rest] = f.scoreLabel.toUpperCase().split(' ');
   ctx.fillText(first, left + 18 * u, scoreY + 32 * u);
   ctx.fillText(rest.join(' '), left + 18 * u, scoreY + 50 * u);
@@ -172,7 +172,7 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   font(ctx, 46 * u);
   const size = Math.min(46 * u, (46 * u * room) / Math.max(1, ctx.measureText(text).width));
   font(ctx, size);
-  ctx.fillStyle = DARK;
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'right';
   ctx.fillText(text, left + boxW - 22 * u, scoreY + scoreH / 2 + 16 * u - (46 * u - size) * 0.35);
   ctx.textAlign = 'left';
@@ -186,12 +186,12 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
     const colour = f.overdriveActive ? OD : (DIAL[f.level] ?? DIAL[1]);
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
-    ctx.fillStyle = f.overdriveActive ? 'rgba(20, 50, 80, 0.85)' : 'rgba(6, 4, 14, 0.78)';
+    ctx.fillStyle = f.overdriveActive ? '#2467ee' : PANEL;
     ctx.fill();
     ctx.lineWidth = r * 0.09;
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.strokeStyle = '#ddd8ea';
     ctx.stroke();
     if (f.streakP > 0) {
       ctx.beginPath();
@@ -219,7 +219,7 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
     }
     ctx.lineCap = 'butt';
     font(ctx, r * 0.62);
-    ctx.fillStyle = colour;
+    ctx.fillStyle = f.overdriveActive ? '#ffffff' : DARK;
     ctx.textAlign = 'center';
     ctx.fillText(`×${f.multiplier}`, cx, cy + r * 0.22);
 
@@ -229,7 +229,7 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
     if (fb && fb.age < life) {
       const fade = fb.age < 0.08 ? fb.age / 0.08 : fb.age > life - 0.3 ? (life - fb.age) / 0.3 : 1;
       const pop = fb.age < 0.12 ? 1 + (0.12 - fb.age) * 1.6 : 1;
-      const [c0, c1, ink] = TAG[fb.kind] ?? TAG.good;
+      const [fill, ink] = TAG[fb.kind] ?? TAG.good;
       ctx.globalAlpha = Math.max(0, Math.min(1, fade));
       font(ctx, 30 * u * pop);
       const tw = ctx.measureText(fb.text).width + 34 * u;
@@ -239,10 +239,7 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
       ctx.save();
       ctx.translate(tx, ty);
       roundRect(ctx, 0, 0, tw, th, 8 * u);
-      const g = ctx.createLinearGradient(0, 0, tw, 0);
-      g.addColorStop(0, c0);
-      g.addColorStop(1, c1);
-      ctx.fillStyle = g;
+      ctx.fillStyle = fill;
       ctx.fill();
       ctx.restore();
       ctx.fillStyle = ink;

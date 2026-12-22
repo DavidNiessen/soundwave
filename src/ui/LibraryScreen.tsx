@@ -27,7 +27,7 @@ import type { SharedSong } from '../net/protocol';
 import { Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
-import { Hex, tintStyle, useNear, useTint } from './MatchArt';
+import { Figure, Grooves, Hex, tintStyle, useNear, useTint } from './MatchArt';
 import { useStageCovered } from './useStageCovered';
 import { useSetlistMotion } from './useSetlistMotion';
 import { SongMenu, type SongActions } from './SongMenu';
@@ -555,18 +555,33 @@ export function LibraryScreen({
             </li>
           )}
           {!query && (
-            <li className="song-item add">
-              <button type="button" className="song-row" data-autofocus={shown.length ? undefined : ''} onClick={onAdd}>
-                <span className="cover add-cover" aria-hidden>
-                  <Plus strokeWidth={ICON_STROKE} />
-                </span>
-                <span className="song-text">
-                  <span className="song-title">Add your music</span>
-                  <span className="song-artist">
-                    {hints.mode === 'touch' ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG, M4A.
+            <li className={`song-item add ${songs.length ? '' : 'only'}`}>
+              {songs.length ? (
+                <button type="button" className="song-row" data-autofocus={shown.length ? undefined : ''} onClick={onAdd}>
+                  <span className="cover add-cover" aria-hidden>
+                    <Plus strokeWidth={ICON_STROKE} />
                   </span>
-                </span>
-              </button>
+                  <span className="song-text">
+                    <span className="song-title">Add your music</span>
+                    <span className="song-artist">
+                      {hints.mode === 'touch' ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG, M4A.
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                // Nothing here yet: the one thing to do is a card as large as the library.
+                <button type="button" className="tile poster lit" data-autofocus onClick={onAdd}>
+                  <Grooves />
+                  <Figure who="band" />
+                  <span className="tile-text">
+                    <span className="tile-title">Add your music</span>
+                    <span className="tile-cap">
+                      {hints.mode === 'touch' ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG and
+                      M4A. Each song takes about a minute to turn into charts.
+                    </span>
+                  </span>
+                </button>
+              )}
             </li>
           )}
           {/* The server's songs the player does not have: pressed, streamed to play, or downloaded. */}

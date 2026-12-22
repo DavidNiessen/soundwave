@@ -43,6 +43,8 @@ const same = (a: Avatar | null, b: Avatar | null) => JSON.stringify(a) === JSON.
 export interface LookPreview {
   part: Part;
   look: Avatar | null;
+  /** Goes up when the figure should turn round once, to show a whole new look. */
+  spin?: number;
 }
 
 /**
@@ -72,14 +74,15 @@ export function LookEditor({
   const [asking, setAsking] = useState(false);
   const dirty = !same(look, saved);
 
+  const spin = useRef(0);
   const setLook = (l: Avatar | null) => {
     setLookState(l);
     setNote(null);
-    onPreview({ part: shown, look: l });
+    onPreview({ part: shown, look: l, spin: spin.current });
   };
   const setShown = (p: Part) => {
     setShownState(p);
-    onPreview({ part: p, look });
+    onPreview({ part: p, look, spin: spin.current });
   };
   const pick = (color: string) => setLook({ ...(look ?? START), [slot]: color });
   const step = <T,>(list: T[], at: T, by: number) => list[(list.indexOf(at) + by + list.length) % list.length];
@@ -93,6 +96,7 @@ export function LookEditor({
     );
   const surprise = () => {
     const any = () => PALETTE[Math.floor(Math.random() * PALETTE.length)][0];
+    spin.current++;
     setLook({ top: any(), bottom: any(), finish: any() });
   };
 

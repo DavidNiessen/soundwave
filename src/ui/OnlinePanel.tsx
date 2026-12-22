@@ -32,7 +32,7 @@ import { REPOSITORY_URL } from '../app/release';
 import { PARTY_MAX, type Role } from '../net/protocol';
 import { Hint, keyName, useActions, useHints, type Action } from './actions';
 import type { Part } from '../chart/types';
-import { AvatarPortrait } from './AvatarPortrait';
+import { AvatarStand } from './AvatarPortrait';
 import { LookEditor, type LookPreview } from './AvatarScreen';
 import { Dialog } from './Dialog';
 import { HoldButton } from './HoldButton';
@@ -493,9 +493,15 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
           <div className="online-me">
             {/* The player's character, standing over the menu as in a lobby: a light on them, their
               shadow on the floor, and their nametag floating over their head. */}
+            {/* While the look is edited they stand on a poster of their own. */}
+            {look && (
+              <span className="look-poster" aria-hidden>
+                <Grooves />
+              </span>
+            )}
             <span className="lobby-light" aria-hidden />
             <span className="lobby-shadow" aria-hidden />
-            <AvatarPortrait part={look?.part ?? part} avatar={look ? look.look : s.avatar} />
+            <AvatarStand part={look?.part ?? part} avatar={look ? look.look : s.avatar} spin={look?.spin} />
             <button type="button" className="nametag" data-action="party-account" onClick={() => setModal('account')}>
               <span className="nametag-name">
                 <span className={`online-dot ${s.status === 'online' ? 'on' : ''}`} aria-hidden />

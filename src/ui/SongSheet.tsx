@@ -6,6 +6,7 @@ import { formatTime } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
+import { Grooves, tintStyle, useTint } from './MatchArt';
 import { isGold, shownStars } from '../game/scoring';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, starsLabel } from './icons';
 import { analysisLabel, StatusPill, type SongStatus } from './LibraryScreen';
@@ -44,6 +45,7 @@ export function SongSheet({
   onDelete,
   onClose,
 }: Props) {
+  const tint = useTint(song);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Playable: analysed, with notes on some part (only such a song goes in the setlist).
   const ready = canPlay(status);
@@ -55,8 +57,15 @@ export function SongSheet({
       <Dialog title={`${song.title} details`} onClose={onClose}>
         {(close) => (
           <div className="sheet-body">
-            <div className="sheet-head">
-              <Cover blob={song.cover} title={song.title} />
+            <div className="sheet-head" style={tintStyle(tint)}>
+              <Grooves />
+              {/* The record comes out of its sleeve and turns while the song's preview is heard. */}
+              <div className="sleeve" data-out={previewing || undefined} aria-hidden>
+                <span className="disc">
+                  <span />
+                </span>
+                <Cover blob={song.cover} title={song.title} />
+              </div>
               <div className="sheet-title">
                 <h2 className="display">{song.title}</h2>
                 <p className="sheet-artist">

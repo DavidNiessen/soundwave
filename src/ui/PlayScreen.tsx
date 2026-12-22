@@ -22,6 +22,7 @@ import { BOARD_INTERVAL_MS, STRIKE_MIN_CHARGE } from '../net/protocol';
 import { online } from '../net/client';
 import type { Avatars } from '../render/stage/Stage';
 import type { RingSeat } from '../render/aurora/ring';
+import { BOLT_MS, throwBolt } from './strikeBolt';
 
 interface Props {
   title: string;
@@ -126,6 +127,7 @@ export function PlayScreen({
   const [menuOpen, setMenuOpen] = useState(false);
   const [count, setCount] = useState(3);
   const [run, setRun] = useState(0);
+  const boltsRef = useRef<HTMLDivElement>(null);
   const [hit, setHit] = useState<HitNote | null>(null);
   const [fired, setFired] = useState<StrikeNote | null>(null);
   const [note, setNote] = useState<{ text: string; key: number } | null>(null);
@@ -242,17 +244,34 @@ export function PlayScreen({
       ctrl.setPlaces(board.lines.map((l) => ({ id: l.id, place: ranked.indexOf(l) + 1, out: !!l.out, hit: !!l.hit })));
     };
     places();
+    /** Runs `f` at a time on the page's clock (performance.now), or now if that has passed. */
+    const later = (at: number, f: () => void) => {
+      const t = window.setTimeout(() => (timers.delete(t), f()), Math.max(0, at - performance.now()));
+      timers.add(t);
+    };
+    const rowOf = (id: string) => document.querySelector(`.sd-board [data-id="${CSS.escape(id)}"]`);
+    // The board shows only the players around you: a Strike from someone off it comes from its side.
+    const bolt = (from: Element | null, to: Element | { x: number; y: number } | null, hit = to instanceof Element ? to : null) => {
+      const layer = boltsRef.current;
+      const start = from ?? document.querySelector('.sd-board');
+      if (layer && start && to) throwBolt(layer, start, to, hit);
+    };
     const unBoard = online.subscribeBoard(places);
     const unPlay = online.onPlayEvent((e) => {
       if (e.type === 'cheer') return setNote({ text: `${e.from} cheers you on`, key: performance.now() });
       if (e.songIndex !== sd.songIndex) return;
-      if (e.type === 'strikeFired') return ctrl.showStrike(e.from, e.to, e.at);
+      if (e.type === 'strikeFired') {
+        // Between two others the bolt crosses the board; the player's own Strikes and hits have theirs below.
+        if (e.from !== sd.me && e.to !== sd.me) later(e.at - BOLT_MS, () => bolt(rowOf(e.from), rowOf(e.to)));
+        return ctrl.showStrike(e.from, e.to, e.at);
+      }
       if (e.type === 'struck') {
         // An answer after the wait ran out: the press was an overdrive by then, but a Strike that
         // landed still shows, so the player knows it hit.
         if (!asking) {
           if (e.target) {
             playShowdownSfx('strike');
+            bolt(document.querySelector('.sd-ready-target'), rowOf(e.target));
             setFired({ target: e.target, at: performance.now(), ms: e.ms ?? 5000 });
           }
           return;
@@ -262,6 +281,7 @@ export function PlayScreen({
         if (!e.target) return ctrl.overdriveNow();
         ctrl.spendCharge();
         playShowdownSfx('strike');
+        bolt(document.querySelector('.sd-ready-target'), rowOf(e.target));
         setFired({ target: e.target, at: performance.now(), ms: e.ms ?? 5000 });
         return;
       }
@@ -269,8 +289,13 @@ export function PlayScreen({
       setHit({ from: e.from, at: e.at, ms: e.ms });
       // The warning now, the impact when it lands.
       playShowdownSfx('incoming');
-      const impact = window.setTimeout(() => (timers.delete(impact), playShowdownSfx('impact')), Math.max(0, e.at - performance.now()));
-      timers.add(impact);
+      later(e.at, () => playShowdownSfx('impact'));
+      const striker = online.snapshot().party?.members.find((m) => m.name === e.from)?.id;
+      later(e.at - BOLT_MS, () => {
+        const deck = hwRef.current?.getBoundingClientRect();
+        // Down onto the player's own targets, and their place on the board shakes with it.
+        if (deck) bolt(striker ? rowOf(striker) : null, { x: deck.left + deck.width / 2, y: deck.top + deck.height * 0.78 }, rowOf(sd.me));
+      });
     });
     return () => {
       unBoard();
@@ -405,6 +430,7 @@ export function PlayScreen({
         />
       </div>
       {together?.board}
+      <div className="strike-layer" ref={boltsRef} aria-hidden />
       {hit && <HitBanner hit={hit} onOver={() => setHit(null)} />}
       {together?.showdown?.hits && phase !== 'countdown' && (
         <StrikeReady me={together.showdown.me} ctrl={ctrlRef} settings={settings} usingPad={mode === 'pad'} fired={fired} />

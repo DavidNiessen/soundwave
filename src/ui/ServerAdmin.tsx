@@ -39,6 +39,7 @@ import { Dialog } from './Dialog';
 import { notify } from './notify';
 import { ServerCover, ServerLibrary } from './ServerLibrary';
 import { ICON_STROKE } from './icons';
+import { Grooves } from './MatchArt';
 
 /** Saves text as a file the player keeps (their data from the server). */
 export function download(name: string, data: string | Blob, type = 'application/json') {
@@ -442,6 +443,7 @@ function Overview({
   return (
     <div className="admin-overview">
       <div className="admin-stats" data-nav-group="admin-stats">
+        <Grooves />
         {stats.map(({ id, icon: Icon, label, value: v, sub, alert }) => (
           <button key={id} type="button" className={`admin-stat ${alert ? 'alert' : ''}`} onClick={() => onGo(id)}>
             <span className="admin-stat-top">

@@ -1,4 +1,4 @@
-import { Clapperboard, Ellipsis, Film, Pin, PinOff, Play, Settings as SettingsIcon, Trash2 } from 'lucide-react';
+import { Ellipsis, Film, Pin, PinOff, Play, Settings as SettingsIcon, Trash2 } from 'lucide-react';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import type { Settings } from '../game/settings';
 import { getInputMode, usesFocus } from '../input/inputMode';
@@ -13,6 +13,7 @@ import { Dialog } from './Dialog';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
 import { clock, replayDate } from './ReplayScreen';
 import { keysOf } from '../input/bindings';
+import { EmptyPoster } from './MatchArt';
 
 /** What can be done with saved replays. */
 export interface ReplayActions {
@@ -181,19 +182,16 @@ export function ReplaysPanel({ replays, songs, settings, actions, onSettings, co
               );
             })}
             {replays.length === 0 && (
-              <li className="empty-note replays-none">
-                <Clapperboard strokeWidth={ICON_STROKE} aria-hidden />
-                <p>
-                  {settings.replays
-                    ? 'No replays yet. Finish a song and its replay is here.'
-                    : 'No replays yet. Recording is switched off in the settings.'}
-                </p>
-                {!settings.replays && (
-                  <button type="button" className="btn" data-autofocus onClick={onSettings}>
-                    <SettingsIcon strokeWidth={ICON_STROKE} aria-hidden />
-                    Open the settings
-                  </button>
-                )}
+              <li className="replays-none">
+                <EmptyPoster who="vocals" title="No replays yet">
+                  {settings.replays ? 'Finish a song and its replay is here.' : 'Recording is switched off in the settings.'}
+                  {!settings.replays && (
+                    <button type="button" className="btn" data-autofocus onClick={onSettings}>
+                      <SettingsIcon strokeWidth={ICON_STROKE} aria-hidden />
+                      Open the settings
+                    </button>
+                  )}
+                </EmptyPoster>
               </li>
             )}
           </ul>

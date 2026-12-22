@@ -19,8 +19,17 @@ export type Who = Part | 'duo' | 'band';
 const FIGURE: Record<Who, string> = { vocals, lead, bass, drums, duo, band };
 
 /** A band member (or two, or all of them), cut out: decoration, so it says nothing to a screen reader. */
-export function Figure({ who, className = '' }: { who: Who; className?: string }) {
-  return <img className={`figure ${className}`} data-who={who} src={FIGURE[who]} alt="" draggable={false} />;
+export function Figure({ who, className = '', filter }: { who: Who; className?: string; filter?: string }) {
+  return (
+    <img
+      className={`figure ${className}`}
+      data-who={who}
+      src={FIGURE[who]}
+      alt=""
+      draggable={false}
+      style={filter ? { filter } : undefined}
+    />
+  );
 }
 
 /** The rings of a record: radius, stroke and whether the groove is broken. */
@@ -163,11 +172,25 @@ export function SongCard({
 }
 
 /** The bright full-screen ground of the results: a song's colours, or the game's violet. */
-export function SceneGround({ song }: { song?: SongMeta }) {
+export function SceneGround({ song }: { song?: { cover?: Blob; title: string } }) {
   const t = useTint(song);
   return (
     <div className="scene-ground" style={tintStyle(t)} aria-hidden>
       <Grooves />
+    </div>
+  );
+}
+
+/** A list with nothing in it yet: a band member on a pale card, and what fills it. */
+export function EmptyPoster({ who, title, children }: { who: Who; title: string; children: ReactNode }) {
+  return (
+    <div className="tile poster empty-poster">
+      <Grooves />
+      <Figure who={who} />
+      <div className="tile-text">
+        <h2 className="tile-title">{title}</h2>
+        <div className="tile-cap">{children}</div>
+      </div>
     </div>
   );
 }

@@ -417,7 +417,12 @@ The menus are being tried in a new look. Where this section and the rest of the 
 - **Posters** (`.poster`, `MatchArt.tsx`): the main menu, ready up, the party tile and the modes are white cards with a band member, a halftone corner and the grooves of a record. One card in a group is lit violet: the one under focus, or the chosen part. Its record turns.
 - **Song cards** (`.song-card`) take the colour of the song's cover (`useTint`), with the best accuracy in a hexagon.
 - **Results** stand on a bright ground in the song's colours beside the band member who played it; the set's cards turn over one by one.
-- **HUD:** white cards with dark ink around the highway. The highway itself is unchanged.
+- **Parties:** every player has a seat, a poster with their band member in the colours of their look; a seat is lit when its player is ready (in the room, yours is). Someone who joins drops into their seat and the others make room. The results are a podium on the song's ground: third place rises first and the winner last, each carrying their player, and any press skips to the end. A Showdown ends on the same podium.
+- **A Strike** is a bolt across the page (`strikeBolt.ts`), from who struck to whom it hits, and the one hit shakes as it lands.
+- **Your look** stands on a violet poster while it is edited. Changing the part walks the next band member on as the last walks off; "Surprise me" turns them once around.
+- **A song's page** is headed by its sleeve on the song's colours; its record slides out and turns while the preview plays. A leaderboard lies on the same ground.
+- **Nothing here yet** is a poster too (`EmptyPoster`). With no songs, adding music is the first and largest card.
+- **HUD:** white cards with dark ink around the highway. The highway itself is unchanged. The replay's controls are a card of the same kind, and an exported video carries the same HUD (`videoHud.ts`).
 - **Motion:** `--ease-out` for what enters, `--ease-in-out` for what moves across. Launching a song opens a record over the screen, a song's cover flies to its place in the setlist, and the score counts up until any press. Only transform, opacity and clip-path move, nothing waits for an animation, and `data-motion='reduced'` drops the travel.
 
 ## Overview
