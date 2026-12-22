@@ -16,6 +16,10 @@ Modular Women", with the crowd's dance loop taken from his "Universal Animation 
 All three are dedicated to the public domain under CC0 1.0; they are credited here out of
 thanks, not obligation. The packs themselves are not redistributed.
 
+The controller buttons in src/input/padArt.ts are drawings from "Input Prompts" by Kenney
+(kenney.nl), written by tools/input/build_pad_art.mjs. The pack is dedicated to the public
+domain under CC0 1.0; it is credited here out of thanks, not obligation.
+
 The audio in public/audio was composed for this project and rendered by tools/audio from
 instrument samples of the Versilian Studios Chamber Orchestra 2 Community Edition (CC0)
 and, for the crowd, a public-domain recording ("Festival concert people crowd",

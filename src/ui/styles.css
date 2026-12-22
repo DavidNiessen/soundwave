@@ -404,7 +404,7 @@ ol {
   font-family: var(--font);
 }
 .hint-glyph {
-  height: 1.55em;
+  height: 1.75em;
 }
 
 /* The focus ring: one light that travels between controls (see FocusRing). */
@@ -15185,4 +15185,12 @@ button.color-own {
 }
 :root[data-motion='reduced'] :is(.disc span, .look-poster .grooves svg) {
   animation-play-state: paused;
+}
+
+/* A controller's buttons are white with dark symbols, as keycaps are. On a white card they swap. */
+.tile-go,
+.results .choice:not(.on),
+.replay-dock {
+  --glyph: #0b0a0f;
+  --glyph-ink: #fff;
 }
