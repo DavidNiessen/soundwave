@@ -7,6 +7,12 @@
 import type { AudioCodec, VideoCodec } from 'mediabunny';
 import { browserVideoFormat, videoBitrate, videoSize, type VideoExportSettings, type VideoFormat } from './videoExport';
 
+/**
+ * A video's sound: what the encoder is asked about, and what every song is brought to. A song comes
+ * at the output device's own rate (96 kHz on some), which AAC encoders refuse.
+ */
+const VIDEO_SOUND = { numberOfChannels: 2, sampleRate: 48000 };
+
 /** How a video is made: frame by frame (fast), or recorded as the replay plays. */
 export type VideoPlan =
   | { kind: 'frames'; ext: 'mp4'; video: VideoCodec; audio: AudioCodec | null }
@@ -29,9 +35,7 @@ export async function planVideo(s: VideoExportSettings, music: boolean): Promise
         bitrate: videoBitrate(s),
         frameRate: s.fps,
       });
-      const audio = music
-        ? await mb.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48000, bitrate: 192_000 })
-        : null;
+      const audio = music ? await mb.getFirstEncodableAudioCodec(['aac', 'opus'], { ...VIDEO_SOUND, bitrate: 192_000 }) : null;
       if (video && (!music || audio)) return { kind: 'frames', ext: 'mp4', video, audio };
     }
   } catch {
@@ -140,7 +144,8 @@ export async function startFrameEncoder(
   });
   const video = new mb.CanvasSource(canvas, { codec: plan.video, bitrate: videoBitrate(s), keyFrameInterval: 2 });
   output.addVideoTrack(video, { frameRate: s.fps });
-  const sound = audio && plan.audio ? new mb.AudioSampleSource({ codec: plan.audio, bitrate: 192_000 }) : null;
+  const sound =
+    audio && plan.audio ? new mb.AudioSampleSource({ codec: plan.audio, bitrate: 192_000, transform: { ...VIDEO_SOUND } }) : null;
   if (sound) output.addAudioTrack(sound);
   await output.start();
 
