@@ -14,12 +14,12 @@ import type { Peaks } from './peaks';
 
 export const LANE_HEX = ['#3ddc5a', '#ff3b4e', '#ffd23d', '#3a8bff', '#ff8a1f'];
 
-const INK = '#f6f3ff';
-const LIT = '#efeaff';
-const MINT = '#5df2d6';
-const PINK = '#ff4d9d';
+const INK = '#ffffff';
+const LIT = '#ffffff';
+const FOCUS = '#b9a3ff';
+const ACT = '#ab90ff';
 const ICE = '#bfe6ff';
-const FONT = "'Archivo Variable', 'Archivo', system-ui, sans-serif";
+const FONT = "'Bai Jamjuree', system-ui, sans-serif";
 
 /** A mark in the guide strip: something the game heard in this part. */
 export interface GuideMark {
@@ -363,7 +363,7 @@ export class EditorView {
       g.fillStyle = 'rgb(239 234 255 / 0.17)';
       g.fillRect(L.deckX, y0, L.deckW, y1 - y0);
       // Looped, its ends are pink: this is what is sounding, round and round.
-      g.fillStyle = s.loop ? PINK : LIT;
+      g.fillStyle = s.loop ? ACT : LIT;
       const edge = s.loop ? 3 : 2;
       g.fillRect(L.deckX, Math.round(y0) - edge / 2, L.deckW, edge);
       g.fillRect(L.deckX, Math.round(y1) - edge / 2, L.deckW, edge);
@@ -438,7 +438,7 @@ export class EditorView {
   private drawNow(s: Scene) {
     const { g } = this;
     const L = this.lay;
-    const colour = s.recording ? PINK : INK;
+    const colour = s.recording ? ACT : INK;
     g.fillStyle = colour;
     g.globalAlpha = 0.92;
     g.fillRect(L.deckX - L.u * 0.5, L.nowY - 1.5, L.deckW + L.u, 3);
@@ -458,7 +458,7 @@ export class EditorView {
       g.shadowBlur = L.u * 0.9;
       g.shadowOffsetY = L.u * 0.3;
       this.pill(t.x, t.y, L.noteW + 12, L.noteH + 12);
-      g.strokeStyle = MINT;
+      g.strokeStyle = FOCUS;
       g.lineWidth = 3;
       g.stroke();
       g.shadowBlur = 0;
@@ -648,7 +648,7 @@ export class EditorView {
       const y1 = Math.min(L.h, Math.ceil(songBottom));
       // What has been played is pink, as everywhere audio has a position; what is ahead is pale.
       for (let pass = 0; pass < 2; pass++) {
-        g.fillStyle = pass ? PINK : 'rgb(210 201 250 / 0.6)';
+        g.fillStyle = pass ? ACT : 'rgb(210 201 250 / 0.6)';
         const a = pass ? Math.max(y0, L.nowY) : y0;
         const b = pass ? y1 : Math.min(y1, L.nowY);
         let tPrev = s.grid.time(this.posAt(a - 1, s));
@@ -737,7 +737,7 @@ export function drawOverview(canvas: HTMLCanvasElement, s: Scene, visibleBeats: 
       let amp = 0;
       for (let i = i0; i <= i1; i += step) amp = Math.max(amp, p.max[i] ?? 0, -(p.min[i] ?? 0));
       const hh = Math.max(1, amp * (h / 2 - 3));
-      g.fillStyle = px < nowX ? PINK : 'rgb(210 201 250 / 0.45)';
+      g.fillStyle = px < nowX ? ACT : 'rgb(210 201 250 / 0.45)';
       g.fillRect(px, mid - hh, 1, hh * 2);
     }
   }

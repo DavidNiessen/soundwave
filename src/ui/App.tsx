@@ -44,6 +44,7 @@ import {
   pruneSetlist,
   savePick,
   saveSetlist,
+  bestAccuracies,
   SET_MAX,
   songParts,
   toggleSong,
@@ -566,6 +567,8 @@ export function App() {
   const setlistRef = useRef(setlist);
   setlistRef.current = setlist;
   const played = useMemo(() => new Set(scores.map((s) => s.songId)), [scores]);
+  /** The best accuracy on each song, over every part and difficulty. */
+  const bestAccuracy = useMemo(() => bestAccuracies(scores), [scores]);
 
   /** Adds audio files and .soundwave song files to the library. Resolves to the songs they hold. */
   const importFiles = useCallback(
@@ -832,7 +835,7 @@ export function App() {
 
   /* Playing a set ------------------------------------------------------------------------- */
 
-  // A stage-light wipe covers the moment a song loads: it closes over the menu, the play screen
+  // An iris covers the moment a song loads: it closes over the menu, the play screen
   // mounts behind it, and it opens again.
   const [launch, setLaunch] = useState<'in' | 'out' | null>(null);
   const launchRef = useRef(launch);
@@ -848,7 +851,7 @@ export function App() {
       const next = await load();
       await minWipe;
       setView(next);
-      // The sheets part once the play screen has had a moment to build its highway behind them,
+      // The iris opens once the play screen has had a moment to build its highway behind them,
       // so the way out is as smooth as the way in.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 140));
@@ -2028,6 +2031,7 @@ export function App() {
           song={r.song}
           subtitle={subtitle(run)}
           results={r.results!}
+          part={run.charts[run.index].part}
           best={r.best}
           position={run.index + 1}
           total={run.songs.length}
@@ -2053,6 +2057,7 @@ export function App() {
           status={status}
           setlist={setSongs_}
           played={played}
+          best={bestAccuracy}
           seed={seed}
           importing={importing}
           empty={songs.length === 0}
@@ -2310,9 +2315,8 @@ export function App() {
       {launch && (
         <div className={`launch-wipe ${launch}`} aria-hidden data-nav-off>
           <Busy />
-          <span />
-          <span />
-          <span />
+          <span className="iris" />
+          <span className="record" />
         </div>
       )}
       <Notifications

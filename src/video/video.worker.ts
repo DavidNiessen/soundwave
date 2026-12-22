@@ -4,8 +4,8 @@
  * frames while the page asks it to wait (a song is being played), and dropped when cancelled.
  */
 import { proxyWorkerFetch } from '../app/workerFetch';
-import italic from '../ui/fonts/archivo/archivo-latin-wdth-italic.woff2?url';
-import upright from '../ui/fonts/archivo/archivo-latin-wdth-normal.woff2?url';
+import bold from '../ui/fonts/bai-jamjuree/bai-jamjuree-latin-700-normal.woff2?url';
+import semibold from '../ui/fonts/bai-jamjuree/bai-jamjuree-latin-600-normal.woff2?url';
 import type { FromVideo, ToVideo } from './protocol';
 import { makeReplayVideo, VideoCancelled } from './replayVideo';
 
@@ -19,11 +19,11 @@ let fonts: Promise<unknown> | null = null;
 const loadFonts = () =>
   (fonts ??= Promise.all(
     [
-      { url: upright, style: 'normal' },
-      { url: italic, style: 'italic' },
-    ].map(async ({ url, style }) => {
+      { url: semibold, weight: '600' },
+      { url: bold, weight: '700' },
+    ].map(async ({ url, weight }) => {
       if (!scope.fonts || typeof FontFace !== 'function') return;
-      const face = new FontFace('Archivo Variable', `url(${url})`, { style, weight: '100 900', stretch: '62% 125%' });
+      const face = new FontFace('Bai Jamjuree', `url(${url})`, { weight });
       scope.fonts.add(await face.load());
     }),
   ).catch(() => undefined));

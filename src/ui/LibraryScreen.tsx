@@ -16,17 +16,20 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isTextField } from '../input/inputMode';
 import { canPlay, type AnalysisStatus } from '../analysis/manager';
 import { PARTS } from '../chart/types';
 import type { Settings } from '../game/settings';
-import { formatTime, SET_MAX } from '../game/setlist';
+import { bestAccuracies, formatTime, SET_MAX } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
 import type { SharedSong } from '../net/protocol';
 import { Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
+import { Hex, tintStyle, useNear, useTint } from './MatchArt';
+import { useStageCovered } from './useStageCovered';
+import { useSetlistMotion } from './useSetlistMotion';
 import { SongMenu, type SongActions } from './SongMenu';
 import { usePreviewRows } from './usePreviewRows';
 import { keysOf } from '../input/bindings';
@@ -179,6 +182,10 @@ export function LibraryScreen({
     for (const s of scores) m.set(s.songId, Math.max(m.get(s.songId) ?? 0, s.stars));
     return m;
   }, [scores]);
+
+  const best = useMemo(() => bestAccuracies(scores), [scores]);
+  useStageCovered();
+  const slots = useSetlistMotion<HTMLOListElement>(setlist);
 
   // The server's songs, narrowed by the search too.
   const serverShown = useMemo(() => {
@@ -451,7 +458,7 @@ export function LibraryScreen({
       </div>
 
       <div className="library-body">
-        <ul className="song-list" data-nav-group="songs" aria-label="Songs">
+        <ul className="song-list song-grid" data-nav-group="songs" aria-label="Songs">
           {shown.map((s, i) => {
             const st = status[s.id] ?? { state: 'idle' };
             const slot = setlist.indexOf(s.id);
@@ -461,9 +468,9 @@ export function LibraryScreen({
             const full = setlist.length >= SET_MAX && slot < 0;
             const chosen = selected.has(s.id);
             return (
-              <li
+              <SongTile
                 key={s.id}
-                data-preview={s.id}
+                song={s}
                 className={`song-item ${slot >= 0 ? 'picked' : ''} ${current?.id === s.id ? 'current' : ''} ${chosen ? 'selected' : ''}`}
                 style={{ ['--i' as string]: Math.min(i, 12) }}
               >
@@ -498,6 +505,7 @@ export function LibraryScreen({
                     </span>
                   )}
                   <Cover blob={s.cover} title={s.title} />
+                  <Hex value={best.get(s.id)} />
                   <span className="song-text">
                     <span className="song-title">{s.title}</span>
                     <span className="song-artist">{s.artist}</span>
@@ -535,7 +543,7 @@ export function LibraryScreen({
                 >
                   <Info strokeWidth={ICON_STROKE} aria-hidden />
                 </button>
-              </li>
+              </SongTile>
             );
           })}
           {shown.length === 0 && query && (
@@ -576,10 +584,10 @@ export function LibraryScreen({
               const full = setlist.length >= SET_MAX && slot < 0;
               const failed = server.failed[x.id];
               return (
-                <li
+                <SongTile
                   key={x.id}
                   // It previews as a song of the library does, once its audio has come (resting on it fetches it).
-                  data-preview={x.id}
+                  song={{ id: x.id, title: x.title }}
                   className={`song-item server-song ${slot >= 0 ? 'in-set' : ''} ${coming ? 'coming' : ''} ${failed && !coming ? 'failed' : ''}`}
                 >
                   <button
@@ -627,7 +635,7 @@ export function LibraryScreen({
                       {!server.stream ? (coming ? 'Downloading' : 'Download') : slot >= 0 ? `In set · ${slot + 1}` : 'Add'}
                     </span>
                   </button>
-                </li>
+                </SongTile>
               );
             })}
         </ul>
@@ -642,11 +650,11 @@ export function LibraryScreen({
                 {setTime && ` · ${setTime}`}
               </p>
             </header>
-            <ol className="slots">
+            <ol className="slots" ref={slots}>
               {Array.from({ length: SET_MAX }, (_, i) => {
                 const s = picked[i];
                 return (
-                  <li key={s ? s.id : `empty-${i}`}>
+                  <li key={s ? s.id : `empty-${i}`} data-slot={s?.id}>
                     {s ? (
                       <button
                         type="button"
@@ -699,6 +707,27 @@ export function LibraryScreen({
         />
       )}
     </div>
+  );
+}
+
+/** A song's place in the grid: a card in its cover's colours, which are read once it comes near the screen. */
+function SongTile({
+  song,
+  className,
+  style,
+  children,
+}: {
+  song: { id: string; title: string; cover?: Blob };
+  className: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  const [ref, near] = useNear<HTMLLIElement>();
+  const tint = useTint(song, near);
+  return (
+    <li ref={ref} data-preview={song.id} className={className} style={{ ...tintStyle(tint), ...style }}>
+      {children}
+    </li>
   );
 }
 

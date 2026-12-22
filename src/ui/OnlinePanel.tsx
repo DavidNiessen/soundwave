@@ -38,6 +38,7 @@ import { Dialog } from './Dialog';
 import { HoldButton } from './HoldButton';
 import { notify } from './notify';
 import { ICON_STROKE } from './icons';
+import { Figure, Grooves } from './MatchArt';
 import { OnlineSidebar } from './OnlineSidebar';
 import { MODES } from './PartyScreen';
 import { download, InvitePanel } from './ServerAdmin';
@@ -384,7 +385,8 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
                 onClick={start}
               >
                 <span className="mosaic blank" aria-hidden>
-                  <PartyPopper strokeWidth={ICON_STROKE} />
+                  <Grooves />
+                  <Figure who="vocals" />
                 </span>
                 <span className="tile-text">
                   <span className="tile-title">

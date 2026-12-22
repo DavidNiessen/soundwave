@@ -315,7 +315,7 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
       let encoder: FrameEncoder | null = null;
       cancelWork = () => void encoder?.cancel().catch(() => {});
       void (async () => {
-        await document.fonts?.load(`italic 900 32px "Archivo Variable"`).catch(() => undefined);
+        await document.fonts?.load(`700 32px "Bai Jamjuree"`).catch(() => undefined);
         await ctrl.ready;
         if (!live || finished) return;
         encoder = await startFrameEncoder(out, plan, video, video.music ? { ...songSamples(buffer), leadIn: -REPLAY_START } : null);
@@ -415,7 +415,7 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
       };
       void (async () => {
         // The HUD's face must be loaded before the first frame is drawn with it.
-        await document.fonts?.load(`italic 900 32px "Archivo Variable"`).catch(() => undefined);
+        await document.fonts?.load(`700 32px "Bai Jamjuree"`).catch(() => undefined);
         await ctrl.ready;
         if (!live || finished) return;
         recorder.start();

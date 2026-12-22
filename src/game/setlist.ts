@@ -135,3 +135,10 @@ export function savePick(pick: Pick) {
     /* storage unavailable */
   }
 }
+
+/** The best accuracy on each song that has been played (0..1), over every part and difficulty. */
+export function bestAccuracies(scores: { songId: string; accuracy: number }[]): Map<string, number> {
+  const best = new Map<string, number>();
+  for (const s of scores) best.set(s.songId, Math.max(best.get(s.songId) ?? 0, s.accuracy));
+  return best;
+}

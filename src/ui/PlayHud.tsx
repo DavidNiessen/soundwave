@@ -49,12 +49,6 @@ export function PlayHud({ title, artist, position, total, chart, settings, onPau
       {/* Paint shared by the five stars: the discs' gradients and the star's outline as a clip. */}
       <svg className="hud-defs" aria-hidden>
         <defs>
-          {/* An earned star's disc: polished graphite, the HUD's dark glass made solid. */}
-          <radialGradient id="hud-star-disc" cx="0.35" cy="0.28" r="0.85">
-            <stop offset="0" stopColor="#4a4560" />
-            <stop offset="0.55" stopColor="#221f30" />
-            <stop offset="1" stopColor="#0d0b14" />
-          </radialGradient>
           <radialGradient id="hud-star-gold" cx="0.36" cy="0.28" r="0.9">
             <stop offset="0" stopColor="#fff5b8" />
             <stop offset="0.4" stopColor="#ffc640" />
@@ -125,7 +119,7 @@ export function PlayHud({ title, artist, position, total, chart, settings, onPau
               {/* A Strike charged: the meter in the Strike's own colours (see .sd-ready.ready). */}
               <linearGradient id={charge} x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0" stopColor="var(--violet)" />
-                <stop offset="1" stopColor="var(--pink)" />
+                <stop offset="1" stopColor="var(--act)" />
               </linearGradient>
             </defs>
             <path className="od-track" d={OD_ARC} pathLength={1} />

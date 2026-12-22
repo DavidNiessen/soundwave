@@ -7,7 +7,7 @@ import { setActiveStage } from './render/stage/showStage';
 import { preloadStage } from './render/stage/StageView';
 import { App } from './ui/App';
 import { bootDone, bootFonts } from './ui/boot';
-import './ui/fonts/archivo/archivo.css';
+import './ui/fonts/bai-jamjuree/bai-jamjuree.css';
 import './ui/styles.css';
 
 // The desktop window starts hidden; this puts it in the stored display mode and shows it.

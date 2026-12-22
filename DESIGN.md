@@ -406,6 +406,20 @@ components:
 
 # Design System: Soundwave
 
+## Headliner (this branch)
+
+The menus are being tried in a new look. Where this section and the rest of the page disagree, this section holds; the rest is rewritten once the look is settled.
+
+- **Ground:** matte near-black under every menu, light falling on it in soft blocks. The live stage shows only where the screen is about it (Stage, Online, parties, settings) and rests while it is covered (`useStageCovered`). Nothing is frosted glass.
+- **Type:** Bai Jamjuree at 500, 600 and 700, upright, uppercase for titles and controls. Archivo, its width axis and all italics are gone.
+- **Light roles:** violet acts (`--act`), pale violet is the focus ring (`--focus`), white with dark ink is the selection and the keycap (`--lit`), gold is earned. Pink and mint are gone. Lane colours stay data.
+- **Buttons** are flat and small: one fill, no lip, no shadow and no glow.
+- **Posters** (`.poster`, `MatchArt.tsx`): the main menu, ready up, the party tile and the modes are white cards with a band member, a halftone corner and the grooves of a record. One card in a group is lit violet: the one under focus, or the chosen part. Its record turns.
+- **Song cards** (`.song-card`) take the colour of the song's cover (`useTint`), with the best accuracy in a hexagon.
+- **Results** stand on a bright ground in the song's colours beside the band member who played it; the set's cards turn over one by one.
+- **HUD:** white cards with dark ink around the highway. The highway itself is unchanged.
+- **Motion:** `--ease-out` for what enters, `--ease-in-out` for what moves across. Launching a song opens a record over the screen, a song's cover flies to its place in the setlist, and the score counts up until any press. Only transform, opacity and clip-path move, nothing waits for an animation, and `data-motion='reduced'` drops the travel.
+
 ## Overview
 
 **Creative North Star: "The Night Sky Over the Stage"**

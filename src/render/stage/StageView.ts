@@ -50,7 +50,8 @@ export function setStageLook(look: StageLook) {
 
 export const stageLook = (): StageLook => currentLook;
 
-/** Something covers every stage (a video or picture in its place): they stop drawing until it goes. */
+/** What covers every stage (a video or picture in its place, or a menu's solid ground): they stop drawing until it all goes. */
+const covers = new Set<string>();
 let covered = false;
 const pageVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
@@ -60,7 +61,10 @@ function postVisible() {
   void pageHost?.then((handle) => handle(m));
 }
 
-export function setStageCovered(on: boolean) {
+export function setStageCovered(by: 'backdrop' | 'menu', cover: boolean) {
+  if (cover) covers.add(by);
+  else covers.delete(by);
+  const on = covers.size > 0;
   if (on === covered) return;
   covered = on;
   postVisible();

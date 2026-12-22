@@ -63,7 +63,7 @@ export function bootDone() {
 export function bootFonts() {
   const show = () => document.documentElement.classList.add('fonts');
   const late = window.setTimeout(show, 2500);
-  void Promise.all([document.fonts.load("italic 900 1em 'Archivo Variable'"), document.fonts.load("700 1em 'Archivo Variable'")])
+  void Promise.all([document.fonts.load("700 1em 'Bai Jamjuree'"), document.fonts.load("600 1em 'Bai Jamjuree'")])
     .catch(() => undefined)
     .then(() => {
       clearTimeout(late);

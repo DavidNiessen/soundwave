@@ -5,10 +5,8 @@ import {
   Film,
   Pin,
   Trash2,
-  ListMusic,
   PencilRuler,
   Play,
-  Plus,
   Power,
   Search,
   Settings as SettingsIcon,
@@ -19,7 +17,7 @@ import {
   MonitorDown,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { canPlay, type AnalysisStatus } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
 import { formatTime, SET_MAX, suggestSets, type SuggestedSet } from '../game/setlist';
@@ -27,11 +25,13 @@ import type { SongMeta } from '../storage/db';
 import { getInputMode, useInputMode, usesFocus } from '../input/inputMode';
 import type { Settings } from '../game/settings';
 import { focusStart, TAB_EVENT, tabsHeld } from '../input/menuNav';
-import { backInput } from '../input/pads';
+import { backInput, confirmInput } from '../input/pads';
 import { menuPulse } from '../input/rumble';
 import { useGlyphStyle } from '../input/usePads';
 import { Hint, useActions, type Action } from './actions';
-import { Mosaic } from './Cover';
+import { Cover } from './Cover';
+import { Figure, Grooves, SongCard, type Who } from './MatchArt';
+import { useLean } from './useLean';
 import { OnlinePanel, type OnlinePanelProps } from './OnlinePanel';
 import { ICON_STROKE } from './icons';
 import { useStageBrowser } from './StageBrowser';
@@ -39,6 +39,7 @@ import { TrackPicker, type TrackPickerProps } from './TrackPicker';
 import { ReplaysPanel, type ReplayActions, type ReplayCommands } from './ReplaysPanel';
 import { ExportsChip } from './ExportProgress';
 import type { ReplayMeta } from '../storage/replays';
+import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
 import { keysOf } from '../input/bindings';
 
@@ -49,6 +50,8 @@ interface Props {
   setlist: SongMeta[];
   /** Songs with at least one score. */
   played: ReadonlySet<string>;
+  /** The best accuracy on each song played, over every part and difficulty. */
+  best: ReadonlyMap<string, number>;
   /** Changes when the shuffle should deal again. */
   seed: number;
   importing: number;
@@ -104,11 +107,25 @@ const total = (songs: SongMeta[]) => formatTime(songs.reduce((t, s) => t + s.dur
 const summary = (songs: SongMeta[]) => [count(songs.length), total(songs)].filter(Boolean).join(' · ');
 const count = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
+/** Who stands on a suggested set's card (the shuffle shows its songs instead). */
+const SET_FIGURE: Record<string, Who> = { newest: 'bass', unplayed: 'drums' };
+
+function TileText({ title, cap, meta }: { title: string; cap: string; meta?: string }) {
+  return (
+    <span className="tile-text">
+      <span className="tile-title">{title}</span>
+      <span className="tile-cap">{cap}</span>
+      {meta && <span className="tile-meta">{meta}</span>}
+    </span>
+  );
+}
+
 export function HomeScreen({
   songs,
   status,
   setlist,
   played,
+  best,
   seed,
   importing,
   empty,
@@ -187,6 +204,21 @@ export function HomeScreen({
   const opening = useRef<Set<string> | null>(null);
   opening.current ??= new Set([...sets.map((s) => s.id), ...(empty ? ['add'] : [])]);
   const late = (id: string) => (opening.current!.has(id) ? '' : 'late');
+
+  /** The card that is lit: the one under the pointer or the focus, or the player's own set. */
+  const [lit, setLit] = useState('own');
+  const light = (id: string) => ({
+    onFocus: () => setLit(id),
+    onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && setLit(id),
+  });
+  const lean = useLean('.figure, .fan');
+  /** What pressing the lit card does, with the key or button that does it. */
+  const go = (id: string, label: string) => (
+    <span className="tile-go" aria-hidden data-on={lit === id}>
+      {label}
+      <Hint kbd="Enter" pad={confirmInput(style)} mode={mode} style={style} />
+    </span>
+  );
 
   const stage = useStageBrowser({ stages: settings.stage, settings, on: tab === 'stage', onChange: onStages });
 
@@ -274,6 +306,8 @@ export function HomeScreen({
     { passive: tab === 'online' },
   );
 
+  // Only the Stage and Online tabs show the live stage behind them.
+  useStageCovered(tab !== 'stage' && tab !== 'online');
   const tabRow = useSlide<HTMLDivElement>(tab);
 
   return (
@@ -351,84 +385,81 @@ export function HomeScreen({
           <OnlinePanel {...online} settings={settings} base={common} />
         ) : tab === 'play' ? (
           <>
-            <h2 className="page-title">Pick a set</h2>
-            <div className="tiles" data-nav-group="tiles">
-              {/* The feature: the player's own set, with its covers, and its songs in order. */}
+            <h2 className="sr-only">Pick a set</h2>
+            <div className="tiles posters" data-nav-group="tiles" data-sets={sets.length + (empty ? 1 : 0)} ref={lean}>
+              {/* The feature: the player's own set, with the band and its covers in order. */}
               <button
                 type="button"
-                className="tile hero"
+                className={`tile poster hero ${lit === 'own' ? 'lit' : ''}`}
                 data-autofocus
                 aria-label={
                   setlist.length
-                    ? `Your setlist: ${summary(setlist).replace(' · ', ', ')}`
+                    ? `Your setlist: ${summary(setlist).replace(' · ', ', ')}. ${setlist.map((s) => s.title).join(', ')}.`
                     : 'Your setlist: empty. Pick up to four songs from your library.'
                 }
+                {...light('own')}
                 onClick={onLibrary}
               >
-                {setlist.length ? (
-                  <Mosaic songs={setlist} />
-                ) : (
-                  <span className="mosaic blank" aria-hidden>
-                    <ListMusic strokeWidth={ICON_STROKE} />
-                  </span>
-                )}
-                <span className="tile-text">
-                  <span className="tile-title">Your setlist</span>
-                  <span className="tile-cap">{setlist.length ? summary(setlist) : 'Pick up to four songs from your library'}</span>
-                  <span className="hero-songs">
-                    {Array.from({ length: SET_MAX }, (_, i) => {
-                      const s = setlist[i];
-                      return (
-                        <span key={i} className={`hero-song ${s ? '' : 'open'}`}>
-                          <span className="hero-num">{i + 1}</span>
-                          <span className="hero-name">{s ? s.title : 'Open slot'}</span>
-                          {s && <span className="hero-by">{s.artist}</span>}
-                        </span>
-                      );
-                    })}
-                  </span>
+                <Grooves />
+                <Figure who="duo" />
+                <TileText title="Your setlist" cap={setlist.length ? summary(setlist) : 'Pick up to four songs from your library'} />
+                <span className="hero-songs" aria-hidden>
+                  {Array.from({ length: SET_MAX }, (_, i) => {
+                    const s = setlist[i];
+                    return s ? <Cover key={i} blob={s.cover} title={s.title} /> : <span key={i} className="hero-open" />;
+                  })}
                 </span>
+                {go('own', setlist.length ? 'Open setlist' : 'Pick songs')}
               </button>
-              <div className="tile-stack">
-                {sets.map((set, i) => {
-                  const list = set.songs.map((id) => byId.get(id)!).filter(Boolean);
-                  return (
-                    <button
-                      type="button"
-                      key={set.id}
-                      className={`tile ${late(set.id)}`}
-                      style={{ ['--i' as string]: i + 2 }}
-                      onClick={() => onSet(set.songs)}
-                    >
-                      <Mosaic songs={list} />
-                      <span className="tile-text">
-                        <span className="tile-title">{set.title}</span>
-                        <span className="tile-cap">{set.caption}</span>
-                        <span className="tile-meta">{summary(list)}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-                {empty && (
+              {sets.map((set, i) => {
+                const list = set.songs.map((id) => byId.get(id)!).filter(Boolean);
+                return (
                   <button
                     type="button"
-                    className={`tile add ${late('add')}`}
-                    style={{ ['--i' as string]: sets.length + 2 }}
-                    onClick={onAdd}
+                    key={set.id}
+                    className={`tile poster ${late(set.id)} ${lit === set.id ? 'lit' : ''}`}
+                    data-set={set.id}
+                    style={{ ['--i' as string]: i + 1 }}
+                    {...light(set.id)}
+                    onClick={() => onSet(set.songs)}
                   >
-                    <span className="mosaic blank dashed" aria-hidden>
-                      <Plus strokeWidth={ICON_STROKE} />
-                    </span>
-                    <span className="tile-text">
-                      <span className="tile-title">Add your music</span>
-                      <span className="tile-cap">
-                        {touch ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG and M4A. Each song
-                        takes about a minute to turn into charts.
+                    <Grooves />
+                    {set.id === 'shuffle' ? (
+                      <span className="fan" key={seed} aria-hidden>
+                        {list.slice(0, SET_MAX).map((s, k) => (
+                          <SongCard
+                            key={s.id}
+                            song={s}
+                            accuracy={best.get(s.id)}
+                            style={{ ['--k' as string]: k - (list.length - 1) / 2 }}
+                          />
+                        ))}
                       </span>
-                    </span>
+                    ) : (
+                      <Figure who={SET_FIGURE[set.id] ?? 'lead'} />
+                    )}
+                    <TileText title={set.title} cap={set.caption} meta={summary(list)} />
+                    {go(set.id, 'Play')}
                   </button>
-                )}
-              </div>
+                );
+              })}
+              {empty && (
+                <button
+                  type="button"
+                  className={`tile poster add ${late('add')} ${lit === 'add' ? 'lit' : ''}`}
+                  style={{ ['--i' as string]: sets.length + 1 }}
+                  {...light('add')}
+                  onClick={onAdd}
+                >
+                  <Grooves />
+                  <Figure who="bass" />
+                  <TileText
+                    title="Add your music"
+                    cap={`${touch ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG and M4A. Each song takes about a minute to turn into charts.`}
+                  />
+                  {go('add', 'Add songs')}
+                </button>
+              )}
             </div>
           </>
         ) : (

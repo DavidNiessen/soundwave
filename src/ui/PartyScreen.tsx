@@ -78,6 +78,7 @@ import { Dialog } from './Dialog';
 import { playShowdownSfx } from '../audio/showdownSfx';
 import { HoldButton } from './HoldButton';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
+import { Figure, Grooves } from './MatchArt';
 import { useSlide } from './useSlide';
 
 interface Props {
@@ -903,6 +904,8 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
                 onClick={() => online.setMode(m)}
               >
                 <span className="mode-art" aria-hidden>
+                  <Grooves />
+                  <Figure who={m === 'showdown' ? 'band' : 'duo'} />
                   <Icon strokeWidth={ICON_STROKE} />
                 </span>
                 <span className="tile-text">

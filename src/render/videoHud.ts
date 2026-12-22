@@ -35,7 +35,7 @@ export interface VideoHudFrame {
 import type { GameSession } from '../game/GameSession';
 import { MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from '../game/scoring';
 
-const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif';
+const FONT = '"Bai Jamjuree", system-ui, sans-serif';
 const DIAL: Record<number, string> = { 1: '#d2c9fa', 2: '#3a8bff', 3: '#3ddc5a', 4: '#ffd23d', 5: '#ff8a1f', 6: '#ffd23d' };
 const TAG: Record<string, [string, string, string]> = {
   perfect: ['#ffe489', '#ff7d3d', '#3a1500'],
@@ -44,9 +44,11 @@ const TAG: Record<string, [string, string, string]> = {
   miss: ['#ff97a6', '#bb2447', '#ffffff'],
   od: ['#e2f5ff', '#bfe6ff', '#06203a'],
 };
-const PANEL = 'rgba(6, 4, 14, 0.62)';
-const EDGE = 'rgba(255, 255, 255, 0.11)';
-const STAR = '#c4a6ff';
+const PANEL = '#ffffff';
+const DARK = '#0b0a0f';
+const SOFT = '#514c5e';
+const VIOLET = '#6b3ff2';
+const STAR = '#ab90ff';
 const GOLD = '#ffd23d';
 const OD = '#bfe6ff';
 
@@ -55,11 +57,8 @@ const clock = (s: number) => {
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 
-function font(ctx: CanvasRenderingContext2D, px: number, weight = 900, italic = true, wide = true) {
-  ctx.font = `${italic ? 'italic ' : ''}${weight} ${Math.round(px)}px ${FONT}`;
-  // The game's display face is the wide cut of Archivo.
-  const c = ctx as CanvasRenderingContext2D & { fontStretch?: string };
-  if ('fontStretch' in c) c.fontStretch = wide ? 'expanded' : 'normal';
+function font(ctx: CanvasRenderingContext2D, px: number, weight = 700) {
+  ctx.font = `${weight} ${Math.round(px)}px ${FONT}`;
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -71,9 +70,6 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   roundRect(ctx, x, y, w, h, r);
   ctx.fillStyle = PANEL;
   ctx.fill();
-  ctx.strokeStyle = EDGE;
-  ctx.lineWidth = Math.max(1, r / 10);
-  ctx.stroke();
 }
 
 /** A five-pointed star centred on (x, y). */
@@ -113,31 +109,28 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
 
   // The song and how far through it is.
   panel(ctx, left, top, boxW, songH, 14 * u);
-  font(ctx, 17 * u, 700, false, false);
-  ctx.fillStyle = '#d2c9fa';
+  font(ctx, 17 * u, 600);
+  ctx.fillStyle = SOFT;
   ctx.fillText(fitText(ctx, f.artist, boxW - 40 * u), left + 18 * u, top + 26 * u);
-  font(ctx, 24 * u, 800, false, false);
-  ctx.fillStyle = '#f6f3ff';
+  font(ctx, 24 * u, 600);
+  ctx.fillStyle = DARK;
   ctx.fillText(fitText(ctx, f.title, boxW - 40 * u), left + 18 * u, top + 52 * u);
   const barX = left + 18 * u;
   const barW = boxW - 110 * u;
   const barY = top + 68 * u;
   const p = f.duration > 0 ? Math.max(0, Math.min(1, f.t / f.duration)) : 0;
   roundRect(ctx, barX, barY, barW, 6 * u, 3 * u);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.fillStyle = '#ddd8ea';
   ctx.fill();
   if (p > 0) {
     roundRect(ctx, barX, barY, barW * p, 6 * u, 3 * u);
-    const g = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-    g.addColorStop(0, '#b3306f');
-    g.addColorStop(1, '#ff4d9d');
-    ctx.fillStyle = g;
+    ctx.fillStyle = VIOLET;
     ctx.fill();
   }
-  ctx.fillStyle = '#f6f3ff';
+  ctx.fillStyle = DARK;
   ctx.fillRect(barX + barW * p - 1.5 * u, barY - 4 * u, 3 * u, 14 * u);
-  font(ctx, 17 * u, 800);
-  ctx.fillStyle = '#d2c9fa';
+  font(ctx, 17 * u);
+  ctx.fillStyle = SOFT;
   ctx.textAlign = 'right';
   ctx.fillText(`-${clock(f.duration - f.t)}`, left + boxW - 16 * u, barY + 8 * u);
   ctx.textAlign = 'left';
@@ -167,8 +160,8 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   // The score.
   const scoreY = top + songH + starsH + gap * 2;
   panel(ctx, left, scoreY, boxW, scoreH, 14 * u);
-  font(ctx, 15 * u, 900);
-  ctx.fillStyle = '#d2c9fa';
+  font(ctx, 15 * u);
+  ctx.fillStyle = SOFT;
   const [first, ...rest] = f.scoreLabel.toUpperCase().split(' ');
   ctx.fillText(first, left + 18 * u, scoreY + 32 * u);
   ctx.fillText(rest.join(' '), left + 18 * u, scoreY + 50 * u);
@@ -176,12 +169,11 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   const label = Math.max(ctx.measureText(first).width, ctx.measureText(rest.join(' ')).width);
   const room = boxW - 18 * u - label - 14 * u - 22 * u;
   const text = Math.round(f.score).toLocaleString();
-  font(ctx, 46 * u, 900);
+  font(ctx, 46 * u);
   const size = Math.min(46 * u, (46 * u * room) / Math.max(1, ctx.measureText(text).width));
-  font(ctx, size, 900);
-  ctx.fillStyle = '#f6f3ff';
+  font(ctx, size);
+  ctx.fillStyle = DARK;
   ctx.textAlign = 'right';
-  // Short of the panel's edge by the italic's lean.
   ctx.fillText(text, left + boxW - 22 * u, scoreY + scoreH / 2 + 16 * u - (46 * u - size) * 0.35);
   ctx.textAlign = 'left';
 
@@ -226,7 +218,7 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
       ctx.shadowBlur = 0;
     }
     ctx.lineCap = 'butt';
-    font(ctx, r * 0.62, 900);
+    font(ctx, r * 0.62);
     ctx.fillStyle = colour;
     ctx.textAlign = 'center';
     ctx.fillText(`×${f.multiplier}`, cx, cy + r * 0.22);
@@ -239,14 +231,13 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
       const pop = fb.age < 0.12 ? 1 + (0.12 - fb.age) * 1.6 : 1;
       const [c0, c1, ink] = TAG[fb.kind] ?? TAG.good;
       ctx.globalAlpha = Math.max(0, Math.min(1, fade));
-      font(ctx, 30 * u * pop, 900);
+      font(ctx, 30 * u * pop);
       const tw = ctx.measureText(fb.text).width + 34 * u;
       const th = 46 * u * pop;
       const tx = Math.max(12 * u, d.x - d.width / 2 - tw - 18 * u);
       const ty = d.y - th / 2;
       ctx.save();
       ctx.translate(tx, ty);
-      ctx.transform(1, 0, -0.18, 1, th * 0.09, 0);
       roundRect(ctx, 0, 0, tw, th, 8 * u);
       const g = ctx.createLinearGradient(0, 0, tw, 0);
       g.addColorStop(0, c0);
@@ -258,8 +249,8 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
       ctx.textAlign = 'center';
       ctx.fillText(fb.text, tx + tw / 2, ty + th / 2 + 11 * u * pop);
       if (f.streak >= 5) {
-        font(ctx, 38 * u, 900);
-        ctx.fillStyle = f.level >= 6 ? GOLD : '#f6f3ff';
+        font(ctx, 38 * u);
+        ctx.fillStyle = f.level >= 6 ? GOLD : '#ffffff';
         ctx.fillText(String(f.streak), tx + tw / 2, ty - 12 * u);
       }
       ctx.globalAlpha = 1;
@@ -268,9 +259,9 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   }
 
   // The game's name in a corner, quietly.
-  font(ctx, 22 * u, 900);
+  font(ctx, 22 * u);
   ctx.globalAlpha = 0.75;
-  ctx.fillStyle = '#f6f3ff';
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'right';
   ctx.fillText('SOUNDWAVE', width - 28 * u, portrait ? height - 28 * u : 44 * u);
   ctx.globalAlpha = 1;
