@@ -11,8 +11,18 @@
 export const PROTOCOL_VERSION = 5;
 /** The most players in one party. */
 export const PARTY_MAX = 16;
-/** How long a dropped player keeps their place in a party, ms. */
+/**
+ * How long a dropped player keeps their place in a party, ms. One who drops during a song keeps it
+ * until the song is over, and this long after.
+ */
 export const RECONNECT_GRACE_MS = 30_000;
+/**
+ * The heartbeat: how often each side checks that it still hears the other, ms, and after how many
+ * silent checks in a row it takes the connection for gone. A connection can die without a word (the
+ * Wi-Fi goes, a laptop sleeps, a router forgets it), and neither side is told for minutes.
+ */
+export const HEARTBEAT_MS = 5_000;
+export const HEARTBEAT_MISSES = 2;
 /** How far ahead of now a song is started, so every player has it loaded and scheduled, ms. */
 export const START_LEAD_MS = 5_000;
 /** How often a player sends their score during a song, and the server the board, ms. */
@@ -262,7 +272,7 @@ export interface Member {
   ready: boolean;
   /** The set's songs this player has (by id): the others they sit out. */
   have: string[];
-  /** False while the player's connection is gone (they have RECONNECT_GRACE_MS to come back). */
+  /** False while the player's connection is gone (their place is kept, see RECONNECT_GRACE_MS). */
   connected: boolean;
   /** Their audio offset was calibrated on the output they play through (a hint: scores are compared). */
   calibrated: boolean;
@@ -368,7 +378,12 @@ export interface BoardLine {
 /* WebSocket messages ------------------------------------------------------------------------ */
 
 export type ClientMessage =
-  | { type: 'hello'; protocol: number; token: string }
+  /**
+   * `started`: the moment (`at`) of the last `start` this game got, 0 for none. A player back in the
+   * middle of a song their game knows nothing of (it was closed, or missed the start) gets its
+   * `start` again. Without it (an older game) nothing is sent again.
+   */
+  | { type: 'hello'; protocol: number; token: string; started?: number }
   /** Clock sync: `t` is the client's own clock, sent back as it was. */
   | { type: 'ping'; t: number }
   | { type: 'party-create' }

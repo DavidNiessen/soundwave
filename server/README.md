@@ -333,6 +333,14 @@ it closes the connection. One address may hold 40 connections. Each connection s
 messages a second on average, and of those that change something for others (everything but
 `progress` and `ping`) 5 a second; the rest of those are dropped.
 
+**Heartbeat and reconnecting.** Every 5 seconds the server pings each connection (a WebSocket ping,
+which browsers answer by themselves) and cuts one that nothing came over for two checks in a row; the
+game does the same with `ping` and `pong`. A player whose connection went shows as not `connected` and
+keeps their place for 30 seconds, or during a song until it is over and 30 seconds more. The results
+do not wait for a player gone that long once everyone else is done; in Versus their score still goes
+into them when it comes. A game's `hello` says the last `start` it got (`started`): one that comes
+back in the middle of a song it knows nothing of is sent the `start` again.
+
 **Live updates.** Every game online hears, over its WebSocket, what changed on the server: a
 `changed` message names the topics (`songs`, `rotation`, `replays`, `boards`, `presence`, and for the
 owner and moderators `users`, `log` and `reports`), gathered over a quarter of a second, and the game

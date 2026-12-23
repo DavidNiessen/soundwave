@@ -41,6 +41,7 @@ import {
   type SetSong,
   type ShowdownOptions,
   type SongScore,
+  type WireChart,
 } from '../../src/net/protocol.ts';
 
 /** How long after a song should have ended its results wait for a player's final score, ms. */
@@ -114,8 +115,11 @@ interface Song {
   hits: Map<string, { at: number; until: number }>;
   /** Showdown: when each player's last hit started. */
   lastHit: Map<string, number>;
-  /** When the song's countdown starts (server clock, ms). */
+  /** When the song's countdown starts (server clock, ms), and when its last chart is over. */
   at: number;
+  over: number;
+  /** The chart each player plays, to send again to one whose game lost it. */
+  charts: Map<string, WireChart>;
   /** Showdown: the song times each player's chart's phrases end at, which fill their meter. */
   phrases: Map<string, number[]>;
   /** Showdown: the charge each player spent on Strikes so far, and when their last one went. */
@@ -318,6 +322,7 @@ export class Parties {
       case 'finish':
       case 'quit': {
         const song = party.song;
+        if (msg.type === 'finish' && song?.index !== msg.songIndex) return this.lateResult(party, player.id, msg.songIndex, msg.result);
         if (!song || song.index !== msg.songIndex || !song.playing.has(player.id) || song.playing.get(player.id) !== undefined) return;
         const result = msg.type === 'finish' ? msg.result : null;
         song.playing.set(player.id, result);
@@ -391,11 +396,14 @@ export class Parties {
     if (!playing.size) return fail('Nobody has this song, so it cannot be played.');
     const at = this.now() + START_LEAD_MS;
     const longest = Math.max(...[...playing.keys()].map((id) => msg.charts[msg.assign[id]].duration));
+    const over = at + (COUNTDOWN_S + longest) * 1000;
     party.song = {
       index: msg.songIndex,
       playing,
       board,
       deadline: at + longest * 1000 + FINISH_GRACE_MS,
+      over,
+      charts: new Map([...playing.keys()].map((id) => [id, msg.charts[msg.assign[id]]])),
       par,
       hits: new Map(),
       lastHit: new Map(),
@@ -431,6 +439,9 @@ export class Parties {
     else lines.sort((a, b) => (b.result?.score ?? -1) - (a.result?.score ?? -1));
     this.sendBoard(party);
     party.song = null;
+    // Players who dropped during the song had their place kept through it: from here on they have as
+    // long to come back as anyone.
+    for (const id of party.gone.keys()) if (song.playing.has(id)) party.gone.set(id, this.now());
     s.results = [...s.results.filter((r) => r.songIndex !== song.index), { songIndex: song.index, lines }];
     s.phase = 'results';
     this.share(party);
@@ -598,10 +609,12 @@ export class Parties {
           party.lastBoard = now;
           this.sendBoard(party);
         }
-        if (now >= party.song.deadline) this.maybeEndSong(party, true);
+        if (now >= party.song.deadline || this.onlyGoneLeft(party, now)) this.maybeEndSong(party, true);
       }
       for (const [id, at] of party.gone) {
         if (now - at < RECONNECT_GRACE_MS) continue;
+        // Dropped during the song: it plays on in their own game, so their place is kept until it is over.
+        if (party.song?.playing.has(id)) continue;
         party.gone.delete(id);
         if (id === party.state.host) this.end(party, 'The host lost their connection, so the party ended.');
         else this.removeMember(party, id);
@@ -609,7 +622,32 @@ export class Parties {
     }
   }
 
-  /** A player's connection went: they keep their place for RECONNECT_GRACE_MS. */
+  /**
+   * Versus: the final score of a player who was gone when a song's results were made takes its place
+   * in them. A Showdown's stay as they were: who went out was decided by them.
+   */
+  private lateResult(party: Party, id: string, songIndex: number, result: SongScore) {
+    if (party.state.showdown) return;
+    const lines = party.state.results.find((r) => r.songIndex === songIndex)?.lines;
+    const line = lines?.find((l) => l.id === id && l.missing === 'left');
+    if (!lines || !line) return;
+    line.result = result;
+    delete line.missing;
+    lines.sort((a, b) => (b.result?.score ?? -1) - (a.result?.score ?? -1));
+    this.share(party);
+  }
+
+  /**
+   * Whether the song's results wait only for players who dropped a while ago, with somebody's score
+   * already in: whoever finished is not kept waiting for a player who may never be back.
+   */
+  private onlyGoneLeft(party: Party, now: number): boolean {
+    const results = [...party.song!.playing];
+    if (!results.some(([, r]) => r)) return false;
+    return results.every(([id, r]) => r !== undefined || now - (party.gone.get(id) ?? now) >= RECONNECT_GRACE_MS);
+  }
+
+  /** A player's connection went: they keep their place for RECONNECT_GRACE_MS, or through the song they play. */
   disconnected(player: string) {
     const party = this.partyOf.get(player);
     const m = party?.member(player);
@@ -639,14 +677,22 @@ export class Parties {
     this.share(party);
   }
 
-  /** A player signed in again: back into their party, if they still have one. */
-  reconnected(player: string) {
+  /**
+   * A player signed in again: back into their party, if they still have one. `started` is the last
+   * start their game got (see `hello`): in a song it knows nothing of, it gets the start again, and
+   * comes in where the song is by now.
+   */
+  reconnected(player: string, started?: number) {
     const party = this.partyOf.get(player);
     const m = party?.member(player);
     if (!party || !m) return this.send(player, { type: 'party', party: null });
     m.connected = true;
     party.gone.delete(player);
     this.share(party);
+    const song = party.song;
+    if (!song || started === undefined || started === song.at || this.now() >= song.over) return;
+    if (!song.playing.has(player) || song.playing.get(player) !== undefined) return;
+    this.send(player, { type: 'start', songIndex: song.index, at: song.at, chart: song.charts.get(player)! });
   }
 
   /** A player leaves their party (or is removed from the server). The host leaving ends it. */

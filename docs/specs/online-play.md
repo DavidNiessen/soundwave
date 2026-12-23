@@ -154,13 +154,16 @@ Everyone should hear the first note at the same moment, give or take a few milli
 - **Connection drops:** the song keeps playing on the player's own machine, because the music and the judging are
   local. The game reconnects in the background, and the scoreboard shows the player as **reconnecting** in the
   meantime.
-  - **Back in time:** within 30 s, the player rejoins where they are and sends their score as it is now. Nothing is
-    lost, and in Showdown they aren't knocked out for it.
+  - **Noticing it:** the game and the server each check every 5 s that they still hear the other, and give the
+    connection up after two silent checks.
+  - **Back in time:** before the song is over (and for 30 s after), the player rejoins where they are and sends their
+    score as it is now. Nothing is lost, and in Showdown they aren't knocked out for it.
   - **Gone longer:** the song finishes locally and the result is sent as soon as the connection is back, up to the
     end of the next song. In Showdown, a result that's still missing when a round is decided counts as that
     player's last known score.
-  - **Rejoining a session:** a player who closed the game can rejoin with the same code. Their place and their
-    results so far are kept for the rest of the set.
+  - **Rejoining a session:** a player who closed the game during a song and opens it again is offered the way back
+    into it, where it is by then. Keeping a place and results for the rest of the set, for a player gone longer, is
+    not built yet.
 
 ### 2.6 Reaching friends over the internet
 

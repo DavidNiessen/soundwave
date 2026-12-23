@@ -124,6 +124,7 @@ import { partySongs } from '../net/partySongs';
 import { serverSongs, sharedMeta } from '../net/serverSongs';
 import { identity } from '../net/identity';
 import { IdentityDialog } from './IdentityDialog';
+import { RejoinDialog } from './Reconnect';
 import { PARTY_MAX, type SharedSong, type WireChart } from '../net/protocol';
 import { notify } from './notify';
 import { Notifications } from './Notifications';
@@ -160,6 +161,8 @@ interface OutsideLink {
   open(): void;
 }
 
+/** A party's start this far in the past is a song under way, not one about to begin, ms. */
+const LATE_START_MS = 1500;
 /** A server's address as the player knows it: its host name, without the scheme. */
 const hostOf = (server: string) => server.replace(/^https?:\/\//, '');
 
@@ -1337,10 +1340,19 @@ export function App() {
   // The party starts a song: every player with a chart goes into it, timed to start together.
   const viewRef = useRef(view);
   viewRef.current = view;
-  const partyStartRef = useRef<(s: PartyStart) => void>(() => {});
-  partyStartRef.current = (start) => {
+  const partyStartRef = useRef<(s: PartyStart, back?: boolean) => void>(() => {});
+  /**
+   * A song under way that this game knew nothing of: it was closed or cut off, and is back. The
+   * player is asked first: the browser plays no sound before a press, and the song may have to come.
+   */
+  const [rejoin, setRejoin] = useState<PartyStart | null>(null);
+  partyStartRef.current = (start, back = false) => {
     const song = online.snapshot().party?.set[start.songIndex];
     if (!start.chart || !song) return;
+    if (!back && start.at < performance.now() - LATE_START_MS) {
+      setRejoin(start);
+      return void serverSongs.ensure(byId.has(song.id) ? [] : [song.id]);
+    }
     const meta = byId.get(song.id) ?? partySongs.songs()[song.id]?.meta ?? serverSongs.snapshot().held[song.id];
     const chart = cleanChart(start.chart);
     // A party song still open from before (the party moved on without this player) gives way to the new one.
@@ -1393,6 +1405,13 @@ export function App() {
     if (party && party.phase === 'playing' && party.songIndex === playingParty.songIndex) return;
     leaveStale.current();
   }, [partyAt, playingParty, onlineState.status]);
+  // Coming back into a song is offered while the party still plays it.
+  useEffect(() => {
+    const party = online.snapshot().party;
+    if (rejoin && (party?.phase !== 'playing' || party.songIndex !== rejoin.songIndex)) setRejoin(null);
+  }, [partyAt, rejoin]);
+  const rejoinSong =
+    rejoin && !['play', 'replay', 'export', 'editor'].includes(view.name) ? onlineState.party?.set[rejoin.songIndex] : undefined;
   // The party's next song is loaded ahead, so it starts on time.
   const partyNext = onlineState.party ? onlineState.party.set[onlineState.party.songIndex + 1]?.id : undefined;
   useEffect(() => {
@@ -2399,7 +2418,23 @@ export function App() {
             )}
           </Dialog>
         )}
-        {joinAsk && !exitAsk && (
+        {rejoin && rejoinSong && !exitAsk && (
+          <RejoinDialog
+            title={rejoinSong.title}
+            here={partyLibrary.has(rejoinSong.id)}
+            songId={rejoinSong.id}
+            onBack={() => {
+              setRejoin(null);
+              partyStartRef.current(rejoin, true);
+            }}
+            onSkip={() => {
+              setRejoin(null);
+              online.quit(rejoin.songIndex);
+              setView({ name: 'party' });
+            }}
+          />
+        )}
+        {joinAsk && !exitAsk && !rejoin && (
           <Dialog
             key={joinAsk.id}
             title="Asks to join"

@@ -1551,6 +1551,10 @@ function songNote({
 
 const nameOf = (party: PartyState | null, id: string) => party?.members.find((m) => m.id === id)?.name ?? 'Left';
 
+/** Whether a player still in the song lost their connection: their score stands still until they are back. */
+const isAway = (party: PartyState | null, l: BoardLine) =>
+  !l.done && !l.out && party?.members.find((m) => m.id === l.id)?.connected === false;
+
 /** The party's board beside the highway: every player's score and streak, live. */
 
 export function PartyBoard({ me }: { me: string }) {
@@ -1573,6 +1577,7 @@ export function PartyBoard({ me }: { me: string }) {
           rank={all.indexOf(l) + 1}
           name={nameOf(s.party, l.id)}
           me={l.id === me}
+          away={isAway(s.party, l)}
           target={!!mine?.aim && mine.aim === l.id}
           threat={l.aim === me}
         />
@@ -1665,7 +1670,11 @@ function ShowdownBoard({ me }: { me: string }) {
     if (i === cut && cut < ranked.length && (k === 0 || rows[k - 1] < cut)) items.push(cutRow);
     const l = ranked[i];
     items.push(
-      <li key={l.id} data-id={l.id} className={`sd-row ${l.id === me ? 'me' : ''} ${i === 0 ? 'lead' : ''} ${l.hit ? 'hit' : ''}`}>
+      <li
+        key={l.id}
+        data-id={l.id}
+        className={`sd-row ${l.id === me ? 'me' : ''} ${i === 0 ? 'lead' : ''} ${l.hit ? 'hit' : ''} ${isAway(s.party, l) ? 'away' : ''}`}
+      >
         <span className="sd-rank num">{i + 1}</span>
         <span className="sd-pill">
           <span className="sd-who">
@@ -1674,6 +1683,7 @@ function ShowdownBoard({ me }: { me: string }) {
                 <Crosshair className="aim" strokeWidth={ICON_STROKE} aria-label="Your Strike would hit them" />
               )}
               {l.aim === me && <Swords className="aim" strokeWidth={ICON_STROKE} aria-label="Their Strike would hit you" />}
+              {isAway(s.party, l) && <WifiOff className="aim" strokeWidth={ICON_STROKE} aria-label="Reconnecting" />}
               {nameOf(s.party, l.id)}
             </span>
             <span className="sd-share num">{l.score.toLocaleString()}</span>
@@ -1705,6 +1715,7 @@ function BoardRow({
   rank,
   name,
   me,
+  away,
   target,
   threat,
 }: {
@@ -1712,20 +1723,22 @@ function BoardRow({
   rank: number;
   name: string;
   me: boolean;
+  /** Their connection is gone for now. */
+  away: boolean;
   /** Showdown: your Strike would hit this player. */
   target: boolean;
   /** Showdown: this player's Strike would hit you. */
   threat: boolean;
 }) {
   return (
-    <li className={`party-board-row ${me ? 'me' : ''} ${l.out ? 'out' : ''} ${l.hit ? 'hit' : ''}`}>
+    <li className={`party-board-row ${me ? 'me' : ''} ${l.out ? 'out' : ''} ${away ? 'away' : ''} ${l.hit ? 'hit' : ''}`}>
       <span className="num rank">{rank}</span>
       <span className="party-name">
         {target && <Crosshair className="aim" strokeWidth={ICON_STROKE} aria-label="Your Strike would hit them" />}
         {threat && <Swords className="aim" strokeWidth={ICON_STROKE} aria-label="Their Strike would hit you" />} {name}
       </span>
       <span className="num">{l.score.toLocaleString()}</span>
-      <span className="dim num">{l.done ? 'done' : l.out ? 'left' : l.hit ? 'hit' : `${l.streak} streak`}</span>
+      <span className="dim num">{l.done ? 'done' : l.out ? 'left' : away ? 'reconnecting' : l.hit ? 'hit' : `${l.streak} streak`}</span>
     </li>
   );
 }

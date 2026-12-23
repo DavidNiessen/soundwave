@@ -9,6 +9,8 @@
  * React follows it through `online.subscribe` / `online.snapshot` (useSyncExternalStore).
  */
 import {
+  HEARTBEAT_MISSES,
+  HEARTBEAT_MS,
   PROTOCOL_VERSION,
   TOPICS,
   type Account,
@@ -66,6 +68,11 @@ const STORE_KEY = 'soundwave.online';
 /** Clock sync: rounds per measurement, and how often it is measured again (ms). */
 const SYNC_ROUNDS = 6;
 const SYNC_EVERY_MS = 30_000;
+/** How many answers it takes to trust the clock for a start that is already past (the game was closed and is back). */
+const SYNC_ENOUGH = 3;
+/** The longest wait between two tries to get the connection back, ms: in a party, where a place is kept only for a while, a short one. */
+const RETRY_MAX_MS = 30_000;
+const RETRY_MAX_PARTY_MS = 4_000;
 /** How long a request (other than a file) may take before it counts as not reaching the server. */
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -311,8 +318,20 @@ class OnlineClient {
   private closing = false;
   /** A song's final score, or leaving it, sent while the connection was gone: sent once it is back. */
   private pending: ClientMessage[] = [];
+  /** The heartbeat: how often it beats (the tests beat faster), and whether the server was heard since the last beat. */
+  private heartbeatMs = HEARTBEAT_MS;
+  private heartTimer = 0;
+  private heard = false;
+  /** The clock's answers so far on this server, and a start that came before there were enough to time it by. */
+  private clockAnswers = 0;
+  private heldStart: Extract<ServerMessage, { type: 'start' }> | null = null;
+  /** The last start this game got, as the server timed it (see protocol's `hello`). */
+  private lastStart = 0;
 
   constructor() {
+    // Back on a network, or back in front of the player: there is no reason to sit out the rest of the wait.
+    globalThis.addEventListener?.('online', () => this.retryNow());
+    globalThis.document?.addEventListener?.('visibilitychange', () => !document.hidden && this.retryNow());
     try {
       const raw = localStorage.getItem(STORE_KEY);
       const s = raw ? (JSON.parse(raw) as Stored) : null;
@@ -601,6 +620,10 @@ class OnlineClient {
     this.byeReason = null;
     clearTimeout(this.retryTimer);
     clearInterval(this.syncTimer);
+    clearInterval(this.heartTimer);
+    this.clockAnswers = 0;
+    this.heldStart = null;
+    this.lastStart = 0;
     this.set({ status: this.state.server ? 'signed-out' : 'off', account: null, party: null, avatar: null, signedOut: true });
     this.setBoard(null);
   }
@@ -855,13 +878,17 @@ class OnlineClient {
     const url = this.state.server!.replace(/^http/, 'ws') + '/ws';
     const ws = new WebSocket(url);
     this.ws = ws;
+    this.pings.clear();
+    this.watch(ws);
     const token = this.access;
     ws.onopen = () => {
-      if (this.ws === ws) ws.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL_VERSION, token } satisfies ClientMessage));
+      if (this.ws === ws)
+        ws.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL_VERSION, token, started: this.lastStart } satisfies ClientMessage));
     };
     ws.onmessage = (e) => {
       // A socket this client has let go of (signed out, replaced) says nothing more.
       if (this.ws !== ws) return;
+      this.heard = true;
       let msg: unknown;
       try {
         msg = JSON.parse(String(e.data));
@@ -875,6 +902,7 @@ class OnlineClient {
       if (this.ws !== ws) return;
       this.ws = null;
       clearInterval(this.syncTimer);
+      clearInterval(this.heartTimer);
       if (this.closing) return;
       const reason = this.byeReason;
       this.byeReason = null;
@@ -899,12 +927,59 @@ class OnlineClient {
     };
   }
 
-  /** Tries again after a pause that grows with each failure (1 s up to 30 s). */
+  /**
+   * The heartbeat: asks the server for an answer every few seconds, and takes the connection for
+   * gone when nothing comes back a few times in a row. It runs from the first moment, so a
+   * connection that never opens is given up on too. Beats are counted, not time: after a sleep, or
+   * in a hidden tab whose timers are slowed, the server still gets the chance to answer.
+   */
+  private watch(ws: WebSocket) {
+    let misses = 0;
+    let unsent = 0;
+    this.heard = false;
+    clearInterval(this.heartTimer);
+    this.heartTimer = window.setInterval(() => {
+      // A big message still going out over a slow line (the charts) is a sign of life too.
+      const alive = this.heard || ws.bufferedAmount < unsent;
+      this.heard = false;
+      misses = alive ? 0 : misses + 1;
+      if (misses >= HEARTBEAT_MISSES) return this.lost(ws);
+      // Counted before the ping goes in: the ping leaving this machine says nothing of the server.
+      unsent = ws.bufferedAmount;
+      this.send({ type: 'ping', t: performance.now() });
+    }, this.heartbeatMs);
+  }
+
+  /** The server went silent: the connection is let go of at once (closing it properly would wait for the server too). */
+  private lost(ws: WebSocket) {
+    if (this.ws !== ws) return;
+    this.ws = null;
+    clearInterval(this.syncTimer);
+    clearInterval(this.heartTimer);
+    ws.close();
+    this.again();
+  }
+
+  /** Tries the connection again now, if it is waiting to. */
+  private retryNow() {
+    if (this.state.status !== 'reconnecting' || this.closing || this.ws || this.opening === this.attempt || !this.retryTimer) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
+    this.retry = 0;
+    void this.open();
+  }
+
+  /**
+   * Tries again after a pause that grows with each failure (from 1 s), a little different for every
+   * player, so a server that comes back is not asked by all of them at once.
+   */
   private again() {
     this.set({ status: 'reconnecting' });
-    const wait = Math.min(30_000, 1000 * 2 ** this.retry++);
+    const most = this.state.party ? RETRY_MAX_PARTY_MS : RETRY_MAX_MS;
+    const wait = Math.min(most, 1000 * 2 ** this.retry++) * (0.75 + Math.random() * 0.25);
     clearTimeout(this.retryTimer);
     this.retryTimer = window.setTimeout(() => {
+      this.retryTimer = 0;
       if (this.ws || this.opening === this.attempt) return;
       void this.open();
     }, wait);
@@ -949,17 +1024,21 @@ class OnlineClient {
           this.bestTrip = trip;
           this.offset = msg.serverT - (sent + trip / 2);
         }
+        if (++this.clockAnswers >= SYNC_ENOUGH && this.heldStart) this.begin(this.heldStart);
         return;
       }
       case 'party':
         this.set({ party: msg.party });
-        if (msg.party?.phase !== 'playing') this.setBoard(null);
+        if (msg.party?.phase !== 'playing') {
+          this.setBoard(null);
+          this.heldStart = null;
+        }
         return;
-      case 'start': {
-        const start: PartyStart = { songIndex: msg.songIndex, at: msg.at - this.offset, chart: msg.chart };
-        for (const l of this.startListeners) l(start);
+      case 'start':
+        // A game just opened gets the start of a song under way before it knows the server's clock.
+        if (this.clockAnswers < SYNC_ENOUGH) this.heldStart = msg;
+        else this.begin(msg);
         return;
-      }
       case 'board':
         this.setBoard({ songIndex: msg.songIndex, lines: msg.lines });
         return;
@@ -985,6 +1064,14 @@ class OnlineClient {
         this.byeReason = msg.reason;
         return;
     }
+  }
+
+  /** The party starts a song, timed on this machine's clock. */
+  private begin(msg: Extract<ServerMessage, { type: 'start' }>) {
+    this.heldStart = null;
+    this.lastStart = msg.at;
+    const start: PartyStart = { songIndex: msg.songIndex, at: msg.at - this.offset, chart: msg.chart };
+    for (const l of this.startListeners) l(start);
   }
 
   /** Measures the clocks against each other: a few pings a little apart, the best one kept. */

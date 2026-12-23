@@ -8,7 +8,16 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MESSAGE_MAX, MOD_TOPICS, PROTOCOL_VERSION, type ServerInfo, type ServerMessage, type Topic } from '../../src/net/protocol.ts';
+import {
+  HEARTBEAT_MISSES,
+  HEARTBEAT_MS,
+  MESSAGE_MAX,
+  MOD_TOPICS,
+  PROTOCOL_VERSION,
+  type ServerInfo,
+  type ServerMessage,
+  type Topic,
+} from '../../src/net/protocol.ts';
 import { Accounts, Refusal } from './accounts.ts';
 import { proxyHops, type Config } from './config.ts';
 import type { Store, UserRow } from './db.ts';
@@ -122,7 +131,13 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export async function startServer(config: Config, store: Store, log: (line: string) => void = console.log): Promise<RunningServer> {
+/** `heartbeatMs`: how often connections are checked (the tests check faster). */
+export async function startServer(
+  config: Config,
+  store: Store,
+  log: (line: string) => void = console.log,
+  heartbeatMs = HEARTBEAT_MS,
+): Promise<RunningServer> {
   const accounts = new Accounts(store, config);
   const scores = new Scores(store);
   const songs = new Songs(store, config);
@@ -641,12 +656,16 @@ export async function startServer(config: Config, store: Store, log: (line: stri
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MESSAGE_MAX });
   /** Each connection's address, to hold every address to a few connections. */
   const addresses = new WeakMap<WebSocket, string>();
+  /** Each connection's heartbeat: how much had come over it at the last check, and the checks since anything did. */
+  const pulses = new Map<WebSocket, { req: IncomingMessage; read: number; misses: number }>();
   /** The receiver's limit on one message (ws keeps it per connection, unexported: set where it is there). */
   const setMaxPayload = (ws: WebSocket, bytes: number) => {
     const receiver = (ws as unknown as { _receiver?: { _maxPayload?: number } })._receiver;
     if (receiver && typeof receiver._maxPayload === 'number') receiver._maxPayload = bytes;
   };
   wss.on('connection', (ws, req) => {
+    pulses.set(ws, { req, read: 0, misses: 0 });
+    ws.once('close', () => pulses.delete(ws));
     let user: UserRow | null = null;
     const address = addressOf(req);
     const mine = [...wss.clients].filter((c) => addresses.get(c) === address);
@@ -716,13 +735,14 @@ export async function startServer(config: Config, store: Store, log: (line: stri
         if (before && before !== ws) {
           before.send(JSON.stringify({ type: 'bye', reason: 'You signed in to this server somewhere else.' } satisfies ServerMessage));
           before.removeAllListeners('close');
+          before.once('close', () => pulses.delete(before));
           before.close(4004, 'replaced');
         }
         sockets.set(user.id, ws);
         live.set(user.id, user);
         notify(['users', 'presence']);
         say({ type: 'welcome', you: { id: user.id, name: user.name, role: user.role }, server: config.name, protocol: PROTOCOL_VERSION });
-        parties.reconnected(user.id);
+        parties.reconnected(user.id, msg.started);
         return;
       }
       if (msg.type === 'hello') return;
@@ -750,6 +770,20 @@ export async function startServer(config: Config, store: Store, log: (line: stri
 
   const ticker = setInterval(() => parties.tick(), 50);
 
+  // The heartbeat: every connection is pinged (browsers answer by themselves, even in a hidden tab),
+  // and one that nothing at all came over for a few checks is cut, so its player shows as
+  // reconnecting instead of holding a place nobody is in. Bytes are counted rather than messages: a
+  // big one still on its way over a slow line is a sign of life too.
+  const heartbeat = setInterval(() => {
+    for (const [ws, pulse] of pulses) {
+      const read = pulse.req.socket.bytesRead;
+      pulse.misses = read === pulse.read ? pulse.misses + 1 : 0;
+      pulse.read = read;
+      if (pulse.misses >= HEARTBEAT_MISSES) ws.terminate();
+      else if (ws.readyState === ws.OPEN) ws.ping();
+    }
+  }, heartbeatMs);
+
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject);
     http.listen(config.port, config.host, () => resolve());
@@ -762,6 +796,7 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     parties,
     close: async () => {
       clearInterval(ticker);
+      clearInterval(heartbeat);
       if (flushTimer) clearTimeout(flushTimer);
       for (const ws of wss.clients) ws.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));

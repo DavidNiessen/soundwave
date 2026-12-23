@@ -19,6 +19,7 @@ import { Dialog } from './Dialog';
 import { hudRefs, PlayHud } from './PlayHud';
 import { ICON_STROKE, PART_ICON } from './icons';
 import { PlayerFace } from './PartyScreen';
+import { ConnectionNote } from './Reconnect';
 import { BOARD_INTERVAL_MS, STRIKE_MIN_CHARGE } from '../net/protocol';
 import { online } from '../net/client';
 import type { Avatars } from '../render/stage/Stage';
@@ -432,6 +433,7 @@ export function PlayScreen({
         />
       </div>
       {together?.board}
+      {together && <ConnectionNote />}
       <div className="strike-layer" ref={boltsRef} aria-hidden />
       {hit && <HitBanner hit={hit} onOver={() => setHit(null)} />}
       {together?.showdown?.hits && phase !== 'countdown' && (
