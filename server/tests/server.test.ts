@@ -227,6 +227,13 @@ describe('accounts', () => {
     expect(html).toContain('https://soundwave.niessen.dev/?server=');
     // The server's name is shown as text, never as markup.
     expect(html).toContain('Our &lt;server&gt;');
+    // Its picture and typeface are in the page itself, which its policy allows; nothing on it runs.
+    expect(html).toContain('src="data:image/webp;base64,');
+    expect(html).toContain('url(data:font/woff2;base64,');
+    expect(page.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:",
+    );
+    expect(html).not.toContain('<script');
     const spent = await (await fetch(`${server.url}/join?invite=nope`)).text();
     expect(spent).toContain('has run out or was used up');
   });

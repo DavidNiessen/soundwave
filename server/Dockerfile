@@ -12,6 +12,9 @@ COPY src/net/protocol.ts src/net/showdown.ts src/net/similarity.ts src/net/
 COPY src/chart/types.ts src/chart/types.ts
 COPY src/game/GameSession.ts src/game/judge.ts src/game/scoring.ts src/game/replay.ts src/game/
 COPY src/storage/soundwaveFile.ts src/storage/soundwaveFile.ts
+# The pictures and typeface of the page an invite link opens (server/src/joinPage.ts).
+COPY src/ui/band/duo.webp src/ui/band/bass.webp src/ui/band/
+COPY src/ui/fonts/bai-jamjuree/OFL.txt src/ui/fonts/bai-jamjuree/bai-jamjuree-latin-600-normal.woff2 src/ui/fonts/bai-jamjuree/bai-jamjuree-latin-700-normal.woff2 src/ui/fonts/bai-jamjuree/bai-jamjuree-latin-ext-700-normal.woff2 src/ui/fonts/bai-jamjuree/
 COPY server/src server/src
 
 RUN mkdir /data && chown node /data

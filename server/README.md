@@ -125,8 +125,9 @@ An invite is a link to the server's own join page, `https://play.example.com/joi
 works with nothing hosted anywhere else. The page offers to open the desktop app (it follows
 `soundwave://join?…` links), to play in the browser (the web game, with the invite filled in), or to
 paste the link into the game by hand. The game takes the whole link wherever it asks for a server's
-address, and its join form takes it in the invite field. A recovery link (`/join?recover=…`) opens
-the same way.
+address, and on its Online tab under **I was invited**. A recovery link (`/join?recover=…`) opens the
+same way, and goes under **I've been here before**. The page shows the server's name and description,
+and carries its picture and typeface in itself, so a proxy needs to pass on nothing but `/join`.
 
 On an invite-only server every player can make invites (Online tab → **Invite**), each for one
 account and a week. The owner and moderators make them in any mode (Admin → **Invites**), for one

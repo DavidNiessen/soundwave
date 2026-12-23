@@ -2,9 +2,10 @@
  * The server's Docker image carries only the game files the server imports. A new one that is not
  * copied in starts in development and fails in the image, so every import is checked here.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { JOIN_FILES } from '../src/joinPage.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
@@ -36,6 +37,14 @@ describe('the server’s image', () => {
     for (const f of files) {
       expect(dockerfile, `server/Dockerfile copies ${f}`).toContain(f.slice(f.lastIndexOf('/') + 1));
       expect(ignore.split(/\r?\n/), `.dockerignore lets ${f} in`).toContain(`!${f}`);
+    }
+  });
+
+  it('copies in the pictures and typeface of the page an invite opens', () => {
+    for (const f of JOIN_FILES) {
+      expect(existsSync(join(root, f)), `${f} exists`).toBe(true);
+      expect(read('server/Dockerfile'), `server/Dockerfile copies ${f}`).toContain(f);
+      expect(read('.dockerignore').split(/\r?\n/), `.dockerignore lets ${f} in`).toContain(`!${f}`);
     }
   });
 
