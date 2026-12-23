@@ -21,7 +21,7 @@ export async function readSongFile(file: File): Promise<{ meta: SongMeta; bytes:
   try {
     const md = await parseBlob(file, { duration: false, skipCovers: false });
     title = md.common.title?.trim() || title;
-    artist = md.common.artist?.trim() || md.common.albumartist?.trim() || artist;
+    artist = md.common.artist?.trim() || md.common.albumArtist?.trim() || artist;
     album = md.common.album?.trim() || undefined;
     duration = md.format.duration ?? 0;
     const pic = md.common.picture?.[0];

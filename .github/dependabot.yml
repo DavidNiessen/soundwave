@@ -34,6 +34,11 @@ updates:
       # names and timestamps). It drives the app's sound and the PS5 haptics: moved by hand, and tested.
       - dependency-name: cpal
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # windows-core must be the version webview2-com (and so Tauri) is built on: its traits do not
+      # apply to the webview's types otherwise, which only a Windows release build shows. Raised by
+      # hand, together with webview2-com.
+      - dependency-name: windows-core
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
   - package-ecosystem: github-actions
     directory: /
     schedule:
