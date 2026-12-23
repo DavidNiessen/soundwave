@@ -9504,6 +9504,10 @@ button.color-own {
   border-radius: var(--r-m);
   background: var(--act);
 }
+/* The row below it goes without its line, which would run along under the round corners. */
+.podium-tables .party-result.me + .set-card {
+  border-color: transparent;
+}
 /* Scores are what this table is for: they stay on a phone too, under the stars. */
 .podium-tables .set-best {
   display: grid;

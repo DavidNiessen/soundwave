@@ -122,7 +122,7 @@ import type { Avatars } from '../render/stage/Stage';
 import type { RingSeat } from '../render/aurora/ring';
 import { BoardsScreen } from './Boards';
 import { AdminScreen } from './ServerAdmin';
-import { decodeRun, encodeRun } from '../net/runs';
+import { chartId, decodeRun, encodeRun } from '../net/runs';
 import { replayResults } from '@soundwave/core/game/replay';
 import {
   joinSecret,
@@ -134,6 +134,7 @@ import {
   type Invitation,
   type PartyStart,
 } from '@soundwave/client/client';
+import { placeAfterParty } from '../net/partyPlace';
 import { partySongs } from '../net/partySongs';
 import { serverSongs, sharedMeta } from '../net/serverSongs';
 import { identity } from '@soundwave/client/identity';
@@ -1280,10 +1281,23 @@ export function App() {
         },
       });
       if (r.best && r.rank) {
-        const { part, difficulty } = run.charts[run.index];
+        const chart = run.charts[run.index];
+        const { part, difficulty } = chart;
+        // In a party the others' runs arrive around the same time: the place counts once they are in.
+        let rank: number | null = r.rank;
+        if (run.party) {
+          const id = await chartId(chart);
+          const { songIndex } = run.party;
+          rank = await placeAfterParty(
+            { songIndex, part, difficulty, score: results.score },
+            () => online.snapshot().party,
+            () => online.rankings(song.id, id, part, difficulty),
+          ).catch(() => null);
+        }
+        if (!rank) return;
         notify.success(
-          `${r.rank === 1 ? 'You lead the board' : 'Your new best on the board'}: ${song.title}, ${PART_LABEL[part]} ${DIFFICULTY_LABEL[difficulty]}, on ${online.snapshot().info?.name ?? 'the server'}`,
-          ordinal(r.rank),
+          `${rank === 1 ? 'You lead the board' : 'Your new best on the board'}: ${song.title}, ${PART_LABEL[part]} ${DIFFICULTY_LABEL[difficulty]}, on ${online.snapshot().info?.name ?? 'the server'}`,
+          ordinal(rank),
         );
       }
     } catch (e) {
