@@ -3,7 +3,8 @@
 Analysis runs in Web Workers in both the browser and the desktop app. Every song is first separated into stems, and each part is charted from its own stem:
 
 - **Stem separation** – [Demucs](https://github.com/adefossez/demucs) (`htdemucs`) splits the song into drums, bass, vocals and the other instruments. It runs on [ONNX Runtime Web](https://onnxruntime.ai/): on the graphics card through WebGPU where the browser has it (about 6 seconds for a four-minute song on a fast card), otherwise on the processor through WebAssembly (one to several minutes). On a graphics card the model is recorded once and replayed for every segment (ONNX Runtime's graph capture), and the work around it runs in three helper workers of its own (`src/analysis/separation/transform.ts`): one prepares the next segment and two rebuild the stems of the last one while the model works on the current one, so the worker that runs the model is free to keep the card busy. (Not in WebKit, and not on a processor, where the helpers would gain little for the 0.5 GB they keep.) The game does the model's short-time Fourier transform itself (`src/analysis/separation/`). The same song always gives the same stems.
-- **Transcription** – [Basic Pitch](https://github.com/spotify/basic-pitch) transcribes the bass, vocal and instrument stems, on the same runtime and device as the separation (its ONNX file, `public/models/basic-pitch/nmp.onnx`). Its notes are decoded by a port of Basic Pitch's own post-processing (`src/analysis/pitch/noteEvents.ts`) that gives the same notes far faster; a test checks the two agree. All three stems of a four-minute song take under two seconds on a graphics card.
+- **Transcription** – [Basic Pitch](https://github.com/spotify/basic-pitch) transcribes the bass and instrument stems, on the same runtime and device as the separation (its ONNX file, `public/models/basic-pitch/nmp.onnx`). Its notes are decoded by a port of Basic Pitch's own post-processing (`src/analysis/pitch/noteEvents.ts`) that gives the same notes far faster; a test checks the two agree. Both stems of a four-minute song take about a second on a graphics card.
+- **Singing** – [SwiftF0](https://github.com/lars76/swift-f0) follows the pitch of the voice in the vocal stem, 62 times a second (`public/models/swift-f0/swift-f0.onnx`, 135 KB, on the processor: a few seconds for a four-minute song at most). A transcriber made for any number of instruments hears a singer's slides and vibrato as many short notes; a model that follows one voice does not. Which notes were meant is worked out afterwards (`src/analysis/pitch/singing.ts`).
 - **Beats and bars** – [Beat This](https://github.com/CPJKU/beat_this) finds the beats and where the bars start, from the mix, on the same runtime (its small model, `public/models/beat-this/small0.onnx`, 10 MB, served with the game and loaded when an analysis starts). The game computes the model's spectrogram itself and picks the beats the way Beat This does (`src/analysis/beat/`); a test checks the spectrogram against Beat This's own. If the model cannot be loaded, the game's own beat tracker finds the grid.
 
 A four-minute song takes about 15 seconds in all on a fast graphics card, and about 2 minutes on a 16-thread processor, most of it the separation.
@@ -22,9 +23,9 @@ The pipeline then works on the mix and the stems:
 4. **Drums** – kick/snare/hat onsets from band-limited flux of the drum stem, refined to the attack in the time domain.
 5. **Harmony** – chroma, chord changes, key.
 6. **Melody** – each part's line is built from its stem's audible attacks and the notes transcribed in it (`src/analysis/pitch/stemLines.ts`):
-   - **Bass**: the bass stem, with octave doublings folded onto one octave.
+   - **Bass**: the bass stem, each note in the octave it is played in. A note transcribed at one of its overtones is put back on the lower note where that can be heard in the stem.
    - **Lead**: the instrument stem. Chords (three or more steady pitches struck together) stay chords; single-note riffs are followed as one melodic path.
-   - **Vocals**: the vocal stem, one sung line, with wavering pitches settled onto the note that was meant.
+   - **Vocals**: the vocal stem, one sung line. Its notes are the few steady pitches that together explain the voice's pitch over time best: vibrato stays one note, a slide belongs to the note it leads to, and a syllable starts a note where the voice breaks off or dips. An uncertain pitch settles on the note the singer sings elsewhere in the song. Rapped and spoken syllables, which hold no pitch, take the one they pass through.
 7. **Structure** – sections and energy drive overdrive placement.
 
 ## Charting
@@ -33,6 +34,7 @@ Charts follow common five-lane authoring practice (`src/chart/generator.ts`, `sr
 
 - **Expert** is a literal transcription: sixteenths, plus triplets where the timing clearly is triplet.
 - **Lanes follow the pitch** within each phrase (two bars, or up to a rest). The lowest note goes left and the highest right, the same pitch keeps its lane, and leaps move further than steps. Long runs wrap, and a repeated phrase is charted identically.
+- **Vocals** get their lanes phrase by phrase, each pitch near its place in the singer's whole range, so a note is found in the same lane all song long. Where a phrase has more pitches than lanes, the ones the melody moves between least share a lane. Fast syllables on one pitch step to the lane beside it and back, and a long run of them (a rap) rolls over all lanes.
 - **Chord shapes** come from the interval: adjacent lanes for close voicings, one lane apart for fifths, wider for octaves.
 - **Each lower difficulty reduces the one above it:**
   - Hard drops three-note chords and thins very fast notes.
@@ -41,7 +43,7 @@ Charts follow common five-lane authoring practice (`src/chart/generator.ts`, `sr
 - **Drums** use a fixed kit layout (kick left, snare middle, hi-hats right). Hi-hats thin out first on lower difficulties.
 - **Overdrive phrases** cover the same musical passages on every difficulty.
 
-To tune analysis or charts on your own files without the UI, see `scripts/dev/analyze.dev.ts` (`pnpm dev:analyze`).
+To tune analysis or charts on your own files without the UI, see `scripts/dev/analyze.dev.ts` (`pnpm dev:analyze`). `scripts/dev/translation.dev.ts` measures how well songs become notes: on synthesized songs whose every note is known, from clean and from separated stems, which tells mistakes of the transcription from those of the separation; and on a song of your own, for `metrics.dev.ts` to report on.
 
 ## The Python reference (`ml-service/`)
 
