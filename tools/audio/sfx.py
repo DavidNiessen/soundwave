@@ -1,6 +1,6 @@
 """
-The interface sounds, played by the same orchestra as the menu theme and in its key (B minor /
-D major), so a press never clashes with the music underneath.
+The grand moments of the interface (the hold before a song, its launch and the finale), played by the
+same orchestra as the menu theme and in its key (B minor / D major). The everyday sounds are in ui.py.
 
     python tools/audio/sfx.py            -> public/audio/sfx/*.ogg
     python tools/audio/sfx.py launch     only the named sounds
@@ -23,20 +23,7 @@ V1 = "VSCO 1 Percussion/"
 
 # Loudest tenth of a second of each sound (dB, K-weighted). The launch is simply as loud as it goes.
 LEVELS = {
-    "move": -25.0,
-    "count": -31.0,
-    "tab": -19.5,
-    "toggle-on": -19.5,
-    "toggle-off": -20.5,
-    "select": -16.5,
-    "back": -17.5,
-    "pause": -16.5,
-    "resume": -16.5,
-    "error": -15.0,
-    "add": -15.5,
     "hold": -15.0,
-    "star": -15.5,
-    "best": -11.0,
     "finale": -13.5,
 }
 
@@ -97,140 +84,6 @@ def room(mix: Mix, tail: float = 0.8, wet_db: float = -6.0) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- the small sounds
-
-
-def move(k: int) -> np.ndarray:
-    # A fingertip on a string: one soft, damped note. Three takes of it, so repeats do not machine-gun.
-    m = Mix(0.3)
-    pluck(m, CENTRE, "harp", "pluck", "A5", 0.5, 0.0, decay=0.11, skip=k)
-    pluck(m, CENTRE, "violins", "pizz", "A5", 0.4, 0.002, decay=0.07, skip=k, gain=0.5)
-    return highpass(room(m, 0.25, -10), 350)
-
-
-def select() -> np.ndarray:
-    m = Mix(0.8)
-    pluck(m, LEFT, "harp", "pluck", "D5", 0.7, 0.0, decay=0.5)
-    pluck(m, RIGHT, "harp", "pluck", "A5", 0.75, 0.06, decay=0.7)
-    pluck(m, RIGHT, "glock", "hit", "A6", 0.6, 0.06, decay=0.5, gain=0.45)
-    pluck(m, LOW, "celli", "pizz", "D3", 0.6, 0.0, decay=0.35, gain=0.8)
-    return room(m, 0.7)
-
-
-def back() -> np.ndarray:
-    m = Mix(0.8)
-    pluck(m, RIGHT, "harp", "pluck", "A5", 0.6, 0.0, decay=0.3)
-    pluck(m, LEFT, "harp", "pluck", "D5", 0.6, 0.06, decay=0.5)
-    pluck(m, LOW, "celli", "pizz", "A2", 0.5, 0.06, decay=0.3, gain=0.8)
-    return lowpass(room(m, 0.6), 6500)
-
-
-def tab() -> np.ndarray:
-    # A page turning: four strings brushed upwards.
-    m = Mix(0.6)
-    for i, n in enumerate(("D5", "E5", "F#5", "A5")):
-        pluck(m, Seat(-0.3 + 0.2 * i, wet=0.25, width=0.5), "harp", "pluck", n, 0.4 + 0.08 * i, i * 0.024, decay=0.28)
-    o.hit(m, CENTRE, PERC + "susCymb1-hit_pp_rr1.wav", 0.0, 0.05, length=0.3, fade=0.25)
-    return room(m, 0.5)
-
-
-def toggle(on: bool) -> np.ndarray:
-    m = Mix(0.6)
-    a, b = ("B5", "F#6") if on else ("F#6", "B5")
-    pluck(m, CENTRE, "glock", "hit", a, 0.6, 0.0, decay=0.25, gain=0.8)
-    pluck(m, CENTRE, "glock", "hit", b, 0.65, 0.055, decay=0.4 if on else 0.25)
-    pluck(m, CENTRE, "harp", "pluck", midi(b) - 12, 0.5, 0.055, decay=0.3, gain=0.7)
-    return room(m, 0.5)
-
-
-def pause() -> np.ndarray:
-    # The music stops: two plucked steps down onto a soft drum.
-    m = Mix(0.9)
-    pluck(m, LEFT, "celli", "pizz", "F#3", 0.6, 0.0, decay=0.3)
-    pluck(m, RIGHT, "celli", "pizz", "B2", 0.65, 0.075, decay=0.5)
-    pluck(m, LOW, "basses", "pizz", "B1", 0.5, 0.075, decay=0.5)
-    pluck(m, CENTRE, "timpani", "hit", 47, 0.3, 0.075, decay=0.45, gain=0.6)
-    return room(m, 0.6)
-
-
-def resume() -> np.ndarray:
-    m = Mix(0.8)
-    pluck(m, RIGHT, "celli", "pizz", "B2", 0.6, 0.0, decay=0.3)
-    pluck(m, LEFT, "celli", "pizz", "F#3", 0.65, 0.065, decay=0.4)
-    pluck(m, LEFT, "harp", "pluck", "B4", 0.55, 0.065, decay=0.4)
-    pluck(m, RIGHT, "harp", "pluck", "F#5", 0.6, 0.12, decay=0.5)
-    return room(m, 0.6)
-
-
-def error() -> np.ndarray:
-    # Two dull knocks a tritone apart: clearly wrong, never harsh.
-    m = Mix(0.9)
-    for t in (0.0, 0.15):
-        pluck(m, LOW, "basses", "pizz", "F2", 0.7, t, decay=0.22)
-        pluck(m, CENTRE, "celli", "pizz", "B2", 0.7, t, decay=0.2)
-        pluck(m, LOW, "tuba", "stac", "F2", 0.5, t, decay=0.16, gain=0.7)
-        pluck(m, CENTRE, "timpani", "hit", 47, 0.3, t, decay=0.12, gain=0.5)
-    return lowpass(room(m, 0.45, -9), 5000)
-
-
-def add() -> np.ndarray:
-    # A song joins the library: a harp runs up the chord and a bell answers.
-    m = Mix(1.4)
-    for i, n in enumerate(("D4", "A4", "D5", "F#5", "A5")):
-        pluck(m, Seat(-0.35 + 0.15 * i, wet=0.28, width=0.5), "harp", "pluck", n, 0.5 + 0.06 * i, i * 0.045, decay=0.9)
-    pluck(m, RIGHT, "glock", "hit", "D6", 0.6, 0.2, decay=0.8, gain=0.6)
-    pluck(m, RIGHT, "glock", "hit", "A6", 0.6, 0.26, decay=0.9, gain=0.6)
-    o.hit(m, LEFT, PERC + "Triangle3-Hit_v2_rr1_Sum.wav", 0.2, 0.06, length=1.0, fade=0.8)
-    return room(m, 1.0)
-
-
-def star(k: int) -> np.ndarray:
-    # Each star rings one step higher up the D major chord; the fifth gets a shower of bells.
-    note = ("D5", "F#5", "A5", "D6", "F#6")[k]
-    m = Mix(2.2)
-    pluck(m, CENTRE, "glock", "hit", midi(note) + 12, 0.7, 0.0, decay=1.4)
-    pluck(m, LEFT, "harp", "pluck", note, 0.75, 0.0, decay=0.9)
-    pluck(m, RIGHT, "harp", "pluck", midi(note) - 12, 0.6, 0.0, decay=0.7, gain=0.7)
-    o.hit(m, RIGHT, PERC + f"Triangle3-Hit_v2_rr{1 + k % 2}_Sum.wav", 0.0, 0.07, length=1.4, fade=1.2)
-    if k == 4:
-        o.hit(m, CENTRE, PERC + "BellTree_Stroke3_v1_Sum.wav", 0.02, 0.3, length=2.0, fade=1.5)
-        for i, n in enumerate(("A5", "D6", "F#6", "A6")):
-            pluck(m, Seat(-0.3 + 0.2 * i, wet=0.3, width=0.5), "harp", "pluck", n, 0.5, 0.05 + i * 0.04, decay=0.8, gain=0.7)
-    return room(m, 1.2, -5)
-
-
-def count() -> np.ndarray:
-    # The score counting up: the lightest possible tick.
-    x = sample(V1 + "varWood/claves_pp1.wav")[: int(0.05 * SR)].copy()
-    x *= np.exp(-6.9 * np.arange(len(x)) / (0.04 * SR))[:, None].astype(np.float32)
-    return highpass(x, 1200)
-
-
-def best() -> np.ndarray:
-    # A new best score: a three-note brass call up to a held D major chord.
-    tpt = Seat(0.15, wet=0.45, voices=3, width=0.6)
-    hn = Seat(-0.3, wet=0.5, voices=3, width=0.7)
-    tbn = Seat(0.35, wet=0.45, voices=2, width=0.7)
-    m = Mix(3.2)
-    step = 0.115
-    for i, n in enumerate(("A4", "D5", "F#5")):
-        o.play(m, tpt, "trumpet", "stac", midi(n), 0.85, i * step)
-        o.play(m, hn, "horn", "stac", midi(n) - 12, 0.8, i * step)
-    t = 3 * step
-    for n in ("A4", "D5", "F#5", "A5"):
-        held(m, tpt, "trumpet", "sus", n, 0.9, t, 1.1, release=0.35, shape=(1.0, 0.85, 0.9, 0.6))
-    o.play(m, tpt, "trumpet", "stac", midi("A5"), 0.9, t)
-    for n in ("D4", "F#4", "A3"):
-        held(m, hn, "horn", "sus", n, 0.85, t, 1.1, release=0.35, shape=(1.0, 0.85, 0.9, 0.6))
-    for n in ("D3", "A3"):
-        held(m, tbn, "trombone", "sus", n, 0.8, t, 1.1, release=0.35, shape=(1.0, 0.85, 0.9, 0.6))
-        o.play(m, tbn, "trombone", "stac", midi(n), 0.8, t)
-    held(m, Seat(0.5, wet=0.4), "tuba", "sus", "D2", 0.75, t, 1.1, release=0.35)
-    o.play(m, Seat(-0.05, wet=0.5), "timpani", "hit", 50, 0.9, t)
-    o.hit(m, Seat(-0.15, wet=0.5), V1 + "varMetal/Cymbals/clash/crash_hit_ff_loose.wav", t - 0.1, 0.3, length=2.4, fade=1.8)
-    for i, n in enumerate(("D5", "F#5", "A5", "D6", "F#6", "A6")):
-        pluck(m, Seat(-0.6, wet=0.4, width=0.5), "harp", "pluck", n, 0.6, t - 0.12 + i * 0.02, decay=1.0, gain=0.7)
-    pluck(m, Seat(-0.4, wet=0.5), "glock", "hit", "D7", 0.7, t, decay=1.5, gain=0.5)
-    return mixdown(m, HALL, wet_db=-6.0, tail=2.0)
 
 
 def hold() -> np.ndarray:
@@ -381,22 +234,7 @@ def finale_crowd() -> np.ndarray:
 
 
 SOUNDS = {
-    "move-1": lambda: move(0),
-    "move-2": lambda: move(1),
-    "move-3": lambda: move(2),
-    "select": select,
-    "back": back,
-    "tab": tab,
-    "toggle-on": lambda: toggle(True),
-    "toggle-off": lambda: toggle(False),
-    "pause": pause,
-    "resume": resume,
-    "error": error,
-    "add": add,
     "hold": hold,
-    **{f"star-{k + 1}": (lambda k=k: star(k)) for k in range(5)},
-    "count": count,
-    "best": best,
     "launch": launch,
     "finale": finale_crowd,
 }

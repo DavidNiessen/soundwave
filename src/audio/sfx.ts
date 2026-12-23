@@ -1,6 +1,6 @@
 /**
- * Interface sound effects: short orchestral recordings in public/audio/sfx, rendered by
- * tools/audio/sfx.py in the key of the menu theme. They share the game's AudioContext but have
+ * Interface sound effects: short recordings in public/audio/sfx, rendered by tools/audio (ui.py for
+ * the everyday ones, sfx.py for the grand ones) in the key of the menu theme. They share the game's AudioContext but have
  * their own volume and go straight to the master output, so they neither follow the music volume
  * nor drive the visualizer.
  */
@@ -22,7 +22,9 @@ export type Sfx =
   | 'error'
   | 'add'
   | 'hold'
-  | 'finale';
+  | 'finale'
+  | 'charge'
+  | 'overdrive';
 
 /**
  * How many takes each effect has on disk (`name-1.ogg` …; a single take is just `name.ogg`).
@@ -45,6 +47,8 @@ const TAKES: Record<Sfx, number> = {
   add: 1,
   hold: 1,
   finale: 1,
+  charge: 1,
+  overdrive: 1,
 };
 
 /** The files are levelled against each other when rendered; this sits them against the music. */
