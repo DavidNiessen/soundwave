@@ -2,6 +2,8 @@
 
 Playing with friends on a self-hosted Soundwave server: joining, your identity, parties, Showdown, leaderboards, and Join from Discord in the desktop app. Running a server of your own is in [docs/server-setup.md](server-setup.md).
 
+![A Showdown about to start: six players, each with their own character, part and difficulty](images/showdown.webp)
+
 ## On a server
 
 The **Online** tab of the main menu plays with friends on a Soundwave server. Anyone can run one ([docs/server-setup.md](server-setup.md)); every server is self-hosted by someone, and none is run by the project. Signed out, it has three doors: **I was invited** takes the invite you were sent (an invite link also opens the game by itself, in the app or the browser), **I know the address** takes the server's address, and **I've been here before** brings you back. Then the game asks for the name you want there and, only if the server wants one, its password. You need no password of your own. Your game has an **identity**, a key it keeps on your device (Windows Credential Manager or the macOS keychain in the app, the browser's storage in the web game), and signs you in with it, on every server, from then on. Each server sees a key of its own, made for the address you reach it by, so servers cannot tell they see the same player and no server can sign in as you anywhere else. The last four servers you were on stand behind **I've been here before**, so going back to one takes a press. Keep to one address for a server: reached by another one (its IP instead of its name, say), it sees a new player. Signing out holds it back until you sign in again.
