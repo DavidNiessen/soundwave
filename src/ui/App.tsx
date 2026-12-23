@@ -111,7 +111,7 @@ import { StageBackdrop } from './StageBackdrop';
 import type { SongActions } from './SongMenu';
 import { SongSheet } from './SongSheet';
 import { MetadataSheet } from './MetadataSheet';
-import { PartyBoard, PartyScreen, type LastRun } from './PartyScreen';
+import { ordinal, PartyBoard, PartyScreen, type LastRun } from './PartyScreen';
 import { setMenuAvatars, setMenuRing } from '../render/aurora/menuStage';
 import type { Avatars } from '../render/stage/Stage';
 import type { RingSeat } from '../render/aurora/ring';
@@ -1223,7 +1223,13 @@ export function App() {
           fullCombo: results.fullCombo,
         },
       });
-      if (r.best && r.rank) notify.success(`Number ${r.rank} on ${online.snapshot().info?.name ?? 'the server'}’s board for this chart.`);
+      if (r.best && r.rank) {
+        const { part, difficulty } = run.charts[run.index];
+        notify.success(
+          `${r.rank === 1 ? 'You lead the board' : 'Your new best on the board'}: ${song.title}, ${PART_LABEL[part]} ${DIFFICULTY_LABEL[difficulty]}, on ${online.snapshot().info?.name ?? 'the server'}`,
+          ordinal(r.rank),
+        );
+      }
     } catch (e) {
       notify.error(`Your score did not reach the server: ${(e as Error).message}`);
     }

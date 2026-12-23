@@ -126,7 +126,7 @@ export function Notifications({
   const said = (list: typeof items) =>
     list
       .filter((n) => !n.leaving)
-      .map((n) => n.text)
+      .map((n) => (n.mark ? `${n.mark}. ${n.text}` : n.text))
       .join(' ');
 
   const card = (n: (typeof items)[number]) => {
@@ -137,14 +137,14 @@ export function Notifications({
       <button
         key={`${n.id}:${n.shown}`}
         type="button"
-        className={`notice ${n.tone}${n.leaving ? ' leaving' : ''}${n.shown > 1 ? ' again' : ''}${d > 0 ? ' behind' : ''}`}
-        style={{ '--life': `${n.life}ms`, '--depth': d } as CSSProperties}
+        className={`notice ${n.tone}${n.mark ? ' marked' : ''}${n.mark === '1st' ? ' first' : ''}${n.leaving ? ' leaving' : ''}${n.shown > 1 ? ' again' : ''}${d > 0 ? ' behind' : ''}`}
+        style={{ '--depth': d } as CSSProperties}
         data-sfx="none"
-        aria-label={`${look.label}: ${n.text}${n.count > 1 ? ` (${n.count} times)` : ''}. Dismiss.`}
+        aria-label={`${n.mark ?? look.label}: ${n.text}${n.count > 1 ? ` (${n.count} times)` : ''}. Dismiss.`}
         onClick={() => dismiss(n.id)}
       >
         <span className="notice-icon" aria-hidden>
-          <look.icon strokeWidth={2.4} />
+          {n.mark ?? <look.icon strokeWidth={2.4} />}
         </span>
         <span className="notice-text">
           <b>{head}</b>
@@ -158,7 +158,6 @@ export function Notifications({
         <span className="notice-close" aria-hidden>
           {showsHint && n.id === newest ? <Hint {...keys} {...hints} /> : <X strokeWidth={ICON_STROKE} />}
         </span>
-        <span className="notice-life" aria-hidden />
       </button>
     );
   };

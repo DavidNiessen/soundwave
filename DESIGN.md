@@ -378,10 +378,10 @@ components:
     backgroundColor: '{colors.deep}'
     rounded: '{rounded.s}'
   notification:
-    backgroundColor: '#3b3557'
+    backgroundColor: '#0b0a0f'
     textColor: '{colors.ink}'
-    rounded: '0.9rem'
-    padding: '0.7rem 0.75rem'
+    rounded: '1rem'
+    padding: '0'
   hud-panel:
     backgroundColor: 'rgb(16 9 50 / 0.76)'
     textColor: '{colors.ink}'
@@ -426,7 +426,7 @@ The menus are being tried in a new look. Where this section and the rest of the 
 - **Heads** (`PageHead`): every screen under the main menu starts with Back and its key, its name, and at the far end what can be done from it. Most screens are panes side by side (`.panes`, `.pane.light`) that fill the page down to the hints.
 - **Adding songs** (`AddSongs.tsx`): the song being listened to on a violet poster with what the game is doing and how long it takes, each picked file as a row beside it. Nothing has to be waited for; a song that finishes after the page was closed says so in a notification.
 - **Cards that ask or tell** are white over the blurred screen: the title, a sentence, the big violet answer, the others below it in pale violet, each with its key. Where something is lost, the big one keeps it (Esc) and the one that deletes is pale red.
-- **Notifications** stand at the top right under the head of the menus, newest first and each in full: a flat dusk card with a filled square in the colour of its kind, red for what failed, amber for what the player can act on, green for what is done, violet for news. The first clause is the headline. What went wrong is said once, there, and never on the screen as well (only a form keeps its own problem by its fields). During a song they are folded along the top edge.
+- **Notifications** stand at the top right under the head of the menus, newest first and each in full: a flat ink card that starts with a block in the colour of its kind, red for what failed, amber for what the player can act on, green for what is done, violet for news. The first clause is the headline. What went wrong is said once, there, and never on the screen as well (only a form keeps its own problem by its fields). During a song they are folded along the top edge.
 - **The track editor** has its tools at the right, the chart's place and tempo at the left, both white, and the transport along the foot.
 - **The loading screen** (`index.html`) is the bright scene with the record cropped at the right and the wordmark large at the lower left; the word flies to its place in the menu.
 - **Nothing here yet** is a poster too (`EmptyPoster`). With no songs, adding music is the first and largest card.
@@ -670,16 +670,16 @@ A dialog dims and blurs the screen, takes focus and directional navigation (a co
 
 ### Notifications
 
-Short news that comes and goes by itself (`ui/notify.ts` raises them, `ui/Notifications.tsx` shows them). Each is a flat dusk card (#3b3557, between the night and the white panels so it stands off both; 0.9rem radius, no edge and no shadow) with an icon on a filled square of its tone's colour, the first clause as a bold headline with the rest under it a step softer, a close mark (the Dismiss a notification key on the newest one for a keyboard, Z by default) and a 3px line along its foot in the tone's colour that runs out with the time it has left. The tone says what kind of news it is, and never trades places:
+Short news that comes and goes by itself (`ui/notify.ts` raises them, `ui/Notifications.tsx` shows them). Each is built like the song bar: a flat ink card (#0b0a0f, so it stands off the white panels, the violet ground and the stage alike; 1rem radius, no edge and no shadow) that starts with a full-height block in its tone's colour with the icon, the first clause as a bold headline with the rest under it a step softer, and a close mark (the Dismiss a notification key on the newest one for a keyboard, Z by default). A new best on a server's board has the place ("1st") in the block instead of an icon, gold for the first and violet for the others. The tone says what kind of news it is, and never trades places:
 
 - **Error** (red #ff5a72, a cross): something the player asked for failed. The error sound and pulse. Stays 8s.
 - **Warning** (soft amber #ffc98a, a triangle): the game did not do something, for a reason the player can act on (the setlist is full, no notes at this difficulty). The back sound and pulse. Stays 6s.
 - **Done** (green #4ade98, a tick): something that finishes out of sight is done (a file saved, a video made). The toggle-on sound and a select pulse. Stays 5s.
 - **News** (violet #8f6bff, a circled i): worth knowing, nothing went wrong. The move sound, no pulse. Stays 5s.
 
-A longer message stays longer (about 55ms a character, at most 14s). The same message again is not a second card: the one on screen counts it ("×2" in the tone's colour), bumps and starts its time over. At most three are kept, and they fold: only the newest is read, the older ones stand as edges behind it, each a little smaller and darker, so the stack never covers more than one card. The pointer resting on the stack unfolds it, newest nearest the edge, and stops every clock (as does the window going out of sight); unfolded, the gaps between the cards belong to the stack and it folds only 0.35s after the pointer leaves, so the pointer can travel up to the older cards. Pressing a card dismisses it; the key dismisses the newest and brings the next forward.
+A longer message stays longer (about 55ms a character, at most 14s). The same message again is not a second card: the one on screen counts it ("×2" in the tone's colour), bumps and starts its time over. At most three are kept, and they fold: only the newest is read, the older ones stand as edges behind it, each a little smaller and lighter, so the stack never covers more than one card. The pointer resting on the stack unfolds it, newest nearest the edge, and stops every clock (as does the window going out of sight); unfolded, the gaps between the cards belong to the stack and it folds only 0.35s after the pointer leaves, so the pointer can travel up to the older cards. Pressing a card dismisses it; the key dismisses the newest and brings the next forward.
 
-They stand centred, 30rem wide at most: above the action bar in the menus, along the top on a phone (where the foot holds the setlist and the thumbs), and along the top edge while a song or replay plays, where they make no sound or pulse. They rise in 0.8rem toward their edge over 0.38s and fade out in 0.2s; with calm motion they appear in place and the time line is hidden.
+They stand centred, 30rem wide at most: above the action bar in the menus, along the top on a phone (where the foot holds the setlist and the thumbs), and along the top edge while a song or replay plays, where they make no sound or pulse. They rise in 0.8rem toward their edge over 0.38s and fade out in 0.2s; with calm motion they appear in place.
 
 ### Results
 

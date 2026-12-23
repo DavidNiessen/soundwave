@@ -2571,20 +2571,21 @@ input.text {
     top: calc(var(--safe-t) + 4.4rem);
   }
 }
+/* Built like the song bar: what kind of news it is, the news and the way to close it, side by side in
+   one card. */
 .notice {
   --tone: #8f6bff;
   --tone-ink: #fff;
   position: relative;
   display: flex;
-  gap: 0.85rem;
-  align-items: center;
+  align-items: stretch;
   width: 100%;
-  min-height: 3.9rem;
-  padding: 0.7rem 0.75rem;
+  min-height: 4rem;
+  padding: 0;
   overflow: hidden;
-  border-radius: 0.9rem;
-  /* Between the night of the page and its white panels, so it stands off both. */
-  background: #3b3557;
+  border-radius: 1rem;
+  /* Ink: it stands off the white panels, the violet ground and the stage alike. */
+  background: #0b0a0f;
   color: #fff;
   font: 500 1rem/1.35 var(--font);
   text-align: left;
@@ -2604,20 +2605,31 @@ input.text {
   --tone: #4ade98;
   --tone-ink: #0b0a0f;
 }
-/* What kind of news it is: a filled square in the tone's colour. */
+/* A place on a leaderboard stands where the icon would; the first is earned gold. */
+.notice.marked {
+  --tone: var(--act);
+  --tone-ink: #fff;
+}
+.notice.first {
+  --tone: var(--gold);
+  --tone-ink: #0b0a0f;
+}
 .notice-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.65rem;
+  min-width: 4rem;
   background: var(--tone);
   color: var(--tone-ink);
 }
+.notice.marked .notice-icon {
+  padding: 0 0.9rem;
+  font: 700 1.7rem/1 var(--font);
+  letter-spacing: -0.03em;
+}
 .notice-icon > svg {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.7rem;
+  height: 1.7rem;
 }
 .notice:active {
   transform: scale(0.98);
@@ -2633,8 +2645,10 @@ input.text {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  justify-content: center;
+  gap: 0.15rem;
   min-width: 0;
+  padding: 0.7rem 0.4rem 0.75rem 1rem;
   overflow-wrap: anywhere;
 }
 .notice-text b {
@@ -2642,10 +2656,12 @@ input.text {
   font-weight: 700;
 }
 .notice-text span {
-  color: #ddd8ea;
+  color: #cfcada;
+  font-size: 0.94rem;
 }
 .notice-count {
   flex: none;
+  align-self: center;
   color: var(--tone);
   font: 700 0.95rem/1.2 var(--font);
   font-variant-numeric: tabular-nums;
@@ -2654,8 +2670,8 @@ input.text {
   display: grid;
   flex: none;
   place-items: center;
-  min-width: 1.9rem;
-  height: 1.9rem;
+  min-width: 3rem;
+  padding: 0 0.6rem;
 }
 .notice-close > svg {
   width: 1.1rem;
@@ -2680,30 +2696,14 @@ input.text {
   align-self: end;
   height: 3.3rem;
   transform: translateY(calc(var(--depth) * var(--peek))) scale(calc(1 - var(--depth) * 0.05));
-  filter: brightness(calc(1 - var(--depth) * 0.18));
+  /* Lighter than the one in front, which is as dark as it gets. */
+  background: color-mix(in srgb, #6a6288 calc(35% + var(--depth) * 20%), #0b0a0f);
   transition:
     transform 0.3s var(--ease),
-    filter 0.3s var(--ease);
+    background-color 0.3s var(--ease);
 }
 .notices.folded > .notice.behind > * {
   opacity: 0;
-}
-/* The time it has left, running out along its foot; it stops while the stack is held. */
-.notice-life {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: var(--tone);
-  transform-origin: left;
-  animation: notice-life var(--life) linear forwards;
-}
-.notices.held .notice-life {
-  animation-play-state: paused;
-}
-:root[data-motion='reduced'] .notice-life {
-  display: none;
 }
 @keyframes notice-in {
   from {
@@ -2720,11 +2720,6 @@ input.text {
   to {
     transform: scale(0.96);
     opacity: 0;
-  }
-}
-@keyframes notice-life {
-  to {
-    transform: scaleX(0);
   }
 }
 
@@ -3058,12 +3053,12 @@ input.text {
   60% {
     transform: scale(0.94);
   }
-  --od-w: 18.2rem;
 }
 
 /* On the deck's foot, under the strike line where the player looks: one card with the multiplier, and
    overdrive beside it while there is some to use (see "The deck opens" below). */
 .hud-deck {
+  --od-w: 18.2rem;
   position: absolute;
   left: var(--hw-x, 50%);
   bottom: calc(1rem + var(--safe-b));
@@ -3208,12 +3203,12 @@ input.text {
   animation: od-ring 0.75s var(--ease-out) 3;
 }
 .hud.od-ready .hud-od {
-    --od-w: 15.4rem;
   animation: od-ready 0.34s var(--ease-out);
 }
 /* A low window: the deck's foot is shorter, so the card is too. */
 @media (max-height: 760px) {
   :root:not([data-input='touch']) .hud-deck {
+    --od-w: 15.4rem;
     bottom: calc(0.5rem + var(--safe-b));
   }
   :root:not([data-input='touch']) .hud-dial {
@@ -7989,6 +7984,11 @@ a.btn {
    controls go with it: the lane keys, the dial and overdrive, the note tags. The song, the score and
    the countdown to the next note stay. */
 .hud :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
+  transition: opacity 0.5s var(--ease);
+}
+.hud.interlude :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
+  opacity: 0;
+}
 /* The deck opens: with no overdrive to use, the multiplier stands alone in the middle. Once there is
    some, it moves aside and the card slides out from behind it; when overdrive has run out, the card
    slides back in. (By touch both have a place of their own in the column; a replay has no card.)
@@ -8036,11 +8036,6 @@ a.btn {
 }
 :root:not([data-input='touch']) .hud.od-ready .hud-od::after {
   animation-delay: 0.35s;
-}
-  transition: opacity 0.5s var(--ease);
-}
-.hud.interlude :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
-  opacity: 0;
 }
 /* A narrow window has no room for the character beside the bento: the nametag stands alone above it
    (still the way to the account by touch). */
