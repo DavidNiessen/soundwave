@@ -76,6 +76,33 @@ function seeded(seed: number): () => number {
 }
 
 /**
+ * The songs sets are dealt from: the player's own that can be played, then the server's they do not
+ * have (`theirs`), where those are streamed. A server's song that is downloaded instead is not dealt:
+ * it would go into the library without the player having picked it.
+ */
+export function dealable<T extends { id: string }>(
+  own: readonly T[],
+  canPlay: (id: string) => boolean,
+  theirs: readonly T[],
+  stream: boolean,
+): T[] {
+  const mine = new Set(own.map((s) => s.id));
+  return [...own.filter((s) => canPlay(s.id)), ...(stream ? theirs.filter((s) => !mine.has(s.id)) : [])];
+}
+
+/** What the Play tab shows: the sets, or, with no song to play anywhere, how to get one. */
+export type PlayTab = 'sets' | 'connecting' | 'first';
+
+/**
+ * With songs of the player's own or on the server they are signed in to there are sets to pick. While
+ * the server has not said what it has yet (`waiting`), nobody knows; else the player adds a first song.
+ */
+export function playTab(own: number, onServer: number, waiting: boolean): PlayTab {
+  if (own > 0 || onServer > 0) return 'sets';
+  return waiting ? 'connecting' : 'first';
+}
+
+/**
  * Sets made from the playable songs: a shuffle, the newest additions and songs never played. A set
  * needs at least two songs, and one that would repeat an earlier set is left out.
  */
@@ -91,7 +118,7 @@ export function suggestSets(ready: readonly SetSong[], played: ReadonlySet<strin
   const shuffled = ready.map((s) => ({ id: s.id, r: rand() })).sort((a, b) => a.r - b.r);
   add({ id: 'shuffle', title: 'Shuffle', caption: 'Dealt at random', songs: shuffled.slice(0, SET_MAX).map((s) => s.id) });
   const newest = [...ready].sort((a, b) => b.addedAt - a.addedAt);
-  add({ id: 'newest', title: 'Fresh in', caption: 'Your latest additions', songs: newest.slice(0, SET_MAX).map((s) => s.id) });
+  add({ id: 'newest', title: 'Fresh in', caption: 'The latest additions', songs: newest.slice(0, SET_MAX).map((s) => s.id) });
   const fresh = ready.filter((s) => !played.has(s.id));
   add({ id: 'unplayed', title: 'Never played', caption: 'Songs without a score yet', songs: fresh.slice(0, SET_MAX).map((s) => s.id) });
   return out;

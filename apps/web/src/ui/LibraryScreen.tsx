@@ -598,7 +598,7 @@ export function LibraryScreen({
               </li>
             )}
             {/* Nothing here yet: the one thing to do is a card as large as the library. */}
-            {!query && songs.length === 0 && from !== 'server' && (
+            {!query && songs.length === 0 && (from === 'device' || (from === 'all' && !sources)) && (
               <li className="song-item add only">
                 <button type="button" className="tile poster lit" data-autofocus onClick={onAdd}>
                   <Grooves />
@@ -615,7 +615,7 @@ export function LibraryScreen({
             )}
             {/* The server's songs the player does not have: pressed, streamed to play, or downloaded. */}
             {server &&
-              serverShown.map((x) => {
+              serverShown.map((x, i) => {
                 const coming = server.coming[x.id];
                 const slot = setlist.indexOf(x.id);
                 const full = setlist.length >= SET_MAX && slot < 0;
@@ -630,6 +630,8 @@ export function LibraryScreen({
                     <button
                       type="button"
                       className="song-row"
+                      // With no songs of the player's own, the first of the server's is where the screen starts.
+                      data-autofocus={i === 0 && startId === null ? '' : undefined}
                       aria-pressed={server.stream ? slot >= 0 : undefined}
                       aria-label={`${x.title} by ${x.artist}, on the server${x.by ? `, shared by ${x.by}` : ''}. ${
                         coming ? `${Math.round(coming.progress * 100)}% here. ` : ''

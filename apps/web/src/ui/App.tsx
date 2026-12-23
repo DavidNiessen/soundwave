@@ -41,10 +41,12 @@ import {
   loadPick,
   loadSetlist,
   partAmong,
+  playTab,
   pruneSetlist,
   savePick,
   saveSetlist,
   bestAccuracies,
+  dealable,
   SET_MAX,
   songParts,
   toggleSong,
@@ -554,14 +556,14 @@ export function App() {
   // not come yet, its songs are left alone.
   const serverWaiting = !!onlineState.server && onlineState.status !== 'off' && onlineState.status !== 'signed-out' && !server.ready;
   useEffect(() => {
-    if (!songs.length || serverWaiting) return;
+    if (!loaded.songs || serverWaiting) return;
     const onServer = server.list.map((x) => x.id);
     const kept = pruneSetlist(
       setlist,
       new Set([...songs.map((s) => s.id), ...Object.keys(server.held), ...Object.keys(server.coming), ...onServer]),
     );
     if (kept.length !== setlist.length) setSetlist(kept);
-  }, [songs, setlist, setSetlist, server.held, server.coming, server.list, serverWaiting]);
+  }, [loaded.songs, songs, setlist, setSetlist, server.held, server.coming, server.list, serverWaiting]);
   const setSongs_ = useMemo(
     () =>
       setlist
@@ -581,6 +583,17 @@ export function App() {
   useEffect(() => serverSongs.setQuality(settings.streamQuality), [settings.streamQuality]);
   /** A song the player can play: from the library (analysed, with notes), or streamed from the server. */
   const playable = (id: string) => (byId.has(id) && canPlay(analysisStatus[id])) || !!server.held[id];
+  /** The songs the Play tab deals its sets from: the player's own, and the server's where they are streamed. */
+  const deck = useMemo(
+    () =>
+      dealable(
+        songs,
+        (id) => canPlay(analysisStatus[id]),
+        server.list.map((x) => server.held[x.id] ?? sharedMeta(x)),
+        settings.serverSongs === 'stream',
+      ),
+    [songs, analysisStatus, server.list, server.held, settings.serverSongs],
+  );
   const setlistRef = useRef(setlist);
   setlistRef.current = setlist;
   const played = useMemo(() => new Set(scores.map((s) => s.songId)), [scores]);
@@ -1574,24 +1587,40 @@ export function App() {
     }
   };
   /**
-   * Ready from the library: on to the party, or to the set's lobby. Setlist songs still coming from
-   * the server are waited for first (the Ready button shows how far they are), then it goes on by itself.
+   * On to a set's lobby. Songs of it still to come from the server are waited for first (what was
+   * pressed shows how far they are), then it goes on by itself, unless the player has gone elsewhere
+   * or picked another set meanwhile.
    */
-  const [waitingFor, setWaitingFor] = useState<string[] | null>(null);
+  const [waiting, setWaiting] = useState<{ ids: string[]; missing: string[] } | null>(null);
+  const waitingRef = useRef(waiting);
+  const waitFor = (next: typeof waiting) => {
+    waitingRef.current = next;
+    setWaiting(next);
+  };
+  useEffect(() => waitFor(null), [view.name]);
   const gathering = useMemo(() => {
-    if (!waitingFor) return null;
-    const parts = waitingFor.map((id) => (server.held[id] ? 1 : (server.coming[id]?.progress ?? 0)));
+    if (!waiting) return null;
+    const parts = waiting.missing.map((id) => (server.held[id] ? 1 : (server.coming[id]?.progress ?? 0)));
     return parts.reduce((a, b) => a + b, 0) / Math.max(1, parts.length);
-  }, [waitingFor, server.held, server.coming]);
+  }, [waiting, server.held, server.coming]);
+  const openSet = (ids: string[], from: 'home' | 'library') => {
+    const here = (id: string) => byId.has(id) || !!serverSongs.snapshot().held[id];
+    const missing = ids.filter((id) => !here(id));
+    if (!missing.length) return setView({ name: 'lobby', ids, from });
+    const wait = { ids, missing };
+    waitFor(wait);
+    void serverSongs.ensure(missing).then(() => {
+      if (waitingRef.current !== wait) return;
+      waitFor(null);
+      if (ids.some(here)) return setView({ name: 'lobby', ids, from });
+      const why = missing.map((id) => serverSongs.snapshot().failed[id]).find(Boolean);
+      notify.error(`The songs could not be streamed${why ? `: ${why}` : '.'}`);
+    });
+  };
+  /** Ready from the library: on to the party, or to the set's lobby. */
   const readyFromLibrary = () => {
     if (view.name === 'library' && view.from === 'party') return setView({ name: 'party' });
-    const missing = setlistRef.current.filter((id) => !byId.has(id) && !serverSongs.snapshot().held[id]);
-    if (!missing.length) return setView({ name: 'lobby', ids: setlistRef.current, from: 'library' });
-    setWaitingFor(missing);
-    void serverSongs.ensure(missing).finally(() => {
-      setWaitingFor(null);
-      if (viewRef.current.name === 'library') setView({ name: 'lobby', ids: setlistRef.current, from: 'library' });
-    });
+    openSet(setlistRef.current, 'library');
   };
 
   // The smaller copies a slow connection streams (src/net/streamQuality.ts) are made by the game of
@@ -2218,9 +2247,13 @@ export function App() {
           best={bestAccuracy}
           seed={seed}
           importing={importing}
-          empty={songs.length === 0}
+          playTab={playTab(songs.length, server.list.length, serverWaiting)}
+          deck={deck}
+          serverName={onlineState.info?.name ?? 'the server'}
+          getting={waiting && { ids: waiting.ids, progress: gathering ?? 0 }}
+          onLeaveSet={() => waitFor(null)}
           onLibrary={() => setView({ name: 'library' })}
-          onSet={(ids) => setView({ name: 'lobby', ids, from: 'home' })}
+          onSet={(ids) => openSet(ids, 'home')}
           online={{
             onParty: () => setView({ name: 'party' }),
             onPartyInvite: (invite) => acceptRef.current(invite),

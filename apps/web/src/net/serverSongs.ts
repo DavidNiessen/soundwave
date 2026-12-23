@@ -42,6 +42,9 @@ export interface ServerSongsState {
   ready: boolean;
 }
 
+/** How long until the list is asked for again, when it did not come at first. */
+const LIST_RETRY_MS = 5000;
+
 class ServerSongs {
   private state: ServerSongsState = { list: [], held: {}, coming: {}, kept: {}, failed: {}, sharing: 0, ready: false };
   /** Streams under way, so a song pressed twice (or rested on, then pressed) is fetched once. */
@@ -53,6 +56,7 @@ class ServerSongs {
   /** Songs already sent (or refused) on this server, so each is tried once. */
   private sent = new Set<string>();
   private sharingRun = false;
+  private listRetry: ReturnType<typeof setTimeout> | undefined;
 
   readonly subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -74,6 +78,7 @@ class ServerSongs {
   connect(server: string | null) {
     if (server === this.server) return;
     this.server = server;
+    clearTimeout(this.listRetry);
     this.sent.clear();
     this.synced.clear();
     this.copied.clear();
@@ -115,7 +120,11 @@ class ServerSongs {
       );
       this.set({ list, ready: true, kept });
     } catch {
-      /* the list stays as it was */
+      // The list stays as it was. One that never came is asked for again: until it is here the game
+      // does not know whether the server has songs.
+      if (this.server !== server || this.state.ready) return;
+      clearTimeout(this.listRetry);
+      this.listRetry = setTimeout(() => void this.refresh(), LIST_RETRY_MS);
     }
   }
 

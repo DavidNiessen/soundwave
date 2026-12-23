@@ -12,10 +12,10 @@ import {
   Download,
   MonitorDown,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
-import { canPlay, type AnalysisStatus } from '../analysis/manager';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react';
+import type { AnalysisStatus } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
-import { formatTime, SET_MAX, suggestSets, type SuggestedSet } from '../game/setlist';
+import { formatTime, SET_MAX, suggestSets, type PlayTab, type SuggestedSet } from '../game/setlist';
 import type { SongMeta } from '../storage/db';
 import { getInputMode, useInputMode, usesFocus } from '../input/inputMode';
 import type { Settings } from '../game/settings';
@@ -25,6 +25,7 @@ import { menuPulse } from '../input/rumble';
 import { useGlyphStyle } from '../input/usePads';
 import { Hint, useActions, type Action } from './actions';
 import { Figure, Grooves, SceneGround, SongCard, type Who } from './MatchArt';
+import { useSongCover } from './ServerCover';
 import { useLean } from './useLean';
 import { OnlinePanel, type OnlinePanelProps } from './OnlinePanel';
 import { useStageBrowser } from './StageBrowser';
@@ -49,8 +50,16 @@ interface Props {
   /** Changes when the shuffle should deal again. */
   seed: number;
   importing: number;
-  /** Whether the library has no songs yet. */
-  empty: boolean;
+  /** What the Play tab shows: sets, or what to do while there is no song to play (game/setlist.ts). */
+  playTab: PlayTab;
+  /** The songs sets are dealt from: the player's own and, where they are streamed, the server's. */
+  deck: SongMeta[];
+  /** The name of the server the player is on. */
+  serverName: string;
+  /** The set pressed last, while songs of it are still coming from the server: how much has come, 0..1. */
+  getting: { ids: string[]; progress: number } | null;
+  /** The player went to another tab: a set still coming no longer opens by itself. */
+  onLeaveSet(): void;
   onLibrary(): void;
   onSet(ids: string[]): void;
   onAdd(): void;
@@ -124,6 +133,11 @@ const Count = ({ n }: { n: number }) => (
   </span>
 );
 
+/** A song of the shuffle's hand: a server's song has its cover fetched. */
+function DealtCard({ song, accuracy, style }: { song: SongMeta; accuracy?: number; style: CSSProperties }) {
+  return <SongCard song={{ ...song, cover: useSongCover(song.id, song.cover) }} accuracy={accuracy} style={style} />;
+}
+
 export function HomeScreen({
   songs,
   status,
@@ -132,7 +146,11 @@ export function HomeScreen({
   best,
   seed,
   importing,
-  empty,
+  playTab,
+  deck,
+  serverName,
+  getting,
+  onLeaveSet,
   onLibrary,
   onSet,
   onAdd,
@@ -168,6 +186,7 @@ export function HomeScreen({
   const setTab = (t: Tab) => {
     if (t === tabRef.current) return;
     lastTab = t;
+    onLeaveSet();
     setTurn(tabIndex(t) > tabIndex(tabRef.current) ? 'fwd' : 'back');
     setTabState(t);
   };
@@ -196,10 +215,11 @@ export function HomeScreen({
     if (body && usesFocus(getInputMode())) focusStart(body);
   }, [tab]);
 
-  const byId = useMemo(() => new Map(songs.map((s) => [s.id, s])), [songs]);
-  // Suggested sets are made of songs that can be played: analysed, with notes on some part.
-  const ready = useMemo(() => songs.filter((s) => canPlay(status[s.id])), [songs, status]);
-  const sets: SuggestedSet[] = useMemo(() => suggestSets(ready, played, seed), [ready, played, seed]);
+  const empty = playTab !== 'sets';
+  const byId = useMemo(() => new Map(deck.map((s) => [s.id, s])), [deck]);
+  const sets: SuggestedSet[] = useMemo(() => suggestSets(deck, played, seed), [deck, played, seed]);
+
+  const pickFrom = songs.length ? 'Pick up to four songs from your library' : 'Pick up to four songs from the server';
 
   const touch = mode === 'touch';
   // Tiles that were here when the screen opened arrive together; one that turns up later (a set
@@ -403,15 +423,26 @@ export function HomeScreen({
           // The panel titles itself: signed out, its landing page has a title of its own.
           <OnlinePanel {...online} settings={settings} base={common} accountSignal={accountPresses} />
         ) : tab === 'play' && empty ? (
-          // Nothing to play yet: the whole screen says what to do first.
-          <section className="first-scene" aria-label="Add your music">
+          // Nothing to play yet: the whole screen says what to do first, or that a server may have songs.
+          <section className="first-scene" aria-label={playTab === 'connecting' ? 'Getting the server’s songs' : 'Add your music'}>
             <Figure who="duo" />
             <div className="first-text">
-              <h2 className="first-title">Add your music</h2>
-              <p>
-                Bring in a song from this {touch ? 'device' : 'computer'}. The game listens to it and writes charts for vocals, lead, bass
-                and drums. That takes about a minute with a graphics card.
-              </p>
+              {playTab === 'connecting' ? (
+                <>
+                  <h2 className="first-title">Getting songs</h2>
+                  <p role="status">
+                    Waiting for {serverName} to answer. The songs shared there show here as soon as it does. You can add your own meanwhile.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="first-title">Add your music</h2>
+                  <p>
+                    Bring in a song from this {touch ? 'device' : 'computer'}. The game listens to it and writes charts for vocals, lead,
+                    bass and drums. That takes about a minute with a graphics card.
+                  </p>
+                </>
+              )}
               <button type="button" className="btn big primary" data-action="add" data-autofocus onClick={onAdd}>
                 {importing ? `Importing ${importing}…` : 'Add songs'}
                 <Hint {...keysOf('home.add')} mode={mode} style={style} />
@@ -431,7 +462,7 @@ export function HomeScreen({
                 aria-label={
                   setlist.length
                     ? `Your setlist: ${summary(setlist).replace(' · ', ', ')}. ${setlist.map((s) => s.title).join(', ')}.`
-                    : 'Your setlist: empty. Pick up to four songs from your library.'
+                    : `Your setlist: empty. ${pickFrom}.`
                 }
                 {...light('own')}
                 onClick={onLibrary}
@@ -440,33 +471,32 @@ export function HomeScreen({
                 <Figure who="duo" />
                 <TileText
                   title="Your setlist"
-                  cap={
-                    setlist.length
-                      ? [total(setlist), 'ready to play'].filter(Boolean).join(', ')
-                      : 'Pick up to four songs from your library'
-                  }
+                  cap={setlist.length ? [total(setlist), 'ready to play'].filter(Boolean).join(', ') : pickFrom}
                 />
                 {setlist.length > 0 && <Count n={setlist.length} />}
                 {go('own', setlist.length ? 'Open setlist' : 'Pick songs')}
               </button>
               {sets.map((set, i) => {
                 const list = set.songs.map((id) => byId.get(id)!).filter(Boolean);
+                const coming =
+                  getting?.ids.join() === set.songs.join() ? `Getting the songs… ${Math.round(getting.progress * 100)}%` : null;
                 return (
                   <button
                     type="button"
                     key={set.id}
-                    aria-label={`${set.title}: ${set.caption}. ${summary(list).replace(' · ', ', ')}.`}
+                    aria-label={`${set.title}: ${set.caption}. ${summary(list).replace(' · ', ', ')}.${coming ? ` ${coming}` : ''}`}
+                    aria-busy={!!coming}
                     className={`tile poster ${late(set.id)} ${lit === set.id ? 'lit' : ''}`}
                     data-set={set.id}
                     style={{ ['--i' as string]: i + 1 }}
                     {...light(set.id)}
-                    onClick={() => onSet(set.songs)}
+                    onClick={() => !coming && onSet(set.songs)}
                   >
                     <Grooves />
                     {set.id === 'shuffle' ? (
                       <span className="fan" key={seed} aria-hidden>
                         {list.slice(0, SET_MAX).map((s, k) => (
-                          <SongCard
+                          <DealtCard
                             key={s.id}
                             song={s}
                             accuracy={best.get(s.id)}
@@ -478,7 +508,10 @@ export function HomeScreen({
                       <Figure who={SET_FIGURE[set.id] ?? 'lead'} />
                     )}
                     {/* The two short posters are named by their title alone; what is in them is said to a screen reader. */}
-                    <TileText title={set.title} cap={set.id === 'shuffle' ? `${count(list.length)}, dealt at random` : undefined} />
+                    <TileText
+                      title={set.title}
+                      cap={coming ?? (set.id === 'shuffle' ? `${count(list.length)}, dealt at random` : undefined)}
+                    />
                     <Count n={list.length} />
                     {go(set.id, 'Play')}
                   </button>
