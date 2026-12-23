@@ -106,7 +106,7 @@ export function PlayHud({ title, cover, coverUrl, position, total, chart, settin
           aria-label={showdown ? undefined : 'Start overdrive'}
         >
           <Zap strokeWidth={ICON_STROKE} aria-hidden />
-          {/* One of the two stands here, by how the meter is (see .hud-od-hint). */}
+          {/* Both have the one place, and one of them shows, by how the meter is (see .hud-od-hint). */}
           <span className="hud-od-hint ready">
             {mode !== 'touch' && !replay && (
               <>
@@ -121,7 +121,9 @@ export function PlayHud({ title, cover, coverUrl, position, total, chart, settin
           </span>
           <span className="hud-od-hint on">Double points</span>
           <span className="hud-od-word">{showdown ? <StrikeWord {...showdown} /> : 'Overdrive'}</span>
-          <span className="hud-od-meter" aria-hidden />
+          <span className="hud-od-meter" aria-hidden>
+            <span data-hud="od-fill" />
+          </span>
         </button>
         {showdown && <PlaceCard {...showdown} />}
       </div>
@@ -169,6 +171,7 @@ export function hudRefs(root: HTMLElement): HudRefs {
     keys: Array.from(root.querySelectorAll<HTMLElement>('.lane-key')),
     touchLayer: q('[data-hud=touch]'),
     overdriveButton: q('[data-hud=od]'),
+    overdriveFill: q('[data-hud=od-fill]'),
     breakTimer: q('[data-hud=break]'),
     breakNumber: q('[data-hud=break-num]'),
     breakRing: root.querySelector<SVGCircleElement>('[data-hud=break-ring]')!,

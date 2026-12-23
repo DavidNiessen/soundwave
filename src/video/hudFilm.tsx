@@ -344,7 +344,7 @@ export class HudFilm {
       const y = Math.floor((box.top - my) * s);
       const width = Math.ceil((box.right + mx) * s) - x;
       const height = Math.ceil((box.bottom + my) * s) - y;
-      // Only the deck goes by the values on the HUD itself (--streak-p, --od-level).
+      // Only the deck goes by a value on the HUD itself (--streak-p).
       const hud = `class="${this.hud.className}"${id === 'deck' ? ` style="${escapeXml(this.hud.style.cssText)}"` : ''}`;
       const inside = [...moving].filter(([target]) => el.contains(target));
       const mark = (name: (n: number) => string) => inside.forEach(([target], n) => target.setAttribute('data-film', name(n)));

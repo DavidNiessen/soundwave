@@ -1543,11 +1543,24 @@ img.cover {
   animation: slot-in 0.4s var(--ease);
   transition: background 0.16s;
 }
+/* It fades in and does not move: its cover is on its way to where it stands (useSetlistMotion). */
 @keyframes slot-in {
   from {
     opacity: 0;
-    transform: translateX(-1.2rem) scale(0.96);
   }
+}
+.slot .cover {
+  animation: none;
+}
+.slot :is(.slot-num, .slot-x) {
+  transition: opacity 0.16s;
+}
+[data-landing] .slot :is(.cover, .slot-num, .slot-x) {
+  opacity: 0;
+}
+[data-landing] .slot .slot-num,
+[data-landing] .slot .slot-x {
+  transition: none;
 }
 .slot.filled.is-focus,
 :root[data-input='mouse'] .slot.filled:hover {
@@ -2584,8 +2597,9 @@ input.text {
   padding: 0;
   overflow: hidden;
   border-radius: 1rem;
-  /* Ink: it stands off the white panels, the violet ground and the stage alike. */
-  background: #0b0a0f;
+  /* Ink: it stands off the white panels, the violet ground and the stage alike. Under the block it is
+     the block's colour, or the ink shows as a dark line around the block's round corners. */
+  background: linear-gradient(90deg, var(--tone) 2rem, #0b0a0f 2rem);
   color: #fff;
   font: 500 1rem/1.35 var(--font);
   text-align: left;
@@ -3156,13 +3170,18 @@ input.text {
   display: none;
 }
 .hud-od-word {
-  order: -1;
+  grid-area: 1 / 1;
   font-size: 1.3rem;
   line-height: 1.5;
 }
+/* Both hints are always laid out, in one place, so the row keeps its size and "Overdrive" its spot
+   when one takes over from the other. */
 .hud-od-hint {
-  display: none;
+  grid-area: 1 / 2;
+  justify-self: end;
+  display: flex;
   align-items: center;
+  opacity: 0;
   gap: 0.45rem;
   font-size: 0.94rem;
   font-weight: 700;
@@ -3170,15 +3189,35 @@ input.text {
   white-space: nowrap;
 }
 .hud.od-ready .hud-od-hint.ready,
+.hud:not(.od-ready) .hud-od-hint.on {
+  opacity: 1;
+}
+/* A Strike that spent the charge gave no double points. */
+.hud:not(.overdrive) .showdown .hud-od-hint.on {
+  opacity: 0;
+}
+/* As overdrive starts, the key fades out before the words fade in. */
+.hud.overdrive .hud-od-hint {
+  transition: opacity 0.1s linear;
+}
 .hud.overdrive .hud-od-hint.on {
-  display: flex;
+  transition: opacity 0.2s linear 0.08s;
 }
 .hud-od-meter {
   grid-column: 1 / -1;
   height: 0.9rem;
-  background: linear-gradient(90deg, var(--fill) calc(var(--od-level, 0) * 100%), var(--track) 0);
+  background: var(--track);
   -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(25% - 0.3rem), transparent 0 calc(25% + 0.075rem));
   mask: repeating-linear-gradient(90deg, #000 0 calc(25% - 0.3rem), transparent 0 calc(25% + 0.075rem));
+}
+/* PlayController scales it in every frame: a transform moves by parts of a pixel. */
+.hud-od-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--fill);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
 }
 .hud.od-ready .hud-od {
   background: var(--act);
@@ -7965,6 +8004,14 @@ a.btn {
    the countdown to the next note stay. */
 .hud :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
   transition: opacity 0.5s var(--ease);
+}
+/* The deck turns blue with overdrive, and the multiplier back again after it. */
+.hud .hud-dial,
+.hud.overdrive .hud-od {
+  transition:
+    opacity 0.5s var(--ease),
+    background-color 0.22s,
+    color 0.22s;
 }
 .hud.interlude :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
   opacity: 0;
@@ -13043,75 +13090,177 @@ button.color-own {
     font-size: 0.94rem;
     font-weight: 500;
   }
+  /* Four cards share the height: a song's is in its cover's colours like its card in the grid,
+     the cover over its whole width and the name under it. */
   .page.library .slots {
-    gap: 0;
+    flex: 1;
+    gap: 0.6rem;
+    min-height: 0;
+    margin-bottom: 0.9rem;
   }
   .page.library .slots li {
-    border-top: 1px solid var(--line);
+    --t1: #a99fc4;
+    --t2: #e4dff0;
+    flex: 1;
+    display: flex;
+    min-height: 4.4rem;
+    max-height: 10rem;
   }
   .page.library .slot {
     position: relative;
     display: flex;
-    align-items: center;
-    gap: 0.8rem;
     width: 100%;
-    min-height: 5.75rem;
+    min-height: 0;
     padding: 0;
     border: 0;
-    border-radius: 0.6rem;
-    background: none;
+    border-radius: 0.9rem;
     text-align: left;
   }
+  .page.library .slot.filled {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0.3rem;
+    background: linear-gradient(200deg, var(--t1), var(--t2) 78%);
+    color: var(--lit-ink);
+    transition: transform 0.2s var(--ease-out);
+  }
+  /* Lit, it keeps its song's colours, and the mark that says what a press does turns white. */
+  :root .page.library .slot.filled:is(:hover, .is-focus) {
+    background: linear-gradient(200deg, var(--t1), var(--t2) 78%);
+  }
+  .page.library .slot.filled:is(:hover, .is-focus) .slot-x {
+    background: #fff;
+    color: #0b0a0f;
+  }
+  .page.library .slot.filled:active {
+    transform: scale(0.98);
+  }
   .page.library .slot-num {
+    display: grid;
+    place-items: center;
     flex: none;
-    width: 1rem;
-    color: #a78bff;
-    font-size: 1.25rem;
+    font-size: 1.06rem;
     font-weight: 700;
   }
+  .page.library .slot.filled .slot-num,
+  .page.library .slot-x {
+    position: absolute;
+    z-index: 1;
+    top: 0.7rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 0.4rem;
+    color: #fff;
+  }
+  .page.library .slot.filled .slot-num {
+    left: 0.7rem;
+    background: var(--act);
+  }
+  .page.library .slot-x {
+    right: 0.7rem;
+    display: grid;
+    place-items: center;
+    background: #0b0a0f;
+  }
+  .page.library .slot-x svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
   .page.library .slot .cover {
-    flex: none;
-    width: 4rem;
-    height: 4rem;
-    border-radius: 0.65rem;
+    flex: 1;
+    width: 100%;
+    height: 0;
+    min-height: 0;
+    aspect-ratio: auto;
+    border-radius: 0.65rem 0.65rem 0.25rem 0.25rem;
+    /* A little above the middle, where a face is (BAND in useSetlistMotion). */
+    object-position: 50% 38%;
   }
   .page.library .slot .song-text {
-    flex: 1;
-    min-width: 0;
+    flex: none;
+    width: 100%;
+    gap: 0;
+    padding: 0.3rem 0.4rem 0.2rem;
+    text-align: center;
   }
   .page.library .slot .song-title {
+    display: block;
     font-size: 1.12rem;
+    line-height: 1.2;
     letter-spacing: -0.02em;
     text-transform: uppercase;
   }
-  .page.library .slot-x {
-    position: absolute;
-    right: 0.3rem;
-    width: 1.1rem;
-    opacity: 0;
+  .page.library .slot .song-artist {
+    color: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
   }
-  .page.library .slot:is(:hover, .is-focus) .slot-x,
-  .page.library .slot-x:has(.progress-ring) {
-    opacity: 1;
+  /* Open: a quiet place of the same size, and the next one to fill is lit. */
+  .page.library .slot.empty {
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0 1.1rem;
+    background: rgb(255 255 255 / 0.045);
+    color: var(--ink-3);
+  }
+  .page.library .slot.empty .slot-num {
+    min-width: 1.6rem;
+    font-size: 2.3rem;
+    letter-spacing: -0.03em;
   }
   .page.library .slot-blank {
-    color: var(--ink-3);
-    font-size: 1.12rem;
+    font-size: 1.06rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     text-transform: uppercase;
   }
   .page.library .slot-blank small {
     display: block;
-    margin-top: 0.2rem;
+    margin-top: 0.1rem;
     color: var(--ink-2);
     font-size: 0.94rem;
     font-weight: 500;
     letter-spacing: 0;
     text-transform: none;
   }
+  .page.library .slot.empty.next {
+    background: rgb(138 92 255 / 0.2);
+    color: #fff;
+  }
+  .page.library .slot.empty.next .slot-num {
+    color: #a78bff;
+  }
   .setlist-ready {
     margin-top: auto;
+  }
+}
+/* Lower, the cards leave the artist out for the cover, and the remove mark shows on the one pointed at. */
+@media (min-width: 901px) and (min-height: 501px) and (max-height: 840px) {
+  .page.library .slot .song-text {
+    padding: 0.1rem 0.4rem 0;
+  }
+  .page.library .slot .song-title {
+    font-size: 1rem;
+  }
+  .page.library .slot .song-artist {
+    display: none;
+  }
+  .page.library .slot.filled .slot-num,
+  .page.library .slot-x {
+    top: 0.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.94rem;
+  }
+  .page.library .slot.filled .slot-num {
+    left: 0.5rem;
+  }
+  .page.library .slot-x {
+    right: 0.5rem;
+  }
+  .page.library .slot:not(:hover, .is-focus) .slot-x:not(:has(.progress-ring)) {
+    opacity: 0;
   }
 }
 @media (max-width: 900px), (max-height: 500px) {
