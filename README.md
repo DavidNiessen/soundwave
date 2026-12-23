@@ -14,7 +14,7 @@
 
 **[Play in your browser](https://soundwave.niessen.dev)** · **[Download the app](https://github.com/DavidNiessen/soundwave/releases/latest)** for Windows, macOS and Linux
 
-![Soundwave in play: the note highway in front of the night-time stage, with the crowd, the lights and the score](docs/screenshot.webp)
+![Soundwave in play: the note highway in front of the band on the night-time stage, with the song, the score and overdrive](docs/screenshot.webp)
 
 A rhythm game for your own music. Drop in a song (MP3, WAV, FLAC, OGG, M4A). The game analyzes its percussive, melodic and harmonic content and generates **Lead**, **Bass**, **Drums** and **Vocals** charts at four difficulties:
 
@@ -68,7 +68,7 @@ Building the desktop app, the production web build and the tests are in [docs/de
 
 ## Releases
 
-Every push to `main` is checked, and the desktop app is built for Windows, macOS and Linux and published as a **pre-release** (version: the next patch with the run number, such as `0.1.1-42`) for trying the newest work. Only the newest three are kept. Installed apps never update to a pre-release.
+Every push to `main` is checked, and the desktop app is built for Windows, macOS and Linux and published as a **pre-release** (version: the next patch with the run number, such as `0.1.1-42`, or a version raised ahead of its release, such as `1.0.0-42`) for trying the newest work. Only the newest three are kept. Installed apps never update to a pre-release.
 
 A **full release** is started by hand: Actions › **Release** › Run workflow, choosing which part of the version to raise (or an exact version). It checks `main`, commits the version and tags it, builds and signs the app for all three systems, publishes the release with the updater's `latest.json`, and deploys the website to GitHub Pages. The website is only ever deployed from a full release.
 
@@ -92,7 +92,7 @@ Third-party parts keep their own licences:
 | idb, lucide-react                                                                                                                                 | ISC                                                                              |
 | mediabunny (the replay videos' MP4 writer)                                                                                                        | MPL 2.0                                                                          |
 | Basic Pitch (code and model), Tauri                                                                                                               | Apache-2.0 (Tauri also MIT)                                                      |
-| Archivo typeface (`src/ui/fonts/archivo`)                                                                                                         | SIL Open Font License 1.1                                                        |
+| Bai Jamjuree typeface (`src/ui/fonts/bai-jamjuree`)                                                                                               | SIL Open Font License 1.1                                                        |
 | Crowd characters and their dance loop: Ultimate Modular Men, Ultimate Modular Women and Universal Animation Library by Quaternius                 | CC0 1.0 (public domain)                                                          |
 | The crowd in the finale sound: "Crowd cheering" by voicebosch, from Pixabay                                                                       | Pixabay Content License (free to use, not to be passed on as a standalone sound) |
 | The applause under it: recordings by thore (public domain) and by Sandermotions (CC0), from Wikimedia Commons                                     | Public domain / CC0 1.0                                                          |
