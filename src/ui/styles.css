@@ -602,19 +602,19 @@ ol {
   background: var(--deep);
   flex: none;
 }
-.cover.generated {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  container-type: size;
-  background: linear-gradient(135deg, var(--c1) 0 52%, var(--c2) 52% 100%);
+/* A song without art: shapes like cut paper (coverArt.ts). The picture takes its size from the cover. */
+:where(.cover.generated) {
+  position: relative;
 }
-.cover.generated span {
-  font-size: 62cqmin;
-  font-weight: 700;
-  line-height: 1;
-  color: #fff;
-  text-shadow: 0 0.06em 0.3em rgb(0 0 0 / 0.35);
+.cover.generated {
+  overflow: hidden;
+}
+.cover.generated > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 /* Cover art fades in as it is decoded instead of snapping into its frame. */
 img.cover {

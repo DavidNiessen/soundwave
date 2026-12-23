@@ -590,7 +590,7 @@ Rounded and upright. Three radii do almost everything: 0.45rem for covers, pills
 
 There are no borders on filled shapes. The only strokes are 1px hairline dividers and the 2px dashed outline that means "empty, something goes here" (empty slots, the add row, the add tile, the drop target). Icons are line icons at one stroke weight (2.25).
 
-Cover mosaics tile up to four covers into one square (one fills it, two split it, three give the first a full column). A song without art gets a generated cover: two flat colour fields split on the 52% diagonal, with the song's initial set huge in the stage voice.
+Cover mosaics tile up to four covers into one square (one fills it, two split it, three give the first a full column). A song without art gets a cover of flat shapes like cut paper (`src/ui/coverArt.ts`): one of 14 motifs in one of 8 colour sets (a ground, a dark, an accent, a pale), placed and mirrored by the title, so a song always has the same one. No letters: the title is already beside it. The ground's hue tints the song's card.
 
 The lean of the italic type is the only slant; shapes themselves are never skewed.
 

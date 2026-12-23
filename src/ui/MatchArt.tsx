@@ -13,7 +13,7 @@ import duo from './band/duo.webp';
 import lead from './band/lead.webp';
 import vocals from './band/vocals.webp';
 import { Cover } from './Cover';
-import { hueFor } from './coverHue';
+import { coverArt } from './coverArt';
 import { useLiveFigure } from './liveFigures';
 import { posterTitle } from './posterTitle';
 
@@ -134,7 +134,7 @@ export function useTint(song: { cover?: Blob; title: string } | undefined, on = 
     };
   }, [blob, on]);
   if (!song) return null;
-  if (!blob) return tint(hueFor(song.title), 72);
+  if (!blob) return tint(coverArt(song.title).hue, 72);
   return state?.blob === blob ? state.tint : null;
 }
 export const tintStyle = (t: Tint | null): CSSProperties => (t ? { ['--t1' as string]: t[0], ['--t2' as string]: t[1] } : {});
