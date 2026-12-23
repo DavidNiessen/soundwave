@@ -327,7 +327,7 @@ export function ShowdownBetween({ party, me, host, settings, library, have, last
               >
                 <Grooves />
                 <span className="sdc-figure" aria-hidden>
-                  <PlayerFigure part={part} look={m?.avatar} id={`between-${l.id}`} />
+                  <PlayerFigure part={part} look={m?.avatar} />
                 </span>
                 <span className="sdc-rank">{n + 1}</span>
                 <span className="sdc-who">

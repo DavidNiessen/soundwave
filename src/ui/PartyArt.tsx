@@ -1,42 +1,24 @@
 /**
- * A party as people: the seats its players take, each on a card with the band member they play, and
- * the podium the best three end up on. A look's colour is laid over the violet of the drawn figure,
- * so a player's card wears it as their band member does on stage.
+ * A party as people: the seats its players take, each on a card with who they are on stage, and the
+ * podium the best three end up on.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Part } from '../chart/types';
 import type { Avatar, PartyState } from '../net/protocol';
 import { Figure, Grooves } from './MatchArt';
+import { usePlayerPicture } from './playerPicture';
 
 const still = () => document.documentElement.dataset.motion === 'reduced';
 
-/** Which of a look's three colours the violet on each drawn figure stands for. */
-const TONED: Record<Part, keyof Avatar> = { vocals: 'top', lead: 'top', bass: 'finish', drums: 'finish' };
-
-/** A band member as drawn, in a player's look where they made one. */
-export function PlayerFigure({ part, look, id }: { part: Part; look?: Avatar | null; id: string }) {
-  const color = look?.[TONED[part]];
-  if (!color) return <Figure who={part} />;
-  const filter = `tone-${id.replace(/[^\w-]/g, '')}-${part}`;
-  const [r, g, b] = [1, 3, 5].map((i) => ((parseInt(color.slice(i, i + 2), 16) / 255) * 1.12).toFixed(3));
-  return (
-    <>
-      <svg width="0" height="0" className="tone" aria-hidden>
-        <filter id={filter} colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1">
-          {/* Where the picture is violet (much more blue than red), and only there. */}
-          <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -4 0 4 0 -.55" result="violet" />
-          <feComposite in="violet" in2="SourceAlpha" operator="in" result="mask" />
-          <feColorMatrix in="SourceGraphic" values={`0 0 ${r} 0 0  0 0 ${g} 0 0  0 0 ${b} 0 0  0 0 0 1 0`} result="toned" />
-          <feComposite in="toned" in2="mask" operator="in" result="paint" />
-          <feMerge>
-            <feMergeNode in="SourceGraphic" />
-            <feMergeNode in="paint" />
-          </feMerge>
-        </filter>
-      </svg>
-      <Figure who={part} filter={`url(#${filter})`} />
-    </>
-  );
+/**
+ * A player as drawn: their character in their colours, at the part they play. Until that picture is
+ * there the place stays empty (it takes a moment, once); without a look it is the part's band member.
+ */
+export function PlayerFigure({ part, look }: { part: Part; look?: Avatar | null }) {
+  const picture = usePlayerPicture(part, look);
+  if (picture === undefined) return null;
+  if (picture === null) return <Figure who={part} />;
+  return <img className="figure taken" data-who={part} src={picture} alt="" draggable={false} />;
 }
 
 /**
@@ -125,7 +107,7 @@ export function Seat({
       <Grooves />
       {/* Keyed by part: changing it brings the other band member on. */}
       <span className="seat-figure" key={part} aria-hidden>
-        <PlayerFigure part={part} look={look} id={id} />
+        <PlayerFigure part={part} look={look} />
       </span>
       {children}
     </li>
@@ -146,7 +128,7 @@ export function Podium({ places }: { places: Place[] }) {
     <ol className="podium" aria-label="The podium" data-n={Math.min(3, places.length)}>
       {places.slice(0, 3).map((p, i) => (
         <li key={p.id} className="podium-step" data-place={i + 1}>
-          <PlayerFigure part={p.part} look={p.look} id={`podium-${p.id}`} />
+          <PlayerFigure part={p.part} look={p.look} />
           <span className="podium-block">
             <span className="podium-place num">{i + 1}</span>
             <span className="podium-name">{p.name}</span>

@@ -8,7 +8,7 @@
  */
 
 /** Raised whenever a message changes in a way an older game or server would misread. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 /** The most players in one party. */
 export const PARTY_MAX = 16;
 /**
@@ -252,15 +252,47 @@ export interface ShowdownOptions {
   rotation: boolean;
 }
 
+/** The characters a player can be on the stage (public/players has each of them on every part). */
+export const CHARACTERS = [
+  'blaze',
+  'nova',
+  'pixel',
+  'rook',
+  'dez',
+  'vex',
+  'kit',
+  'moss',
+  'sol',
+  'ace',
+  'jinx',
+  'duke',
+  'crumb',
+  'gill',
+  'gary',
+  'chomp',
+  'peel',
+  'gus',
+  'mabel',
+  'boo',
+  'flex',
+  'spike',
+  'suds',
+  'boxy',
+] as const;
+export type CharacterId = (typeof CHARACTERS)[number];
+export const isCharacter = (v: unknown): v is CharacterId => (CHARACTERS as readonly unknown[]).includes(v);
+
 /**
- * A player's look on the stage (spec 4.2): at their part stands that part's band member, in their
- * colours. Colours are `#rrggbb`.
+ * A player's look on the stage (spec 4.2): who they are at whatever part they play (their part's
+ * own band member when not given), and colours of their own for what that character wears (the
+ * character's own where not given). Colours are `#rrggbb`.
  */
 export interface Avatar {
-  top: string;
-  bottom: string;
+  character?: CharacterId;
+  top?: string;
+  bottom?: string;
   /** The instrument's painted body. */
-  finish: string;
+  finish?: string;
 }
 export const AVATAR_COLOR = /^#[0-9a-f]{6}$/;
 

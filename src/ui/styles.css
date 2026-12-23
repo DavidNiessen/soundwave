@@ -7095,6 +7095,15 @@ a.btn {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
 }
 
+/* A character's own face, up to the rim. */
+.sd-face.who {
+  overflow: hidden;
+}
+.sd-face.who > img {
+  width: 100%;
+  height: 100%;
+}
+
 /* The board: big pills, the name and score in the middle, the face on the right. */
 .sd-board {
   width: clamp(15rem, 21vw, 20rem);
@@ -13597,7 +13606,7 @@ button.color-own {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 62%;
+  object-position: 50% 12%;
   transition: transform 0.6s var(--ease-out);
 }
 :root[data-input='mouse'] .mode-card:not(:disabled):hover .mode-picture,
@@ -13788,10 +13797,11 @@ button.color-own {
 .sd-me {
   padding: 1.2rem;
 }
-/* Figures stand at the right of their card, clear of the name. */
+/* Figures stand at the right of their card, clear of the name, their face above the switches. */
 .sd-me .part-figure .figure {
   right: -6%;
-  height: 88%;
+  bottom: 5rem;
+  height: 72%;
 }
 .sd-who {
   position: relative;
@@ -15166,8 +15176,8 @@ button.color-own {
 @media (min-width: 901px) {
   .vs-lobby .sd-me .part-figure .figure {
     right: 0.4rem;
-    bottom: 1.6rem;
-    height: calc(100% - 2.1rem);
+    bottom: 4.2rem;
+    height: calc(100% - 4.4rem);
   }
 }
 .vs-players {
@@ -15713,7 +15723,7 @@ button.color-own {
   }
 }
 
-/* The look: the band member large on the right of a bright page, what they wear on the left. */
+/* The look: the character large on the right of a bright page, who and what they wear on the left. */
 .overlay.page.look-page > .dialog {
   isolation: isolate;
   overflow: hidden auto;
@@ -15721,10 +15731,10 @@ button.color-own {
 .look-figure {
   position: absolute;
   z-index: -1;
-  right: -10vw;
-  top: -4vh;
-  width: 78vw;
-  height: 172vh;
+  right: -8vw;
+  top: 1vh;
+  width: 74vw;
+  height: 158vh;
   pointer-events: none;
 }
 .look-figure .avatar-portrait {
@@ -15741,14 +15751,15 @@ button.color-own {
 }
 .look-title {
   margin: 0;
-  font-size: clamp(3.6rem, 8.6vw, 9rem);
+  font-size: clamp(3rem, 6.4vw, 6.6rem);
   font-weight: 700;
   line-height: 0.84;
   letter-spacing: -0.045em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .look-lead {
-  margin: 1.1rem 0 0.5rem;
+  margin: 1rem 0 0.2rem;
   max-width: 28rem;
   font-size: 1.12rem;
   font-weight: 600;
@@ -15769,11 +15780,38 @@ button.color-own {
   background: #16131d;
   color: #fff;
 }
+.look-cast {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.44rem;
+}
+.look-cast > button {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: #b9a4ff;
+}
+.look-cast img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.look-cast > button.on {
+  background: #ffd23d;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 6px #0b0a0f;
+}
+.look-colours > .own {
+  background: repeating-linear-gradient(45deg, #fff 0 5px, #8d86a0 5px 10px);
+}
 .look-colours {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
+  grid-template-columns: repeat(11, 1fr);
   gap: 0.44rem;
-  margin-top: 0.65rem;
+  margin: 0.65rem 0 1.2rem;
 }
 .look-colours > button {
   aspect-ratio: 1 / 1.15;
@@ -15784,31 +15822,6 @@ button.color-own {
   box-shadow:
     0 0 0 3px #fff,
     0 0 0 6px #0b0a0f;
-}
-.look-now {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0 0.9rem;
-  margin: 1.2rem 0 1.3rem;
-  padding: 0;
-  list-style: none;
-}
-.look-now > li {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 3.2rem;
-  border-top: 2px solid #0b0a0f;
-  font-weight: 700;
-}
-.look-now > li > span:first-child {
-  width: 1.4rem;
-  height: 1.4rem;
-  border-radius: 0.38rem;
-  box-shadow: inset 0 0 0 1px rgb(11 10 15 / 0.3);
-}
-.look-now .own {
-  background: repeating-linear-gradient(45deg, #fff 0 4px, #8d86a0 4px 8px);
 }
 .look-buttons {
   display: flex;
@@ -15827,19 +15840,29 @@ button.color-own {
   margin: 0.6rem 0 0;
   font-weight: 600;
 }
+/* On a phone the character stands at the top and what to choose is a sheet below, over the legs. */
 @media (max-width: 900px) {
   .look-figure {
-    right: -34vw;
-    top: 4vh;
+    right: -10vw;
+    top: 5rem;
     width: 120vw;
-    height: 88vh;
+    height: 78vh;
   }
   .look-words {
+    flex: none;
     justify-content: flex-start;
-    padding-top: 24vh;
+    width: auto;
+    margin-top: 32vh;
+    padding: 1.1rem 1rem 1.4rem;
+    border-radius: 1.1rem;
+    background: #e4dcff;
+  }
+  .look-title {
+    font-size: 2.6rem;
   }
   .look-lead {
-    max-width: 14rem;
+    margin-top: 0.7rem;
+    font-size: 1rem;
   }
   .look-buttons {
     flex-direction: column;

@@ -4,16 +4,17 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { BandLevels } from '../../audio/bands';
-import type { Part } from '../../chart/types';
+import { PARTS, type Part } from '../../chart/types';
 import type { GraphicsSettings, Level } from '../../game/graphics';
 import type { Avatar } from '../../net/protocol';
 import { loadCast, type Cast } from '../aurora/assets';
-import { Figures, type Person } from '../aurora/figures';
+import { Figures } from '../aurora/figures';
 import { Flames } from '../aurora/flames';
 import { Ring, type RingPlace, type RingSeat } from '../aurora/ring';
 import { Beams } from '../aurora/beams';
 import { shared } from '../aurora/shared';
 import { DEFAULT_VENUE, type VenueId } from '../venues/catalog';
+import { FOCUS, Players, fetchPlayers, wornBy, type Player } from '../players/players';
 import { buildVenue } from '../venues';
 import type { Look, Venue, VenueFrame } from '../venues/types';
 import { Director } from './Director';
@@ -26,7 +27,7 @@ import { Pyro, type PyroBudget } from './pyro';
 export interface StageCast {
   /** The part being played: that band member gets the close-ups. */
   part?: Part;
-  /** Players' looks: each part's band member in the colours of the player on it. */
+  /** Players' looks: at each part, the character and colours of the player on it. */
   avatars?: Avatars;
   /** A Showdown: the players on a ring of podiums, in place of the band. */
   ring?: RingSeat[];
@@ -85,7 +86,9 @@ export class Stage {
    * where it runs beside the page instead of in it. Nothing here touches the page.
    */
   static async create(canvas: HTMLCanvasElement | OffscreenCanvas, g: GraphicsSettings, opts: StageOptions): Promise<Stage> {
-    const cast = await loadCast();
+    // Everyone the stage opens with is there from its first frame.
+    const people = opts.ring?.length ? opts.ring : PARTS.map((part) => ({ part, avatar: opts.avatars?.[part] }));
+    const [cast] = await Promise.all([loadCast(), fetchPlayers(people)]);
     const focus = opts.part === 'vocals' ? 'vox' : opts.part;
     const venue = await buildVenue(opts.venue ?? DEFAULT_VENUE, {
       g,
@@ -101,11 +104,12 @@ export class Stage {
   /** The camera's director: the band's, or a Showdown ring's while there is one. */
   director: Director;
   private bandDirector: Director;
-  private readonly bandSet: Cast['band'];
   /** Bass, middle and treble as the page meters them (see BandMeter). */
   private readonly bandsIn: BandLevels = { low: 0.25, mid: 0.25, high: 0.2 };
   /** The canvas's size on the page, in CSS pixels, and the screen's pixel ratio. */
   private size = { width: 1280, height: 720, dpr: 1 };
+  /** Height of the picture as drawn, in pixels. */
+  private pixels = 720;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4000);
@@ -113,12 +117,12 @@ export class Stage {
   private show: LightShow;
   private readonly beams: Beams;
   private readonly crowd: Figures;
-  private readonly band: Figures;
+  private readonly band = new Players();
   /** The band members, by part, for dressing them as the players. */
-  private players: Person[] = [];
+  private players: Player[] = [];
   /** A Showdown's ring of players (see StageOptions.ring), or null for the band. */
   private ring: Ring | null = null;
-  private ringFigures: Figures | null = null;
+  private ringPlayers: Players | null = null;
   /** A level surface's mirror image (see Venue.mirror): the scene drawn once more from below it. */
   private mirror: THREE.WebGLRenderTarget | null = null;
   private readonly mirrorCamera = new THREE.PerspectiveCamera();
@@ -197,17 +201,16 @@ export class Stage {
     this.show = new LightShow(menu);
     this.bandDirector = new Director(venue.shots, menu ? 'calm' : 'auto', 7, menu);
     this.director = this.bandDirector;
-    this.bandSet = cast.band;
     this.looks = venue.looks;
     this.owned.push(venue);
     this.scene.add(venue.root);
 
     this.crowd = new Figures(cast.crowd);
     this.crowd.add(venue.audience);
-    this.band = new Figures(cast.band);
-    this.band.add(venue.players, true);
+    // Dressed before they are added, so nobody is seen changing.
     this.players = venue.players;
     if (opts.avatars) this.setAvatars(opts.avatars);
+    this.band.add(venue.players);
     this.focus = opts.part === 'vocals' ? 'vox' : opts.part;
     if (opts.ring?.length) this.setRing(opts.ring);
     this.scene.add(this.crowd.group, this.band.group);
@@ -396,7 +399,7 @@ export class Stage {
    */
   recast({ part, avatars = {}, ring }: StageCast) {
     this.focus = part === 'vocals' ? 'vox' : part;
-    for (const p of this.players) p.spot = p.part === this.focus ? 1.3 : 1;
+    for (const p of this.players) p.spot = p.part === this.focus ? FOCUS : 1;
     this.setAvatars(avatars);
     this.show = new LightShow(this.menu);
     this.frame.show = this.show.state;
@@ -439,10 +442,10 @@ export class Stage {
    */
   setRing(seats: RingSeat[] | null) {
     if (this.ring) {
-      this.scene.remove(this.ring.group, this.ringFigures!.group);
+      this.scene.remove(this.ring.group, this.ringPlayers!.group);
       this.ring.dispose();
-      this.ringFigures!.dispose();
-      this.ring = this.ringFigures = null;
+      this.ringPlayers!.dispose();
+      this.ring = this.ringPlayers = null;
     }
     const way = this.venue.ring;
     const on = !!seats?.length && !!way;
@@ -452,11 +455,12 @@ export class Stage {
       this.director = this.bandDirector;
       return;
     }
-    const figures = new Figures(this.bandSet);
-    const ring = new Ring(seats!, way.deck, this.bandSet.data.band ?? {}, figures);
+    const players = new Players();
+    players.setHeightPx(this.pixels);
+    const ring = new Ring(seats!, way.deck, players);
     this.ring = ring;
-    this.ringFigures = figures;
-    this.scene.add(ring.group, figures.group);
+    this.ringPlayers = players;
+    this.scene.add(ring.group, players.group);
     // The band's own shots have nobody to film: the ring's take their place. The menu keeps to the ring's.
     const shots = ring.shots();
     this.director = this.menu
@@ -504,7 +508,7 @@ export class Stage {
   setAvatars(avatars: Avatars) {
     for (const p of this.players) {
       const a = avatars[(p.part === 'vox' ? 'vocals' : p.part) as Part];
-      Object.assign(p, { top: a?.top, bottom: a?.bottom, finish: a?.finish, recolor: a ? 1 : 0 });
+      Object.assign(p, wornBy(a, p.part));
       this.band.restyle(p);
     }
   }
@@ -547,6 +551,9 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(ratio);
     this.composer?.setSize(w, h);
+    this.pixels = h * ratio;
+    this.band.setHeightPx(this.pixels);
+    this.ringPlayers?.setHeightPx(this.pixels);
     this.mirror?.setSize(Math.max(1, Math.round((w * ratio) / 2)), Math.max(1, Math.round((h * ratio) / 2)));
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
@@ -741,7 +748,7 @@ export class Stage {
       .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(cam.projectionMatrix)
       .multiply(cam.matrixWorldInverse);
-    const left = [this.crowd.group, this.band.group, this.ringFigures?.group, this.beams.group, ...(this.venue.mirror.hide ?? [])].filter(
+    const left = [this.crowd.group, this.band.group, this.ringPlayers?.group, this.beams.group, ...(this.venue.mirror.hide ?? [])].filter(
       (o): o is THREE.Object3D => !!o?.visible,
     );
     for (const o of left) o.visible = false;
@@ -763,7 +770,7 @@ export class Stage {
       frameMs: +this.frameAvg.toFixed(1),
       people: this.crowd.count,
       detailed: this.crowd.detailed,
-      peopleTriangles: Math.round(this.crowd.triangles + this.band.triangles),
+      peopleTriangles: Math.round(this.crowd.triangles + (this.ringPlayers ?? this.band).triangles),
       shot: this.director.shot.name,
       level: this.show.state.level,
       scale: this.dynScale,

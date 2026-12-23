@@ -40,6 +40,9 @@ const root = document.getElementById('root')!;
 if (import.meta.env.DEV && location.hash.startsWith('#stage')) {
   bootDone();
   void import('./debug/StagePreview').then((m) => m.runStagePreview(root));
+} else if (import.meta.env.DEV && location.hash.startsWith('#pictures')) {
+  bootDone();
+  void import('./debug/BandPictures').then((m) => m.runBandPictures(root));
 } else {
   // The stage's worker starts on the venue at once, while the page is still being put together.
   const { stage } = loadSettings();

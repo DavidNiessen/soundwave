@@ -46,7 +46,7 @@ Menus, controllers, audio output and replays are covered in the [playing guide](
 - [Playing together](docs/playing-together.md): parties, Showdown, leaderboards and Join from Discord on a self-hosted server
 - [Running a server](docs/server-setup.md): setting one up step by step ([server/README.md](server/README.md) is its reference)
 - [How analysis works](docs/analysis.md): stem separation, transcription, beats and bars, charting
-- [The 3D stage](docs/stage.md): how the stage, the band and the crowd are built and drawn
+- [The 3D stage](docs/stage.md): how the stage, the players and the crowd are built and drawn
 - [Song files](docs/song-files.md): the `.soundwave` format and library backups
 - [Development](docs/development.md): the desktop app, the production web build and the tests
 - [The app icon](docs/app-icon.md): how the icon is rendered and cut
@@ -93,7 +93,7 @@ Third-party parts keep their own licences:
 | mediabunny (the replay videos' MP4 writer)                                                                                                        | MPL 2.0                                                                          |
 | Basic Pitch (code and model), Tauri                                                                                                               | Apache-2.0 (Tauri also MIT)                                                      |
 | Archivo typeface (`src/ui/fonts/archivo`)                                                                                                         | SIL Open Font License 1.1                                                        |
-| Band and crowd characters, and the crowd's dance loop: Ultimate Modular Men, Ultimate Modular Women and Universal Animation Library by Quaternius | CC0 1.0 (public domain)                                                          |
+| Crowd characters and their dance loop: Ultimate Modular Men, Ultimate Modular Women and Universal Animation Library by Quaternius                 | CC0 1.0 (public domain)                                                          |
 | The crowd in the finale sound: "Crowd cheering" by voicebosch, from Pixabay                                                                       | Pixabay Content License (free to use, not to be passed on as a standalone sound) |
 | The applause under it: recordings by thore (public domain) and by Sandermotions (CC0), from Wikimedia Commons                                     | Public domain / CC0 1.0                                                          |
 | Demucs (the code the stem model was exported from)                                                                                                | MIT                                                                              |

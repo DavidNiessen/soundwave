@@ -146,8 +146,8 @@ lists it if it beats what that player shares on that board, in place of the last
 
 ## Profiles
 
-A player's look on the stage is three colours (`GET` and `PUT /me/profile`, body
-`{ avatar: { top, bottom, finish } }`, `null` for none). Their party sees it at once.
+A player's look on the stage is a character and up to three colours (`GET` and `PUT /me/profile`, body
+`{ avatar: { character, top, bottom, finish } }`, each of them optional but at least one given, `null` for none). Their party sees it at once.
 
 ## Showdown
 
@@ -301,7 +301,7 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `POST /me/name`                                     | Rename yourself: `{ name }`                                                         |
 | `GET /me`, `DELETE /me`                             | The signed-in account; delete it and everything with it                             |
 | `GET /me/export`                                    | Everything held about the player: a zip with a README (`application/zip`)           |
-| `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { top, bottom, finish } \| null }`                  |
+| `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { character?, top?, bottom?, finish? } \| null }`    |
 | `GET /presence`                                     | Who is online and what they are doing                                               |
 | `POST /invites`                                     | Make an invite link: `{ uses?, hours? }`                                            |
 | `POST /scores`                                      | A finished run, judged again before it is taken; `share` lists it if it is the best |

@@ -82,7 +82,7 @@ export function ShowdownLobby(p: Props) {
         <section className="tile poster lit sd-me" aria-label="You">
           <Grooves />
           <span className="part-figure" key={me.part} aria-hidden>
-            <PlayerFigure part={me.part} look={me.avatar} id={`mine-${me.id}`} />
+            <PlayerFigure part={me.part} look={me.avatar} />
           </span>
           <span className="sd-who">
             <span className="player-name">{me.name}</span>

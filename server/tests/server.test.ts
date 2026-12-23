@@ -466,6 +466,8 @@ describe('parties over the network', () => {
     const guestS = await signUp('Guest');
     const look = { top: '#ff5a72', bottom: '#1a1a2e', finish: '#ffd23d' };
     expect((await api('PUT', '/me/profile', { avatar: { ...look, top: 'red' } }, hostS.access)).status).toBe(400);
+    expect((await api('PUT', '/me/profile', { avatar: { ...look, character: 'nobody' } }, hostS.access)).status).toBe(400);
+    expect((await api('PUT', '/me/profile', { avatar: {} }, hostS.access)).status).toBe(400);
     expect((await api('PUT', '/me/profile', { avatar: look }, hostS.access)).status).toBe(200);
     expect((await api<{ avatar: unknown }>('GET', '/me/profile', undefined, hostS.access)).body.avatar).toEqual(look);
 
@@ -476,7 +478,8 @@ describe('parties over the network', () => {
     expect(made.party!.members[0].avatar).toEqual(look);
     guest.send({ type: 'party-join', code: made.party!.code });
     await guest.next('party', (m) => m.party?.members.length === 2);
-    const theirs = { top: '#5df2d6', bottom: '#ffffff', finish: '#000000' };
+    // A character with one colour of their own: the rest stay the character's.
+    const theirs = { character: 'gus', finish: '#000000' };
     const shown = host.next('party', (m) => !!m.party?.members.find((x) => x.name === 'Guest')?.avatar);
     await api('PUT', '/me/profile', { avatar: theirs }, guestS.access);
     const seen = await shown;

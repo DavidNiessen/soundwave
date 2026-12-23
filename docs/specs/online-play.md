@@ -18,10 +18,10 @@ Decisions made while building, which override what follows:
   first place. Rests need no rule of their own: charge only comes from completing phrases, which a rest has none of. "The server's rotation" is
   a song list the owner and moderators set (`GET`/`POST /showdown/rotation`). Showdown runs are not posted to the
   leaderboards, since hits shape them. Players level at a cut all stay.
-- **Avatars, as built:** every band member comes with their own instrument and its animation (`band.glb`), so a
-  player does not pick a character: at the part they play stands that part's band member, in the player's colours
-  (top, trousers and skirt, instrument finish). The look editor (Play together → Your look) shows it on the menu stage,
-  at any part. Stored as `{ top, bottom, finish }` (`GET`/`PUT /me/profile`). The profile has no line of text: dropped,
+- **Avatars, as built:** a player picks one of 24 characters (`public/players`), who plays every part with that
+  part's instrument, and may give them colours of their own (top, trousers and skirt, instrument finish). The look
+  editor (Play together → Your look) shows them playing, at any part. Stored as `{ character, top, bottom, finish }`,
+  all of them optional (`GET`/`PUT /me/profile`); without a character, the part's own band member stands there. The profile has no line of text: dropped,
   the avatar is enough and free text from players would need moderating.
 - **Ending a party:** the host holds it (the button, or `L`), since it ends the party for everyone; players leave with a
   press.
@@ -42,7 +42,7 @@ Decisions made while building, which override what follows:
   down five seconds and starts by itself; anyone turning not ready stops it, and the host can still start at once.
   Players show as cards in their look's colours. A Showdown's lobby is a poster of its players, and says beside each song how many go out after it. A Versus lobby shows its songs large (who picked each, who took the played ones), with the standings so far beside each player.
 - **A Showdown plays on a ring:** every player of the song stands on a round podium of their own in a ring on the deck
-  (up to 16), as their part's band member in their look; the band's island makes way. Podiums rise by place on the
+  (up to 16), as their character in their look; the band's island makes way. Podiums rise by place on the
   board, sink for a player who is out, and glow red under a hit. Every Strike is seen by everyone: it flies as a
   bolt from the striker's podium to the target, who shakes and flashes as it lands.
 - **Showdown hits are Fog and Drain together**, with no choice: every hit lays wavy, shimmering bands over the highway
@@ -489,7 +489,7 @@ All numbers (durations, protection, the 2× cap) are starting values to tune in 
 ### 4.2 Accounts and avatars (decided: the band's 3D characters)
 
 - **Profile:** a display name, an avatar, and a short line of text.
-- **Avatar:** built from the game's own band characters (`public/stage/aurora/band.glb`). You pick a character,
+- **Avatar:** built from the game's own characters (`public/players`). You pick a character,
   outfit colours and an instrument finish, and see a preview turning on the stage.
 - **On stage:** when you play a part, **your** avatar stands at that part's place on the stage. In a party, every
   player's avatar stands at their part, sharing the stage as one band.

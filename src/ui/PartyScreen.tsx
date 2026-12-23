@@ -67,6 +67,7 @@ import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './i
 import ringPicture from './band/ring.webp';
 import { Grooves, SceneGround } from './MatchArt';
 import { PageBack, PageHead } from './PageHead';
+import { characterOf } from './roster';
 import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
 import { Seg } from './Seg';
 import { ShowdownBetween, type LastRun } from './ShowdownBetween';
@@ -1393,9 +1394,16 @@ export function PartyBoard({ me }: { me: string }) {
   );
 }
 
-/** A player's badge: a disc in their look's colours with their initial (violet without a look). */
+/** A player's badge: their character's face, or a disc with their initial for who chose none (in their colours, or violet). */
 export function PlayerFace({ id, className = '' }: { id: string; className?: string }) {
   const m = online.snapshot().party?.members.find((x) => x.id === id);
+  const who = m?.avatar?.character;
+  if (who)
+    return (
+      <span className={`sd-face who ${className}`} style={{ background: m.avatar?.top ?? '#b9a4ff' }} aria-hidden>
+        <img src={characterOf(who).face} alt="" draggable={false} />
+      </span>
+    );
   const top = m?.avatar?.top ?? '#5b3ee0';
   const bottom = m?.avatar?.bottom ?? '#ff4d9d';
   return (

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { Person } from '../../aurora/figures';
 import { PODIUM_FRAGMENT } from '../../aurora/materials';
 import { STATIC_VERTEX, shared } from '../../aurora/shared';
+import type { Player } from '../../players/players';
 import type { Vec3 } from '../../stage/Director';
 import type { VenueFrame } from '../types';
 import { glow } from './glow';
@@ -42,7 +42,7 @@ interface Lift {
   part: string;
   index: number;
   group: THREE.Group;
-  person?: Person;
+  person?: Player;
   rest: number;
   travel: number;
   height: number;
@@ -65,7 +65,7 @@ export class Podiums {
     scene: THREE.Object3D,
     specs: Record<string, PodiumSpec> | undefined,
     band: Record<string, Vec3>,
-    players: Person[],
+    players: Player[],
     dress = true,
   ) {
     if (dress && specs) {

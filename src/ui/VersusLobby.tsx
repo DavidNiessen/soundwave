@@ -104,7 +104,7 @@ export function VersusLobby(p: Props) {
         <SongCover id={song.id} blob={library.get(song.id)?.cover} title={song.title} />
         {lead && by && (
           <span className="vs-picker" key={`${by.id}-${by.part}`} aria-hidden>
-            <PlayerFigure part={by.part} look={by.avatar} id={`pick-${by.id}`} />
+            <PlayerFigure part={by.part} look={by.avatar} />
           </span>
         )}
         <span className="vs-n">{lead ? (watching ? 'Playing now' : i === 0 ? 'First' : 'Next') : i + 1}</span>
@@ -185,7 +185,7 @@ export function VersusLobby(p: Props) {
         <section className="tile poster lit sd-me" aria-label="You">
           <Grooves />
           <span className="part-figure" key={me.part} aria-hidden>
-            <PlayerFigure part={me.part} look={me.avatar} id={`mine-${me.id}`} />
+            <PlayerFigure part={me.part} look={me.avatar} />
           </span>
           <span className="sd-who">
             <span className="player-name">{me.name}</span>
@@ -225,7 +225,7 @@ export function VersusLobby(p: Props) {
                   </span>
                   {figures && (
                     <span className="vs-figure" key={m.part} aria-hidden>
-                      <PlayerFigure part={m.part} look={m.avatar} id={m.id} />
+                      <PlayerFigure part={m.part} look={m.avatar} />
                     </span>
                   )}
                   <span className="vs-state">{m.ready ? 'Ready' : 'Not ready'}</span>

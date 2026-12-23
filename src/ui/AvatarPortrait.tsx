@@ -1,5 +1,5 @@
 /**
- * The player's band member on their own, in their look: a small 3D view of just that figure, drawn
+ * The player's character on their own, in their look: a small 3D view of just that figure, drawn
  * on the page above the menus (not the stage behind them), playing their part on a loop. Used on
  * the Online tab, under the player's nametag.
  *
@@ -11,12 +11,10 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { PARTS, type Part } from '../chart/types';
 import type { Avatar } from '../net/protocol';
-import { loadBandSet } from '../render/aurora/assets';
-import { Figures, type Person } from '../render/aurora/figures';
 import { shared } from '../render/aurora/shared';
+import { Players, wornBy, type Player } from '../render/players/players';
+import { keyOf } from '../render/players/roster';
 
-/** The band data's name for each part. */
-const KEY: Record<Part, string> = { vocals: 'vox', lead: 'lead', bass: 'bass', drums: 'drums' };
 /** A steady tempo for the loop, beats per second. */
 const BPS = 2;
 
@@ -84,123 +82,87 @@ function AvatarPortrait({ part, avatar, spin, onReady }: { part: Part; avatar: A
 
   useEffect(() => {
     const el = canvas.current!;
-    let live = true;
     let raf = 0;
-    let cleanup = () => {};
-    void loadBandSet().then((set) => {
-      if (!live) return;
-      const renderer = new THREE.WebGLRenderer({ canvas: el, alpha: true, antialias: true, powerPreference: 'low-power' });
-      renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
-      const who = set.data.band?.[KEY[part]] ?? Object.values(set.data.band ?? {})[0];
-      const figures = new Figures(set);
-      const person: Person = {
-        pos: [0, 0, 0],
-        yaw: 0,
-        scale: 1,
-        character: who?.character ?? Object.keys(set.data.characters)[0],
-        calm: who?.clip ?? '',
-        hype: who?.clip ?? '',
-        threshold: 2,
-        phase: 0,
-        spot: 1.3,
-        part: KEY[part],
-      };
-      // The character's mesh is not built round its own feet: it is stood so that its middle is.
-      const info = set.data.characters[person.character];
-      const mesh = info ? set.scene.getObjectByName(info.mesh) : undefined;
-      if (mesh) {
-        const box = new THREE.Box3().setFromObject(mesh);
-        const mid = box.getCenter(new THREE.Vector3());
-        person.pos = [-mid.x, -box.min.y, -mid.z];
-      }
-      figures.add([person], true);
-      scene.add(figures.group);
-      // The colours worn now and the ones on their way: a change is dyed in, not switched.
-      const dye = { top: new THREE.Color(), bottom: new THREE.Color(), finish: new THREE.Color(), own: 0 };
-      const goal = { top: new THREE.Color(), bottom: new THREE.Color(), finish: new THREE.Color(), own: 0 };
-      const SLOTS = ['top', 'bottom', 'finish'] as const;
-      let dyeing = 0;
-      const wear = (k: number) => {
-        // From no look of their own there is no colour to come from: only how much of it shows changes.
-        for (const c of SLOTS) dye[c].lerp(goal[c], dye.own < 0.01 ? 1 : k);
-        dye.own += (goal.own - dye.own) * k;
-        Object.assign(person, { top: dye.top.clone(), bottom: dye.bottom.clone(), finish: dye.finish.clone(), recolor: dye.own });
-        figures.restyle(person);
-      };
-      restyle.current = (a) => {
-        if (a) for (const c of SLOTS) goal[c].set(a[c]);
-        goal.own = a ? 1 : 0;
-        dyeing = still() ? 0 : FADE_S * 4;
-        if (!dyeing) wear(1);
-      };
-      restyle.current(look.current);
-      dyeing = 0;
-      wear(1);
+    const renderer = new THREE.WebGLRenderer({ canvas: el, alpha: true, antialias: true, powerPreference: 'low-power' });
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+    const players = new Players();
+    const person: Player = { pos: [0, 0, 0], yaw: 0, phase: 0, spot: 1, part: keyOf(part), ...wornBy(look.current ?? undefined, part) };
+    scene.add(players.group);
 
-      // Framed head to toe, filling the height, as a character stands in a lobby.
-      const size = () => {
-        const w = el.clientWidth || 1;
-        const h = el.clientHeight || 1;
-        renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-      };
+    // Framed head to toe, filling the height, and further away for whatever is wider than the place
+    // for it (the drums).
+    let wide = 1;
+    let high = 1.9;
+    let middle = 0;
+    const size = () => {
+      const w = el.clientWidth || 1;
+      const h = el.clientHeight || 1;
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.setSize(w, h, false);
+      players.setHeightPx(h * renderer.getPixelRatio());
+      camera.aspect = w / h;
+      const seen = Math.max(high * 1.12, (wide * 1.04) / camera.aspect);
+      camera.position.set(middle, high * 0.52, seen / 2 / Math.tan((camera.fov / 2) * (Math.PI / 180)) + 0.4);
+      camera.lookAt(middle, high * 0.52, 0);
+      camera.updateProjectionMatrix();
+    };
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(el);
+
+    // The uniforms the portrait sets, kept to be put back for the stage.
+    const saved = { time: 0, beat: 0, band: new THREE.Vector3(), feature: 0, energy: 0 };
+    const start = performance.now();
+    let last = 0;
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const t = (performance.now() - start) / 1000;
+      const dt = Math.min(0.1, t - last);
+      last = t;
+      players.dye(dt);
+      saved.time = shared.uTime.value;
+      saved.beat = shared.uBeat.value;
+      saved.band.copy(shared.uBand.value[0]);
+      saved.feature = shared.uFeature.value[0];
+      saved.energy = shared.uEnergy.value;
+      shared.uTime.value = t;
+      shared.uBeat.value = t * BPS;
+      shared.uBand.value[0].set(0, 0, 0);
+      shared.uFeature.value[0] = 1;
+      shared.uEnergy.value = 0.6;
+      // A slow sway, so the look shows from more than one side.
+      const round = Math.min(1, (performance.now() - turn.current.at) / 1000 / TURN_S);
+      const eased = round < 0.5 ? 4 * round ** 3 : 1 - (-2 * round + 2) ** 3 / 2;
+      players.group.rotation.y = -0.2 + Math.sin(t * 0.35) * 0.25 + (still() ? 0 : eased * Math.PI * 2);
+      renderer.render(scene, camera);
+      shared.uTime.value = saved.time;
+      shared.uBeat.value = saved.beat;
+      shared.uBand.value[0].copy(saved.band);
+      shared.uFeature.value[0] = saved.feature;
+      shared.uEnergy.value = saved.energy;
+    };
+    // Drawn from when somebody stands there: the first figure may still be on its way.
+    players.onDressed = (_, figure) => {
+      wide = figure.size[0];
+      middle = figure.min[0] + wide / 2;
+      high = figure.min[1] + figure.size[1];
       size();
-      const ro = new ResizeObserver(size);
-      ro.observe(el);
-      camera.position.set(0, 1.0, 5.1);
-      camera.lookAt(0, 1.02, 0);
-
-      // The uniforms the portrait sets, kept to be put back for the stage.
-      const saved = { time: 0, beat: 0, band: new THREE.Vector3(), feature: 0, energy: 0 };
-      const start = performance.now();
-      let last = 0;
-      const frame = () => {
-        raf = requestAnimationFrame(frame);
-        const t = (performance.now() - start) / 1000;
-        const dt = Math.min(0.1, t - last);
-        last = t;
-        if (dyeing > 0) {
-          dyeing -= dt;
-          wear(dyeing > 0 ? 1 - Math.exp((-dt * 3) / FADE_S) : 1);
-        }
-        saved.time = shared.uTime.value;
-        saved.beat = shared.uBeat.value;
-        saved.band.copy(shared.uBand.value[0]);
-        saved.feature = shared.uFeature.value[0];
-        saved.energy = shared.uEnergy.value;
-        shared.uTime.value = t;
-        shared.uBeat.value = t * BPS;
-        shared.uBand.value[0].set(0, 0, 0);
-        shared.uFeature.value[0] = 1;
-        shared.uEnergy.value = 0.6;
-        // A slow sway, so the look shows from more than one side.
-        const round = Math.min(1, (performance.now() - turn.current.at) / 1000 / TURN_S);
-        const eased = round < 0.5 ? 4 * round ** 3 : 1 - (-2 * round + 2) ** 3 / 2;
-        figures.group.rotation.y = -0.2 + Math.sin(t * 0.35) * 0.25 + (still() ? 0 : eased * Math.PI * 2);
-        renderer.render(scene, camera);
-        shared.uTime.value = saved.time;
-        shared.uBeat.value = saved.beat;
-        shared.uBand.value[0].copy(saved.band);
-        shared.uFeature.value[0] = saved.feature;
-        shared.uEnergy.value = saved.energy;
-      };
-      frame();
+      if (!raf) frame();
       ready.current();
-      cleanup = () => {
-        ro.disconnect();
-        figures.dispose();
-        renderer.dispose();
-      };
-    });
+    };
+    players.add([person]);
+    restyle.current = (a) => {
+      Object.assign(person, wornBy(a ?? undefined, part));
+      players.restyle(person, still() ? 0 : FADE_S);
+    };
     return () => {
-      live = false;
       cancelAnimationFrame(raf);
-      cleanup();
+      ro.disconnect();
+      players.dispose();
+      renderer.dispose();
     };
   }, [part]);
 

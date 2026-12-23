@@ -4,10 +4,11 @@ import type { Avatar } from '../../net/protocol';
 import type { Shot, Vec3 } from '../stage/Director';
 import type { Particles } from '../stage/Particles';
 import { Spawn } from '../stage/pyro';
-import type { Figures, Person } from './figures';
+import { FOCUS, wornBy, type Player, type Players } from '../players/players';
+import { keyOf } from '../players/roster';
 import { seatMaterial, type DeckInfo } from './materials';
 
-/** A Showdown player on the ring: their part's band member in their look, on a podium of their own. */
+/** A Showdown player on the ring: their character at their part, in their look, on a podium of their own. */
 export interface RingSeat {
   id: string;
   part: Part;
@@ -70,7 +71,7 @@ interface Seat {
   id: string;
   me: boolean;
   spot: Vec3;
-  person?: Person;
+  person: Player;
   podium: THREE.Mesh;
   uSeat: THREE.Vector4;
   rim: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
@@ -82,7 +83,6 @@ interface Seat {
   hit: boolean;
   /** Seconds since the last strike landed on this seat (shake and flash), Infinity if none. */
   struck: number;
-  look: Pick<Person, 'top' | 'bottom' | 'finish' | 'recolor'>;
 }
 
 interface Bolt {
@@ -101,7 +101,7 @@ interface Bolt {
 
 /**
  * A Showdown's stage: every player on a round podium of their own in a ring on the deck, each as
- * their part's band member in their look. Podiums rise with the board (first place highest), sink
+ * their character in their look. Podiums rise with the board (first place highest), sink
  * when a player is out, and their rims glow in the player's colour, red while a hit is on them.
  * A Strike flies as a glowing bolt from the striker to the target, who shakes and flashes as it lands.
  */
@@ -115,13 +115,12 @@ export class Ring {
   private time = 0;
 
   constructor(
-    players: RingSeat[],
+    seats: RingSeat[],
     deck: DeckInfo,
-    band: Record<string, { character: string; clip: string }>,
-    private readonly figures: Figures,
+    private readonly players: Players,
   ) {
     // This machine's player first: the first seat is the one nearest the audience.
-    const ordered = [...players.filter((p) => p.me), ...players.filter((p) => !p.me)].slice(0, MAX_SEATS);
+    const ordered = [...seats.filter((p) => p.me), ...seats.filter((p) => !p.me)].slice(0, MAX_SEATS);
     this.layout = ringLayout(ordered.length, deck);
     const { center } = this.layout;
 
@@ -134,11 +133,9 @@ export class Ring {
     ring.rotateX(Math.PI / 2);
     this.owned.push(body, ring);
 
-    const people: Person[] = [];
+    const people: Player[] = [];
     ordered.forEach((p, i) => {
       const spot = this.layout.spots[i];
-      const key = p.part === 'vocals' ? 'vox' : p.part;
-      const who = band[key] ?? Object.values(band)[0];
       const material = seatMaterial(SEAT_RADIUS, deck.height);
       const podium = new THREE.Mesh(body, material);
       podium.position.set(spot[0], deck.height, spot[2]);
@@ -148,23 +145,17 @@ export class Ring {
       rim.position.set(spot[0], deck.height + REST, spot[2]);
       this.group.add(podium, rim);
       this.owned.push(material, rim.material);
-      const look = { top: p.avatar?.top, bottom: p.avatar?.bottom, finish: p.avatar?.finish, recolor: p.avatar ? 1 : 0 };
-      const person: Person | undefined = who && {
+      const person: Player = {
         pos: [spot[0], deck.height + REST, spot[2]],
         // Turned to the middle of the ring.
         yaw: Math.atan2(center[0] - spot[0], center[2] - spot[2]),
-        scale: 1,
-        character: who.character,
-        calm: who.clip,
-        hype: who.clip,
-        threshold: 2,
         // Players on the same part do not move in step.
         phase: (i * 0.137) % 1,
-        spot: p.me ? 1.3 : 1,
-        part: key,
-        ...look,
+        spot: p.me ? FOCUS : 1,
+        part: keyOf(p.part),
+        ...wornBy(p.avatar, p.part),
       };
-      if (person) people.push(person);
+      people.push(person);
       const seat: Seat = {
         id: p.id,
         me: !!p.me,
@@ -179,12 +170,11 @@ export class Ring {
         out: false,
         hit: false,
         struck: Infinity,
-        look,
       };
       this.seats.push(seat);
       this.byId.set(p.id, seat);
     });
-    figures.add(people, true);
+    this.players.add(people);
 
     // A few bolts made up front, so the first Strike does not wait for its shaders.
     const bead = new THREE.SphereGeometry(0.2, 12, 8);
@@ -316,16 +306,15 @@ export class Ring {
       else if (s.hit) rim.copy(HIT_RIM).multiplyScalar(2 + 1.5 * Math.abs(Math.sin(this.time * 9)));
       else rim.copy(s.colour).multiplyScalar((s.me ? 2.6 : 1.5) + pulse * 0.8);
       if (s.struck < FLASH_S) rim.copy(WHITE).multiplyScalar(4);
-      if (!s.person) continue;
-      // Struck: a shake that dies away, and the figure's clothes flash white.
+      // Struck: a shake that dies away, and the figure flashes white.
       const k = s.struck < SHAKE_S ? (1 - s.struck / SHAKE_S) ** 2 : 0;
       const jx = k * 0.16 * Math.sin(this.time * 61);
       const jz = k * 0.16 * Math.sin(this.time * 47 + 1.3);
-      this.figures.moveTo(s.person, s.spot[0] + jx, top - k * 0.08, s.spot[2] + jz);
+      this.players.moveTo(s.person, s.spot[0] + jx, top - k * 0.08, s.spot[2] + jz);
       const flashing = s.struck < FLASH_S;
-      if (flashing !== (s.person.recolor === FLASH)) {
-        Object.assign(s.person, flashing ? { top: '#ffffff', bottom: '#ffffff', finish: '#ffffff', recolor: FLASH } : s.look);
-        this.figures.restyle(s.person);
+      if (flashing !== !!s.person.flash) {
+        s.person.flash = flashing;
+        this.players.restyle(s.person);
       }
     }
     for (const b of this.bolts) this.fly(b, dt, sparks);
@@ -387,8 +376,6 @@ export class Ring {
   }
 }
 
-/** Marks a figure's clothes as flashing (any recolour other than 0 or 1 would do). */
-const FLASH = 0.999;
 const WHITE = new THREE.Color(1, 1, 1);
 const TMP = new THREE.Vector3();
 const V = new THREE.Vector3();

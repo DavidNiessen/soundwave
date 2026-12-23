@@ -188,9 +188,9 @@ export const COMMANDS: Command[] = [
   ...cmd('look', [
     { id: 'look.part', label: 'Try it on at the next part', key: 'KeyP', pad: 'b3' },
     { id: 'look.slot', label: 'Colour the next thing (top, bottom, instrument)', key: 'KeyF', pad: 'b2' },
-    { id: 'look.random', label: 'Surprise me (random colours)', key: 'KeyX', pad: 'b8' },
+    { id: 'look.random', label: 'Surprise me (a random character and colours)', key: 'KeyX', pad: 'b8' },
     { id: 'look.undo', label: 'Undo changes', key: 'KeyU' },
-    { id: 'look.own', label: 'Their own look (no colours of yours)', key: 'KeyO' },
+    { id: 'look.own', label: 'Their own colours (none of yours)', key: 'KeyO' },
     { id: 'look.save', label: 'Save your look', key: 'KeyK', pad: 'b9' },
   ]),
   // The admin page's sections, by number, as its tiles stand.

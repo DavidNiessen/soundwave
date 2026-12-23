@@ -7,14 +7,11 @@ for the game.
 
 Neither the source files nor the baked result are part of the repository: the characters' licence
 allows shipping them inside a game, not passing them on. The output folder is ignored by git; when
-it exists the game uses it instead of the project's own cast (see build_cast.py). Two sets are
-written, each as <set>.glb, <set>.bin and <set>.json:
-
-- band: the four musicians at full detail with their textures, each with the loop it was fetched
-  with and an instrument built to fit its hands.
-- crowd: six people reduced to a few hundred triangles (a nearer and a farther version), their
-  textures baked into vertex colours (alpha marks tops and bottoms so the game can recolour them),
-  fingers folded into the hands, each with all six crowd loops retargeted onto its own skeleton.
+it exists the game uses it instead of the project's own crowd (see build_cast.py). It is written as
+crowd.glb, crowd.bin and crowd.json: six people reduced to a few hundred triangles (a nearer and a
+farther version), their textures baked into vertex colours (alpha marks tops and bottoms so the game
+can recolour them), fingers folded into the hands, each with all six loops retargeted onto its own
+skeleton.
 
 A mesh is plain geometry in its rest pose that carries, per vertex, up to four joints and weights
 (packed into two extra UV sets as joint + weight / 2). The .bin holds one 3x4 matrix per joint per
@@ -25,11 +22,9 @@ Axes: Z up, metres, characters face -Y.
 """
 import argparse
 import json
-import math
 import os
 import sys
 
-import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -38,22 +33,12 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument('--src', default='local-audio/mixamo')
 ap.add_argument('--out', default='public/stage/aurora/local')
-ap.add_argument('--texture', type=int, default=1024, help='largest texture side (band)')
-ap.add_argument('--step', type=int, default=2, help='band: bake every n-th frame (the shader blends between them)')
+ap.add_argument('--texture', type=int, default=1024, help='largest texture side read into the vertex colours')
 ap.add_argument('--crowd-step', type=int, default=3)
 ap.add_argument('--near', type=int, default=1700, help='triangles of a crowd figure near a camera')
 ap.add_argument('--far', type=int, default=520, help='triangles of a crowd figure far away')
-ap.add_argument('--only', default='', help='band or crowd: build just that set')
 args = ap.parse_args(argv)
 
-# The band: file, the loop it carries, the instrument built to fit its hands, and its height.
-BAND = {
-    'lead': {'key': 'aj', 'file': 'aj_guitar.fbx', 'clip': 'guitar', 'prop': 'guitar', 'height': 1.72},
-    'bass': {'key': 'amy', 'file': 'amy_bass.fbx', 'clip': 'bass', 'prop': 'bass', 'height': 1.62},
-    # roam: how much of her walk about the stage she keeps (her loop strolls several metres)
-    'vox': {'key': 'michelle', 'file': 'michelle_singing.fbx', 'clip': 'sing', 'prop': 'mic', 'height': 1.74, 'roam': 0.3},
-    'drums': {'key': 'abe', 'file': 'abe_drums.fbx', 'clip': 'drums', 'prop': 'drums', 'height': 1.7},
-}
 # The crowd: rest-pose characters with their heights, and the loops every one of them gets.
 CROWD = {'remy': 1.8, 'megan': 1.66, 'bryce': 1.82, 'jackie': 1.64, 'josh': 1.78, 'jody': 1.68}
 CROWD_CLIPS = {'dance': 'anim_dance.fbx', 'clap': 'anim_clap.fbx', 'headbang': 'anim_headbang.fbx',
@@ -118,144 +103,6 @@ def simple_material(name, image=None, color=(1, 1, 1), cutout=False):
             nt.links.new(tex.outputs['Alpha'], pr.inputs['Alpha'])
     MATERIALS[name] = m
     return m
-
-
-# ---------------------------------------------------------------- props (built in world space at the rest pose)
-def capsule(bm, a, b, ra, rb, segs=10, caps=3):
-    a, b = Vector(a), Vector(b)
-    axis = b - a
-    rot = axis.to_track_quat('Z', 'Y').to_matrix()
-    prof = [(-ra * math.sin(math.pi / 2 * i / caps), ra * math.cos(math.pi / 2 * i / caps)) for i in range(caps, 0, -1)]
-    prof += [(0.0, ra), (axis.length, rb)]
-    prof += [(axis.length + rb * math.sin(math.pi / 2 * i / caps), rb * math.cos(math.pi / 2 * i / caps)) for i in range(1, caps + 1)]
-    rings = []
-    for z, r in prof:
-        if r < 1e-5:
-            rings.append([bm.verts.new(a + rot @ Vector((0, 0, z)))])
-        else:
-            rings.append([bm.verts.new(a + rot @ Vector((r * math.cos(2 * math.pi * k / segs), r * math.sin(2 * math.pi * k / segs), z))) for k in range(segs)])
-    for r0, r1 in zip(rings, rings[1:]):
-        for k in range(segs):
-            k2 = (k + 1) % segs
-            if len(r0) == 1:
-                bm.faces.new((r0[0], r1[k2], r1[k]))
-            elif len(r1) == 1:
-                bm.faces.new((r0[k], r0[k2], r1[0]))
-            else:
-                bm.faces.new((r0[k], r0[k2], r1[k2], r1[k]))
-
-
-def ellipsoid(bm, center, radii, rot=None, segs=24, rings=12):
-    m = Matrix.Translation(center) @ (rot.to_4x4() if rot else Matrix.Identity(4)) @ Matrix.Diagonal((*radii, 1))
-    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0, matrix=m)
-
-
-def cylinder(bm, a, b, r, segs=20, r2=None):
-    a, b = Vector(a), Vector(b)
-    axis = b - a
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=segs, radius1=r, radius2=r if r2 is None else r2, depth=axis.length,
-                          matrix=Matrix.Translation((a + b) / 2) @ axis.to_track_quat('Z', 'Y').to_matrix().to_4x4())
-
-
-def prop_object(name, bm, material, joint):
-    """A rigid part riding one joint (None: it stays where it is)."""
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in bm.faces:
-        f.smooth = True
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    me.materials.append(material)
-    o = bpy.data.objects.new(name, me)
-    scene.collection.objects.link(o)
-    o['rigid_joint'] = joint or ''
-    return o
-
-
-def string_instrument(key, kind, arm, frames, chest='Spine2'):
-    """
-    A guitar or bass fitted to the animation: the body sits where the strumming hand plays, the
-    neck runs to where the fretting hand holds it (both averaged over the loop, seen from the chest).
-    """
-    left, right = Vector(), Vector()
-    for f in frames:
-        scene.frame_set(f)
-        inv = arm.pose.bones[PREFIX + chest].matrix.inverted()
-        left += inv @ arm.pose.bones[PREFIX + 'LeftHand'].matrix.translation
-        right += inv @ arm.pose.bones[PREFIX + 'RightHand'].matrix.translation
-    bind = arm.matrix_world @ arm.data.bones[PREFIX + chest].matrix_local
-    left = bind @ (left / len(frames))
-    right = bind @ (right / len(frames))
-    forward = Vector((0, -1, 0))
-    along = (left - right).normalized()
-    length = (left - right).length
-    side = along.cross(forward).normalized()
-    forward = side.cross(along).normalized()
-    rot = Matrix((along, forward, side)).transposed()
-    body_c = right - along * 0.05 + forward * 0.03
-    scale = 1.12 if kind == 'bass' else 1.0
-    wood = bmesh.new()
-    ellipsoid(wood, body_c, (0.2 * scale, 0.042, 0.16 * scale), rot)
-    ellipsoid(wood, body_c - along * 0.13 * scale, (0.16 * scale, 0.044, 0.2 * scale), rot)
-    dark = bmesh.new()
-    tip = right + along * (length + (0.3 if kind == 'bass' else 0.2))
-    capsule(dark, body_c + along * 0.12, tip, 0.023, 0.019, 8, 2)
-    ellipsoid(dark, tip + along * 0.05, (0.08, 0.016, 0.034), rot, 12, 6)
-    ellipsoid(dark, body_c + forward * 0.04, (0.07, 0.012, 0.05), rot, 12, 6)
-    return [prop_object(key + '_wood', wood, simple_material('PropBody_' + kind, color=(0.9, 0.12, 0.4) if kind == 'guitar' else (0.1, 0.7, 0.9)), PREFIX + chest),
-            prop_object(key + '_neck', dark, simple_material('PropDark', color=(0.02, 0.02, 0.025)), PREFIX + chest)]
-
-
-def microphone(key, arm, frames):
-    """A handheld microphone in the right hand, pointing at the mouth (averaged over the loop)."""
-    aim = Vector()
-    for f in frames:
-        scene.frame_set(f)
-        hand = arm.pose.bones[PREFIX + 'RightHand'].matrix
-        aim += hand.inverted() @ (arm.pose.bones[PREFIX + 'Head'].matrix @ Vector((0, 8, 6)))
-    bind = arm.matrix_world @ arm.data.bones[PREFIX + 'RightHand'].matrix_local
-    wrist = bind.translation
-    d = (bind @ (aim / len(frames)) - wrist).normalized()
-    grip = wrist + (bind.to_3x3() @ Vector((0, 1, 0))).normalized() * 0.08
-    dark = bmesh.new()
-    capsule(dark, grip - d * 0.08, grip + d * 0.1, 0.015, 0.018, 8, 2)
-    head = bmesh.new()
-    ellipsoid(head, grip + d * 0.13, (0.032, 0.032, 0.036), None, 12, 8)
-    return [prop_object(key + '_mic', dark, simple_material('PropDark', color=(0.02, 0.02, 0.025)), PREFIX + 'RightHand'),
-            prop_object(key + '_michead', head, simple_material('PropMetal', color=(0.55, 0.57, 0.62)), PREFIX + 'RightHand')]
-
-
-def drum_kit(key, arm, frames):
-    """A kit around the seated drummer: placed from where the hips and hands are during the loop."""
-    world = arm.matrix_world
-    hips, hands = Vector(), Vector()
-    for f in frames:
-        scene.frame_set(f)
-        hips += world @ arm.pose.bones[PREFIX + 'Hips'].matrix.translation
-        hands += world @ ((arm.pose.bones[PREFIX + 'LeftHand'].matrix.translation + arm.pose.bones[PREFIX + 'RightHand'].matrix.translation) / 2)
-    hips /= len(frames)
-    hands /= len(frames)
-    # bake_clip re-centres the loop on the rest position of the hips: build the kit around that spot.
-    rest = (world @ arm.data.bones[PREFIX + 'Hips'].matrix_local).translation
-    o = Vector((rest.x, rest.y, 0))
-    top = max(0.45, hands.z - 0.1)
-    reach = min(-0.3, hands.y - hips.y)
-    shell, metal, glow = bmesh.new(), bmesh.new(), bmesh.new()
-    cylinder(metal, o + Vector((0, 0.03, hips.z - 0.2)), o + Vector((0, 0.03, hips.z - 0.12)), 0.18)
-    cylinder(metal, o + Vector((0, 0.03, 0)), o + Vector((0, 0.03, hips.z - 0.2)), 0.03, 8)
-    cylinder(shell, o + Vector((0, reach - 0.25, 0.3)), o + Vector((0, reach - 0.7, 0.3)), 0.29, 28)
-    cylinder(glow, o + Vector((0, reach - 0.7, 0.3)), o + Vector((0, reach - 0.712, 0.3)), 0.26, 28)
-    cylinder(shell, o + Vector((0.26, reach - 0.02, top - 0.14)), o + Vector((0.26, reach - 0.02, top)), 0.18)
-    cylinder(shell, o + Vector((-0.5, reach + 0.1, top - 0.34)), o + Vector((-0.5, reach + 0.1, top - 0.02)), 0.21)
-    for sx in (-1, 1):
-        cylinder(shell, o + Vector((sx * 0.19, reach - 0.36, top + 0.08)), o + Vector((sx * 0.19, reach - 0.44, top + 0.24)), 0.145)
-        cylinder(metal, o + Vector((sx * 0.68, reach - 0.42, 0)), o + Vector((sx * 0.68, reach - 0.42, top + 0.62)), 0.014, 6)
-        cylinder(glow, o + Vector((sx * 0.68, reach - 0.42, top + 0.62)), o + Vector((sx * 0.675, reach - 0.41, top + 0.635)), 0.24, 24, 0.02)
-    cylinder(metal, o + Vector((0.58, reach, 0)), o + Vector((0.58, reach, top + 0.24)), 0.014, 6)
-    cylinder(glow, o + Vector((0.58, reach, top + 0.24)), o + Vector((0.58, reach, top + 0.255)), 0.17)
-    return [prop_object(key + '_shells', shell, simple_material('PropBody_drums', color=(0.22, 0.07, 0.55)), None),
-            prop_object(key + '_stands', metal, simple_material('PropDark', color=(0.02, 0.02, 0.025)), None),
-            prop_object(key + '_cymbals', glow, simple_material('PropGlow', color=(0.75, 0.6, 0.3)), None)]
 
 
 # ---------------------------------------------------------------- shared steps
@@ -395,50 +242,6 @@ def bake_clip(arm, joints, frames, hips_ratio=1.0, scale=1.0, roam=1.0):
 
 def seconds(start, end):
     return (end - start) / scene.render.fps
-
-
-# ---------------------------------------------------------------- the band
-def process_band(role, spec):
-    path = os.path.abspath(os.path.join(args.src, spec['file']))
-    if not os.path.exists(path):
-        print('skip', spec['key'], '(no file)')
-        return None
-    key = spec['key']
-    arm, meshes = import_fbx(path)
-    action = arm.animation_data.action
-    start, end = (int(round(v)) for v in action.frame_range)
-    frames = list(range(start, end, args.step))
-    bones = {b.name for b in arm.data.bones}
-    weights = {o.name: top_weights(o, bones) for o in meshes}
-    height = max((o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices)
-    scale = spec['height'] / height
-    props = {'guitar': lambda: string_instrument(key, 'guitar', arm, frames), 'bass': lambda: string_instrument(key, 'bass', arm, frames),
-             'mic': lambda: microphone(key, arm, frames), 'drums': lambda: drum_kit(key, arm, frames)}[spec['prop']]()
-    used = {n for ws in weights.values() for pairs in ws for n, _ in pairs} | {p['rigid_joint'] for p in props if p['rigid_joint']}
-    # Joint 0 stays at rest: it carries anything that does not move with the skeleton.
-    joints = [None] + [b.name for b in arm.data.bones if b.name in used]
-    joint_of = {n: i for i, n in enumerate(joints)}
-    rows = bake_clip(arm, joints, frames, scale=scale, roam=spec.get('roam', 1.0))
-    arm.data.pose_position = 'REST'
-    bpy.context.view_layer.update()
-    for o in meshes:
-        for slot in o.material_slots:
-            img = base_image(slot.material)
-            cutout = bool(img and img.depth == 32 and 'facial' in img.name.lower())
-            slot.material = simple_material('%s_%s' % (key, img.name.split('.')[0]) if img else '%s_plain' % key, img, cutout=cutout)
-        prepare_mesh(o, weights[o.name], joint_of)
-        detach(o)
-    for p in props:
-        j = joint_of[p['rigid_joint']] if p['rigid_joint'] else 0
-        prepare_mesh(p, [[]] * len(p.data.vertices), joint_of)
-        for layer, value in (('W0', (j + 0.5, 1.0)), ('W1', (0.0, 1.0))):
-            for d in p.data.uv_layers[layer].data:
-                d.uv = value
-    body = join(meshes + props, key, scale)
-    bpy.data.objects.remove(arm)
-    print('band', key, 'tris', triangles(body), 'joints', len(joints), 'frames', len(frames), 'height', round(height, 2), '->', spec['height'])
-    clip = {'name': spec['clip'], 'rows': rows, 'seconds': seconds(start, end)}
-    return {'key': key, 'role': role, 'objects': [body], 'meshes': {'mesh': key}, 'joints': len(joints), 'height': spec['height'], 'clips': [clip]}
 
 
 # ---------------------------------------------------------------- the crowd
@@ -596,10 +399,6 @@ def write_set(name, done, extra, vertex_colours):
 
 
 os.makedirs(args.out, exist_ok=True)
-if args.only in ('', 'band'):
-    band = [d for d in (process_band(role, spec) for role, spec in BAND.items()) if d]
-    write_set('band', band, {'band': {d['role']: {'character': d['key'], 'clip': d['clips'][0]['name']} for d in band}}, False)
-if args.only in ('', 'crowd'):
-    loops = load_clips()
-    crowd = [d for d in (process_crowd(key, h, loops) for key, h in CROWD.items()) if d] if loops else []
-    write_set('crowd', crowd, {'loops': [c['name'] for c in loops]}, True)
+loops = load_clips()
+crowd = [d for d in (process_crowd(key, h, loops) for key, h in CROWD.items()) if d] if loops else []
+write_set('crowd', crowd, {'loops': [c['name'] for c in loops]}, True)
