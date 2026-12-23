@@ -3997,6 +3997,9 @@ input.text {
   .home-body {
     justify-content: flex-start;
     overflow-y: auto;
+    /* Room for the first card's lift, which the scrolling would cut (see .online-panel). */
+    margin-top: -0.7rem;
+    padding-top: 0.7rem;
     padding-bottom: 1rem;
   }
   .tiles {
@@ -11235,8 +11238,12 @@ button.color-own {
   margin: 0 0 0 auto;
 }
 
+/* The tab itself scrolls here, so it keeps the room for a card's lift (see .online-panel): without
+   it the scrolling cuts the top, corners and all, off a card under the pointer. */
 .home-body[data-tab='online'] {
   overflow-x: hidden;
+  margin-top: -0.7rem;
+  padding-top: 0.7rem;
 }
 
 /* ------------------------------------------------------------------------------------------- */
