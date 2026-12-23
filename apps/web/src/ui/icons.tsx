@@ -29,15 +29,3 @@ export function Stars({ n, className = '' }: { n: number; className?: string }) 
     </span>
   );
 }
-
-/** Four pips, lit up to the difficulty's level in its colour. */
-export function Pips({ difficulty }: { difficulty: Difficulty }) {
-  const level = DIFFICULTY_LEVEL[difficulty];
-  return (
-    <span className="pips" data-level={level} aria-hidden>
-      {[1, 2, 3, 4].map((k) => (
-        <span key={k} className={k <= level ? 'lit' : ''} />
-      ))}
-    </span>
-  );
-}

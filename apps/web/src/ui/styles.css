@@ -232,7 +232,6 @@ ol {
 .page-title,
 .wordmark,
 .tile-title,
-.panel-title,
 .set-heading,
 .num,
 .slot-num,
@@ -555,28 +554,6 @@ ol {
   color: var(--gold);
   fill: var(--gold);
   filter: drop-shadow(0 0 0.22em rgb(255 176 46 / 0.75));
-}
-.pips {
-  display: inline-flex;
-  gap: 3px;
-}
-.pips span {
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: rgb(148 141 166 / 0.4);
-}
-.pips[data-level='1'] .lit {
-  background: var(--lane-0);
-}
-.pips[data-level='2'] .lit {
-  background: var(--lane-2);
-}
-.pips[data-level='3'] .lit {
-  background: var(--lane-4);
-}
-.pips[data-level='4'] .lit {
-  background: var(--lane-1);
 }
 .meter {
   position: relative;
@@ -1515,9 +1492,6 @@ img.cover {
   gap: 1rem;
   margin-bottom: 0.7rem;
 }
-.panel-title {
-  font-size: 1.25rem;
-}
 .setlist-count {
   color: var(--ink-2);
   font-weight: 700;
@@ -2025,7 +1999,6 @@ img.cover {
 .pick-hint .glyph {
   height: 2.1rem;
 }
-.part-row,
 .diff-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2089,15 +2062,6 @@ img.cover {
 }
 :root[data-input='mouse'] .choice:not(.on):hover {
   color: var(--ink);
-}
-.lane-info {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  min-height: 2rem;
-  color: var(--ink-2);
-  font-weight: 700;
 }
 .lane-0 {
   --lane: var(--lane-0);
@@ -3856,9 +3820,6 @@ input.text {
     margin: 0;
     flex: none;
   }
-  .setlist .panel-title {
-    font-size: 1rem;
-  }
   .setlist-count {
     font-size: 0.9rem;
   }
@@ -4824,9 +4785,6 @@ input.text {
   font-size: 1.15rem;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-}
-.start-line .choice.diff .pips {
-  grid-row: span 2;
 }
 .diff-lanes {
   font-size: 0.8rem;
@@ -6477,11 +6435,6 @@ a.btn {
   color: var(--act-text);
   user-select: all;
 }
-.party-players {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
 .party-name svg {
   width: 1em;
   height: 1em;
@@ -6526,16 +6479,6 @@ a.btn {
 }
 
 /* A mode's lobby: the set, its options and the players beside your choices. */
-.party-set-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.8rem;
-}
-.party-set-head .label {
-  flex: 1;
-  white-space: nowrap;
-}
 .set-card.next {
   box-shadow: inset 0 0 0 2px rgb(123 77 255 / 0.55);
 }
@@ -6829,16 +6772,6 @@ a.btn {
   overflow-x: hidden;
   overflow-y: auto;
   padding-bottom: 1rem;
-}
-.board-diff {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--r-s);
-  background: var(--lit);
-  color: var(--lit-ink);
-  font-weight: 700;
 }
 .transfer.held {
   color: var(--ink-2);
@@ -8717,44 +8650,6 @@ a.btn {
   border-color: var(--act-text);
   background: var(--raised-hi);
 }
-.start-art {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 4 / 3;
-  margin-bottom: 0.35rem;
-  color: #fff;
-}
-.start-art svg {
-  width: 2.6rem;
-  height: 2.6rem;
-  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.5));
-}
-.start-venue .start-art {
-  background:
-    linear-gradient(200deg, transparent 40%, rgb(107 230 255 / 0.55) 41%, transparent 48%),
-    linear-gradient(160deg, transparent 40%, rgb(255 102 194 / 0.55) 41%, transparent 48%),
-    radial-gradient(110% 80% at 50% 115%, #4d33ff, #0c0726 70%);
-}
-.start-video .start-art {
-  background: linear-gradient(135deg, #1b1035, #5b3ee0 55%, #ff4d9d);
-}
-.start-image .start-art {
-  background: radial-gradient(30% 30% at 72% 30%, #ffd23d, transparent 70%), linear-gradient(180deg, #2a2f88, #ff8a3d 75%, #3a1c2a 76%);
-}
-.start-gradient .start-art {
-  background: linear-gradient(160deg, #1a0f4c, #ff4d9d);
-}
-.start-label {
-  padding: 0 0.85rem;
-  font-weight: 700;
-  font-size: 1.05rem;
-}
-.start-help {
-  padding: 0 0.85rem;
-  font-size: 0.8rem;
-  color: var(--ink-3);
-  line-height: 1.35;
-}
 @media (max-width: 760px) {
   .start-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8912,18 +8807,6 @@ a.btn {
   background: rgb(255 255 255 / 0.08);
   border-color: var(--act-text);
 }
-.new-stage .start-art {
-  aspect-ratio: 16 / 10;
-  margin: 0.45rem 0.45rem 0.4rem;
-  border-radius: calc(var(--r-l) - 0.35rem);
-  background: radial-gradient(80% 90% at 50% 100%, var(--tint), transparent 75%), rgb(255 255 255 / 0.03);
-}
-.new-stage .start-art svg {
-  width: 2rem;
-  height: 2rem;
-  filter: none;
-  opacity: 0.95;
-}
 .new-stage .start-venue {
   --tint: rgb(123 77 255 / 0.55);
 }
@@ -8935,12 +8818,6 @@ a.btn {
 }
 .new-stage .start-gradient {
   --tint: rgb(167 139 255 / 0.45);
-}
-.new-stage .start-label {
-  font-size: 1rem;
-}
-.new-stage .start-help {
-  font-size: 0.8rem;
 }
 
 /* The editor's header stays in view: its title, and what the setting in use does. */
@@ -9183,28 +9060,9 @@ button.color-own {
 .new-stage .start-option:active {
   transform: scale(0.98);
 }
-.new-stage .start-art {
-  margin: 0;
-  border-radius: 0;
-  aspect-ratio: 4 / 3;
-  background: radial-gradient(90% 100% at 50% 100%, var(--tint), transparent 80%), var(--deep);
-}
-.new-stage .start-art svg {
-  width: 2.3rem;
-  height: 2.3rem;
-}
 .new-stage .tile-text {
   gap: 0.3rem;
   padding: 0.75rem 0.9rem 0.9rem;
-}
-.new-stage .start-label {
-  padding: 0;
-  font-size: 1.05rem;
-}
-.new-stage .start-help {
-  padding: 0;
-  font-size: 0.8rem;
-  line-height: 1.3;
 }
 
 /* ------------------------------------------------------------------------------------------- */
@@ -9317,9 +9175,6 @@ button.color-own {
 }
 
 /* The party's seats. */
-.party-players {
-  position: relative;
-}
 .seats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(9rem, 45%), 1fr));
@@ -9384,11 +9239,6 @@ button.color-own {
   align-items: center;
   gap: 0.4rem;
   font-weight: 600;
-}
-.seat .pips {
-  padding: 0.2rem 0.35rem;
-  border-radius: var(--r-s);
-  background: #0b0a0f;
 }
 .seat .player-notes {
   display: block;
@@ -9577,7 +9427,6 @@ button.color-own {
   min-height: 0;
   padding-block: 1.4rem;
 }
-.podium-kicker,
 .podium-line {
   margin: 0;
   font-size: 1.05rem;
