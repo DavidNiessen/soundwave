@@ -146,7 +146,7 @@ const SECTIONS: { id: Section; binding: string; label: string; icon: LucideIcon;
     binding: 'admin.library',
     label: 'Server library',
     icon: Library,
-    about: 'Songs everyone here can stream or download. Renaming one updates every copy players downloaded.',
+    about: 'Songs everyone here can stream or download. A change to one reaches every copy players downloaded.',
   },
   {
     id: 'players',

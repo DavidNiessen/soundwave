@@ -19,7 +19,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readSoundwave, writeSoundwave } from '../../src/storage/soundwaveFile.ts';
+import { COVER_TYPES, readSoundwave, writeSoundwave } from '../../src/storage/soundwaveFile.ts';
 import { STREAM_QUALITIES, type DuplicatePair, type SharedSong, type StreamQuality } from '../../src/net/protocol.ts';
 import { coarseEnergy, likeness, nameKey, type Fingerprint } from '../../src/net/similarity.ts';
 import { Refusal } from './accounts.ts';
@@ -29,7 +29,7 @@ import { contentsOf, hashOf } from './soundwave.ts';
 
 const MB = 1024 * 1024;
 /** The biggest cover kept of a shared song (a bigger one is left out): a cover is a picture of a few hundred KB. */
-const COVER_MAX = 4 * MB;
+export const COVER_MAX = 4 * MB;
 /** The most a song's details, analysis and hand-made charts may take as JSON: a real one is a few MB. */
 const CHARTS_MAX = 32 * MB;
 const canModerate = (u: UserRow) => u.role === 'owner' || u.role === 'moderator';
@@ -48,7 +48,12 @@ interface SongRow {
   audio: number;
   cover_type: string | null;
   created: number;
+  album: string;
+  /** SHA-256 of the cover, '' without one. */
+  cover_hash: string;
 }
+
+const sha256 = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex');
 
 export class Songs {
   private readonly store: Store;
@@ -77,7 +82,9 @@ export class Songs {
         created INTEGER NOT NULL,
         uid TEXT NOT NULL UNIQUE,
         hash TEXT NOT NULL,
-        stored INTEGER NOT NULL DEFAULT 0
+        stored INTEGER NOT NULL DEFAULT 0,
+        album TEXT NOT NULL DEFAULT '',
+        cover_hash TEXT NOT NULL DEFAULT ''
       );
       CREATE TABLE IF NOT EXISTS not_duplicates (
         a TEXT NOT NULL,
@@ -115,6 +122,28 @@ export class Songs {
           .reduce((n, p) => n + (existsSync(p) ? statSync(p).size : 0), 0);
         store.db.prepare('UPDATE songs SET stored = ? WHERE id = ?').run(bytes, r.id);
       }
+    }
+    // The album and the cover's hash, which say whether a player's own copy differs, are read from the
+    // files of songs shared before the list had them.
+    if (!had.includes('cover_hash')) {
+      if (!had.includes('album')) store.db.exec("ALTER TABLE songs ADD COLUMN album TEXT NOT NULL DEFAULT ''");
+      store.db.exec("ALTER TABLE songs ADD COLUMN cover_hash TEXT NOT NULL DEFAULT ''");
+      for (const r of store.db.prepare('SELECT id, cover_type FROM songs').all() as { id: string; cover_type: string | null }[]) {
+        const cover = join(this.dirs.covers, r.id);
+        store.db
+          .prepare('UPDATE songs SET album = ?, cover_hash = ? WHERE id = ?')
+          .run(this.albumOf(r.id), r.cover_type && existsSync(cover) ? sha256(readFileSync(cover)) : '', r.id);
+      }
+    }
+  }
+
+  /** The album in a song's kept details ('' for none, or where they cannot be read). */
+  private albumOf(id: string): string {
+    try {
+      const { meta } = JSON.parse(readFileSync(join(this.dirs.charts, `${id}.json`), 'utf8')) as { meta?: { album?: unknown } };
+      return typeof meta?.album === 'string' ? meta.album : '';
+    } catch {
+      return '';
     }
   }
 
@@ -228,10 +257,12 @@ export class Songs {
       hash: r.hash,
       title: r.title,
       artist: r.artist,
+      album: r.album,
       duration: r.duration,
       size: r.size,
       audio: !!r.audio,
       cover: !!r.cover_type,
+      coverHash: r.cover_hash,
       by: r.name ?? null,
       created: r.created,
     };
@@ -275,7 +306,7 @@ export class Songs {
       .digest('hex');
     this.store.db
       .prepare(
-        'INSERT INTO songs (id, uploader, title, artist, duration, size, audio, cover_type, created, uid, hash, stored) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO songs (id, uploader, title, artist, duration, size, audio, cover_type, created, uid, hash, stored, album, cover_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         id,
@@ -290,6 +321,8 @@ export class Songs {
         randomUUID(),
         hash,
         stored,
+        c.meta.album ?? '',
+        cover ? sha256(cover.bytes) : '',
       );
     return this.shared({ ...this.row(id)!, name: user.name });
   }
@@ -368,41 +401,126 @@ export class Songs {
   }
 
   /**
-   * The owner or a moderator changes a song's title and artist on the server. Its file is written
-   * anew, so its hash changes and every downloaded copy updates itself (the game checks).
+   * The owner or a moderator changes a song's title, artist and album on the server; what is left out
+   * stays. Its file is written anew, so its hash changes and every downloaded copy updates itself
+   * (the game checks). A change to what it says already leaves it alone, so no copy is fetched again.
    */
-  async edit(actor: UserRow, id: string, change: { title?: unknown; artist?: unknown }): Promise<SharedSong> {
+  async edit(actor: UserRow, id: string, change: { title?: unknown; artist?: unknown; album?: unknown }): Promise<SharedSong> {
+    const r = this.editable(actor, id);
+    const field = (v: unknown, was: string) => (typeof v === 'string' ? v.trim().slice(0, 200) : was);
+    const title = field(change.title, r.title);
+    const artist = field(change.artist, r.artist);
+    const album = field(change.album, r.album);
+    if (!title) throw new Refusal(400, 'A song needs a title.');
+    if (title !== r.title || artist !== r.artist || album !== r.album) {
+      await this.rewrite(r, { title, artist, album });
+      this.logEdit(actor, r, `now "${title}" by ${artist}${album && album !== r.album ? `, on ${album}` : ''}`);
+    }
+    return this.sharedNow(id);
+  }
+
+  /** The owner or a moderator puts another cover on a song on the server (null takes it away). Copies follow, as for `edit`. */
+  async setCover(actor: UserRow, id: string, cover: { type: string; body: Buffer } | null): Promise<SharedSong> {
+    const r = this.editable(actor, id);
+    if (cover && !COVER_TYPES.includes(cover.type)) throw new Refusal(400, 'A cover is a JPEG, PNG, WebP or GIF picture.');
+    if (cover && cover.body.length > COVER_MAX) throw new Refusal(413, `A cover can be at most ${COVER_MAX / MB} MB.`);
+    if ((cover ? sha256(cover.body) : '') !== r.cover_hash) {
+      await this.rewrite(r, {}, cover);
+      this.logEdit(actor, r, cover ? 'another cover' : 'its cover taken away');
+    }
+    return this.sharedNow(id);
+  }
+
+  /** Refuses whoever may not change the server's songs. */
+  mayEdit(actor: UserRow) {
     if (!canModerate(actor)) throw new Refusal(403, 'Only the owner and moderators edit the server’s songs.');
+  }
+
+  /** The song, where `actor` may change it. */
+  private editable(actor: UserRow, id: string): SongRow {
+    this.mayEdit(actor);
     const r = this.row(id);
     if (!r) throw new Refusal(404, 'That song is not on this server.');
-    const title = typeof change.title === 'string' ? change.title.trim().slice(0, 200) : r.title;
-    const artist = typeof change.artist === 'string' ? change.artist.trim().slice(0, 200) : r.artist;
-    if (!title) throw new Refusal(400, 'A song needs a title.');
-    const chartsPath = join(this.dirs.charts, `${id}.json`);
-    const charts = JSON.parse(readFileSync(chartsPath, 'utf8')) as { meta: Record<string, unknown> };
-    charts.meta = { ...charts.meta, title, artist };
-    writeFileSync(chartsPath, JSON.stringify(charts));
-    if (r.audio)
-      for (const path of [
-        join(this.dirs.songs, `${id}.soundwave`),
-        ...this.copies(id).map((q) => this.copyPath(id, q as 'medium' | 'low')),
-      ]) {
+    return r;
+  }
+
+  private sharedNow(id: string): SharedSong {
+    const r = this.row(id);
+    if (!r) throw new Refusal(404, 'That song is not on this server.');
+    return this.shared({ ...r, name: this.store.userById(r.uploader ?? '')?.name });
+  }
+
+  private logEdit(actor: UserRow, r: SongRow, reason: string) {
+    this.store.log({ at: this.now(), actor: actor.id, action: `edit song "${r.title}"`, target: r.uploader ?? actor.id, reason });
+  }
+
+  /** Changes to files wait for one another: two at once on a song would each write over the other's. */
+  private writing: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Writes changed details (and a cover, where one is given; null takes it away) into everything kept
+   * of a song: its charts, its file and the smaller copies of it.
+   */
+  private rewrite(
+    song: SongRow,
+    change: { title?: string; artist?: string; album?: string },
+    cover?: { type: string; body: Buffer } | null,
+  ): Promise<void> {
+    const work = async () => {
+      const id = song.id;
+      const picture = cover && new Blob([new Uint8Array(cover.body)], { type: cover.type });
+      const paths = song.audio
+        ? [join(this.dirs.songs, `${id}.soundwave`), ...this.copies(id).map((q) => this.copyPath(id, q as 'medium' | 'low'))]
+        : [];
+      const files: [string, Uint8Array][] = [];
+      for (const path of paths) {
         const c = await readSoundwave(new Blob([new Uint8Array(readFileSync(path))]));
-        const file = await writeSoundwave({ ...c, meta: { ...c.meta, title, artist } });
-        writeFileSync(path, new Uint8Array(await file.arrayBuffer()));
+        const file = await writeSoundwave({
+          ...c,
+          meta: { ...c.meta, ...change },
+          cover: cover === undefined ? c.cover : (picture ?? undefined),
+        });
+        files.push([path, new Uint8Array(await file.arrayBuffer())]);
       }
-    this.store.db
-      .prepare('UPDATE songs SET title = ?, artist = ?, hash = ? WHERE id = ?')
-      .run(title, artist, this.fileHash(id, !!r.audio), id);
-    this.prints.delete(id);
-    this.store.log({
-      at: this.now(),
-      actor: actor.id,
-      action: `edit song "${r.title}"`,
-      target: r.uploader ?? actor.id,
-      reason: `now "${title}" by ${artist}`,
-    });
-    return this.shared({ ...this.row(id)!, name: this.store.userById(r.uploader ?? '')?.name });
+      // Nothing awaits from here on. The song may have been removed while its files were read: then none are left behind.
+      const r = this.row(id);
+      if (!r) throw new Refusal(404, 'That song is not on this server.');
+      let grown = 0;
+      const write = (path: string, data: Uint8Array | string) => {
+        grown += Buffer.byteLength(data) - (existsSync(path) ? statSync(path).size : 0);
+        writeFileSync(path, data);
+      };
+      const chartsPath = join(this.dirs.charts, `${id}.json`);
+      const charts = JSON.parse(readFileSync(chartsPath, 'utf8')) as { meta: Record<string, unknown> };
+      charts.meta = { ...charts.meta, ...change };
+      write(chartsPath, JSON.stringify(charts));
+      for (const [path, data] of files) write(path, data);
+      const coverPath = join(this.dirs.covers, id);
+      if (cover) write(coverPath, new Uint8Array(cover.body));
+      else if (cover === null && existsSync(coverPath)) {
+        grown -= statSync(coverPath).size;
+        rmSync(coverPath);
+      }
+      this.store.db
+        .prepare(
+          'UPDATE songs SET title = ?, artist = ?, album = ?, cover_type = ?, cover_hash = ?, hash = ?, size = ?, stored = stored + ? WHERE id = ?',
+        )
+        .run(
+          change.title ?? r.title,
+          change.artist ?? r.artist,
+          change.album ?? r.album,
+          cover === undefined ? r.cover_type : (cover?.type ?? null),
+          cover === undefined ? r.cover_hash : cover ? sha256(cover.body) : '',
+          this.fileHash(id, !!r.audio),
+          files[0]?.[1].length ?? r.size,
+          grown,
+          id,
+        );
+      this.prints.delete(id);
+    };
+    const run = this.writing.then(work);
+    this.writing = run.catch(() => {});
+    return run;
   }
 
   /** Removes a song everywhere at once: its uploader can, and the owner and moderators. */

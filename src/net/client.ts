@@ -404,6 +404,8 @@ class OnlineClient {
       body?: unknown;
       auth?: boolean;
       raw?: Blob;
+      /** What `raw` is, where the server wants to know. */
+      type?: string;
       file?: boolean;
       progress?: (done: number) => void;
       /** Reads the answer's headers. */
@@ -420,7 +422,7 @@ class OnlineClient {
         method: init.method ?? (init.body === undefined && !init.raw ? 'GET' : 'POST'),
         headers: {
           ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-          ...(init.raw ? { 'Content-Type': 'application/octet-stream' } : {}),
+          ...(init.raw ? { 'Content-Type': init.type ?? 'application/octet-stream' } : {}),
           // A token goes only to the server it is for: the server may change while this is under way.
           ...(init.auth && this.access && this.state.server === server ? { Authorization: `Bearer ${this.access}` } : {}),
         },
@@ -682,9 +684,9 @@ class OnlineClient {
   sendSongCopy(id: string, quality: Exclude<StreamQuality, 'high'>, file: Blob) {
     return this.request<{ ok: boolean }>(`/songs/${id}/copies/${quality}`, { method: 'PUT', raw: file, auth: true });
   }
-  /** A shared song's cover picture. */
-  songCover(id: string) {
-    return this.request<Blob>(`/covers/${id}`, { auth: true, file: true });
+  /** A shared song's cover picture. `hash` (SharedSong.coverHash) keeps the browser from answering with an older one. */
+  songCover(id: string, hash = '') {
+    return this.request<Blob>(`/covers/${id}${hash ? `?v=${hash}` : ''}`, { auth: true, file: true });
   }
   /** A shared song's details, analysis and hand-made charts (a charts-only server's whole share). */
   songCharts(id: string) {
@@ -692,9 +694,13 @@ class OnlineClient {
       auth: true,
     });
   }
-  /** The owner or a moderator renames a song on the server (its hash changes; copies follow). */
-  editSong(id: string, title: string, artist: string) {
-    return this.request<SharedSong>(`/songs/${id}/edit`, { body: { title, artist }, auth: true });
+  /** The owner or a moderator changes a song's details on the server (its hash changes; copies follow). */
+  editSong(id: string, change: { title: string; artist: string; album?: string }) {
+    return this.request<SharedSong>(`/songs/${id}/edit`, { body: change, auth: true });
+  }
+  /** The owner or a moderator puts another cover on a song on the server; null takes it away. */
+  setSongCover(id: string, cover: Blob | null) {
+    return this.request<SharedSong>(`/songs/${id}/cover`, { method: 'PUT', raw: cover ?? new Blob([]), type: cover?.type, auth: true });
   }
   removeSong(id: string, reason = '') {
     return this.request<unknown>(`/songs/${id}?reason=${encodeURIComponent(reason)}`, { method: 'DELETE', auth: true });

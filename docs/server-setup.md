@@ -269,7 +269,9 @@ copy `soundwave.db` together with its `-wal` and `-shm` files.
   to keep one or mark them as different. A song that is the same recording as one already on the
   server is not taken twice in the first place, unless you add it anyway.
 - **Server library** and **Showdown rotation**: the songs everyone can play, and the set a
-  Showdown plays when its host picks the server's.
+  Showdown plays when its host picks the server's. Tick songs in the library to remove several at
+  once. **Sync my details** puts the titles, artists, albums and covers from your own library on the
+  server, for the songs you have under other details there: it shows what would change first.
 
 **Health.** `GET /health` answers `{ "ok": true, … }` with the number of players and parties while
 the server and its database work. Docker and Coolify use it to know when the server is up, and

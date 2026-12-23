@@ -18,7 +18,7 @@ import { zip } from './zip.ts';
 import { Rotation } from './rotation.ts';
 import { Scores } from './scores.ts';
 import { joinPage } from './joinPage.ts';
-import { Songs } from './songs.ts';
+import { COVER_MAX, Songs } from './songs.ts';
 import { PartySongs } from './partySongs.ts';
 import { clientMessage, SET_LIMIT } from './validate.ts';
 import { addressKey, RateLimit, Uploads } from './limits.ts';
@@ -77,6 +77,9 @@ class Binary {
     this.headers = headers;
   }
 }
+
+/** Where a song's cover is sent to. */
+const COVER_PATH = /^\/songs\/([0-9a-f]{64})\/cover$/;
 
 /** A JSON reviver that refuses numbers too big to be one (1e400 parses as Infinity). */
 function finite(_key: string, value: unknown) {
@@ -447,8 +450,18 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     [
       'POST',
       /^\/songs\/([0-9a-f]{64})\/edit$/,
-      (req, body, _ip, [id]) => {
-        const edited = songs.edit(me(req), id, body);
+      async (req, body, _ip, [id]) => {
+        const edited = await songs.edit(me(req), id, body);
+        notify(['songs', 'log']);
+        return edited;
+      },
+    ],
+    [
+      'PUT',
+      COVER_PATH,
+      async (req, _b, _ip, [id], raw) => {
+        const type = (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+        const edited = await songs.setCover(me(req), id, raw.length ? { type, body: raw } : null);
         notify(['songs', 'log']);
         return edited;
       },
@@ -558,7 +571,8 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     const upload =
       (req.method === 'POST' && path === '/songs') ||
       (req.method === 'PUT' && (path.startsWith('/party/songs/') || /^\/songs\/[0-9a-f]{64}\/copies\//.test(path)));
-    const limit = path === '/scores' ? RUN_MAX : upload ? config.songMaxMb * 1024 * 1024 + 1 : BODY_MAX;
+    const picture = req.method === 'PUT' && COVER_PATH.test(path);
+    const limit = picture ? COVER_MAX : path === '/scores' ? RUN_MAX : upload ? config.songMaxMb * 1024 * 1024 + 1 : BODY_MAX;
     const ip = addressOf(req);
     let release: (() => void) | undefined;
     let read = false;
@@ -577,11 +591,12 @@ export async function startServer(config: Config, store: Store, log: (line: stri
           const u = me(req);
           if ((upload || path === '/scores') && !writeLimit.take(u.id))
             throw new Refusal(429, upload ? 'Too many songs at once. Wait a minute.' : 'Too many scores at once. Wait a minute.');
+          if (picture) songs.mayEdit(u);
           if (upload) release = await uploads.enter(u.id, res);
         }
         raw = await bodyOf(req, limit, upload && Number.isSafeInteger(declared) ? declared : undefined);
         read = true;
-        if (raw.length && !upload) {
+        if (raw.length && !upload && !picture) {
           try {
             const parsed: unknown = JSON.parse(raw.toString('utf8'), finite);
             if (typeof parsed === 'object' && parsed && !Array.isArray(parsed)) body = parsed as Record<string, unknown>;

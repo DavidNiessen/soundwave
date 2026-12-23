@@ -203,8 +203,11 @@ export const COMMANDS: Command[] = [
     { id: 'admin.log', label: 'Moderation log', key: 'Digit5' },
     { id: 'admin.reports', label: 'Reported songs', key: 'Digit6' },
     { id: 'admin.duplicates', label: 'Possible duplicates', key: 'Digit7' },
-    { id: 'admin.add', label: 'Add songs to the server library', key: 'KeyA', pad: 'b3' },
+    { id: 'admin.add', label: 'Add songs to the server library', key: 'KeyA', pad: 'b8' },
     { id: 'admin.sort', label: 'Sort the server library another way', key: 'KeyS', pad: 'b2' },
+    { id: 'admin.sync', label: 'Put your songs’ details on the server', key: 'KeyY', pad: 'b9' },
+    { id: 'admin.select', label: 'Select or deselect a song of the server library', key: 'KeyX', pad: 'b3' },
+    { id: 'admin.remove', label: 'Remove songs from the server', key: 'Delete', key2: 'Backspace' },
   ]),
   ...cmd('settings', [
     { id: 'settings.search', label: 'Search all settings', key: 'Slash', pad: 'b8' },

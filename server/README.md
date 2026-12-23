@@ -175,9 +175,12 @@ show the cover of the song they play. Only covers, never audio.
 
 The owner and moderators keep the server's own library (Admin → **Server library**), whatever players
 may share: songs they add keep their audio and count against no quota. Every song has its own id on
-the server (`uid`) and the SHA-256 of the file the server keeps (`hash`). Renaming a song writes its
-file anew, so its hash changes, and every game that downloaded it takes the new details over the
-next time it signs in: the server is the single point of truth for its songs.
+the server (`uid`) and the SHA-256 of the file the server keeps (`hash`). Changing a song's title,
+artist, album or cover writes its file anew, so its hash changes, and every game that downloaded it takes the new details over the
+next time it signs in: the server is the single point of truth for its songs. **Sync my details** on
+that page compares the admin's own library with the server's (the song list says each song's `album`
+and the SHA-256 of its cover, `coverHash`) and overwrites what differs, for the songs ticked. A
+change to what a song says already is no change: its file and hash stay.
 
 **Duplicates.** The same song shared twice in other files (an MP3 and a FLAC of it) has other
 bytes, so another id. The server also compares songs by their loudness from moment to moment (from
@@ -301,7 +304,8 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `GET /replays?song=…`                               | The replays players shared                                                          |
 | `GET /showdown/rotation`, `POST /showdown/rotation` | The Showdown rotation; set it (owner and moderators): `{ songs }`                   |
 | `GET /songs?q=…`, `POST /songs`                     | Shared songs; share one (the `.soundwave` file as the body)                         |
-| `POST /songs/:id/edit`                              | Rename a song (owner, moderators): its file and hash change, copies follow          |
+| `POST /songs/:id/edit`                              | Change a song (owner, moderators): `{ title, artist, album }`; copies follow        |
+| `PUT /songs/:id/cover`                              | Its cover, a picture of at most 4 MB as the body; an empty body takes it away       |
 | `GET /songs/:id/file`, `GET /songs/:id/charts`      | A shared song's file (`?quality=medium\|low` for a smaller copy), or its charts     |
 | `PUT /songs/:id/copies/:quality`                    | Send a smaller copy for streaming (its sharer, the owner, moderators)               |
 | `POST /songs/:id/report`, `DELETE /songs/:id`       | Report a song; remove it (its uploader, the owner, moderators)                      |

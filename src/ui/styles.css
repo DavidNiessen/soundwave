@@ -4559,11 +4559,21 @@ input.text {
   fill: #0b0a0f;
   filter: none;
 }
+.song-grid .song-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+/* On the cover's lower corner, dark like the other marks there: under it the words need the room. */
 .song-grid .song-playing {
   position: absolute;
-  left: 0.35rem;
-  bottom: 0.45rem;
-  color: inherit;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 0.4rem;
+  background: #0b0a0f;
+  color: #fff;
 }
 .song-grid :is(.slot-badge, .select-mark) {
   position: absolute;
@@ -8618,7 +8628,7 @@ a.btn {
   font-weight: 700;
 }
 .srvlib-search {
-  flex: 1 1 16rem;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 .srvlib-clear {
@@ -8691,7 +8701,82 @@ a.btn {
   background: rgb(123 77 255 / 0.14);
   box-shadow: inset 0 0 0 2px var(--act);
 }
+/* A row and the box that selects it, one surface to look at and two to press. */
+.srvlib-item {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--r-m);
+  background: var(--well);
+}
+.srvlib-item .srvlib-row {
+  flex: 1;
+  min-width: 0;
+  background: none;
+}
+.srvlib-item.selected {
+  background: rgb(123 77 255 / 0.18);
+}
+.srvlib-pick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  border-radius: var(--r-m);
+}
+.srvlib-pick .srvlib-tick {
+  margin: 0;
+}
+.srvlib-pick:hover .srvlib-tick {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.srvlib-item.selected .srvlib-tick {
+  background: var(--act);
+  box-shadow: none;
+}
+.srvlib-differs {
+  flex: none;
+  color: var(--act-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.srvlib-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 0.45rem;
+  background: var(--act);
+  color: #fff;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.srvlib-many {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.srvlib-yours {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.srvlib-change {
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.srvlib-change strong {
+  color: var(--ink);
+}
+.srvlib-add-bar .hint {
+  flex: 1;
+  margin: 0;
+}
 .srvlib-cover {
+  flex: none;
   width: 2.9rem;
   height: 2.9rem;
 }
@@ -8757,7 +8842,7 @@ a.btn {
   animation: none;
 }
 .srvlib-detail-cover {
-  width: min(100%, 12rem, 26vh);
+  width: min(100%, 8rem, 18vh);
   height: auto;
   border-radius: var(--r-m);
 }
@@ -8848,24 +8933,43 @@ a.btn {
   justify-content: flex-end;
   gap: 0.6rem;
 }
+/* Narrow: the page scrolls as one, and what is picked stays at its lower edge while the list goes by. */
 @media (max-width: 900px) {
+  .srvlib {
+    flex: none;
+  }
   .srvlib-body {
-    grid-template-columns: minmax(0, 1fr);
-    overflow-y: auto;
+    display: block;
   }
   .srvlib-list {
     overflow: visible;
   }
   .srvlib-detail {
-    order: -1;
-    max-height: none;
-    overflow: visible;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    max-height: 46vh;
+    background: #24212f;
   }
   .srvlib-detail.empty {
     display: none;
   }
+  /* Several: a strip of buttons, so there is still a list to go on ticking in. */
+  .srvlib-detail.several {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem;
+  }
+  .srvlib-many {
+    flex: 1 0 auto;
+    font-size: 1.1rem;
+  }
+  .srvlib-detail.several :is(.srvlib-facts, .hint) {
+    display: none;
+  }
   .srvlib-detail-cover {
-    width: 8rem;
+    display: none;
   }
   .srvlib-by {
     display: none;
@@ -12594,15 +12698,16 @@ button.color-own {
   grid-template-columns: repeat(auto-fill, minmax(13.2rem, 1fr));
   gap: 0.75rem;
   min-height: 0;
-  margin: -0.3rem;
-  padding: 0.3rem 0.3rem 1rem;
+  /* Room for a card's frame and its lift, which the scrolling would cut at the edges. */
+  margin: -0.6rem;
+  padding: 0.6rem 0.6rem 1rem;
   overflow-y: auto;
   border: 0;
   box-shadow: none;
   scrollbar-width: none;
 }
-/* Their frame lies outside the card, where a card kept off the drawing would cut it. */
-.song-grid .song-item:is(.picked, .in-set, .selected) {
+/* A frame, or a card that comes up, lies outside its place in the grid, where a card kept off the drawing would cut it. */
+.song-grid .song-item:is(.picked, .in-set, .selected, .current, :hover, :focus-within) {
   content-visibility: visible;
 }
 .song-grid .song-item:not(.add) .song-row {
@@ -12612,6 +12717,8 @@ button.color-own {
 .song-grid .song-row .cover {
   height: auto;
   aspect-ratio: 1 / 1.02;
+  /* The card's own corner less the space around the cover, so the two run side by side. */
+  border-radius: 0.65rem 0.65rem 0.25rem 0.25rem;
 }
 .song-grid .hex {
   width: 3.4rem;

@@ -105,6 +105,8 @@ export interface SharedSong {
   hash: string;
   title: string;
   artist: string;
+  /** Its album, '' for none (older servers do not say). */
+  album?: string;
   duration: number;
   /** Bytes the server keeps of it (0 without the audio). */
   size: number;
@@ -116,6 +118,8 @@ export interface SharedSong {
    */
   qualities: StreamQuality[];
   cover: boolean;
+  /** SHA-256 of its cover, '' for none: whether a player's own copy looks different (older servers do not say). */
+  coverHash?: string;
   /** Who shared it (null once their account is gone). */
   by: string | null;
   created: number;
