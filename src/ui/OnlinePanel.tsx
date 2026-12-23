@@ -8,7 +8,7 @@ import { Download, Gavel, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
-import { dropServer, knownServers, online, parsePartyInvite } from '../net/client';
+import { dropServer, knownServers, online, parseInvite, type Invitation } from '../net/client';
 import { REPOSITORY_URL } from '../app/release';
 import { type Role } from '../net/protocol';
 import { EscHint, Hint, keyName, useActions, useHints, type Action } from './actions';
@@ -34,7 +34,7 @@ export interface OnlinePanelProps {
   /** Opens the Play together screen: signing in, or the party's lobby. */
   onParty(): void;
   /** Goes to a friend's party on a server, from its invite: signing in there first if need be. */
-  onPartyInvite(server: string, code: string): void;
+  onPartyInvite(invite: Invitation): void;
   onBoards(): void;
   /** Opens the admin page (the owner and moderators). */
   onAdmin(): void;
@@ -290,14 +290,10 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                       disabled={away}
                       // A whole invite pasted here goes straight to its party, on whichever server that is.
                       onPaste={(e) => {
-                        const invite = parsePartyInvite(e.clipboardData.getData('text'));
-                        if (!invite) return;
+                        const invite = parseInvite(e.clipboardData.getData('text'));
+                        if (!invite?.party) return;
                         e.preventDefault();
-                        if (invite.server === s.server) {
-                          setCode(invite.code);
-                          asked.current = true;
-                          online.joinParty(invite.code);
-                        } else onPartyInvite(invite.server, invite.code);
+                        onPartyInvite(invite);
                       }}
                       onChange={(e) =>
                         setCode(
@@ -484,7 +480,9 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
             )}
           </Dialog>
         )}
-        {modal === 'invite' && <InviteCard server={s.info?.name ?? 'this server'} mod={mod} hints={hints} onClose={() => setModal(null)} />}
+        {modal === 'invite' && (
+          <InviteCard server={s.info?.name ?? 'this server'} mod={mod} party={party?.code} hints={hints} onClose={() => setModal(null)} />
+        )}
       </div>
     </>
   );

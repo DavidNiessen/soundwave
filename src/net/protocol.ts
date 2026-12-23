@@ -216,6 +216,25 @@ export interface Invite {
   expires: number | null;
 }
 
+/**
+ * `POST /party/invite`: what a link to the player's party carries. `invite` lets a friend with no
+ * account onto a server that wants one; null where none is needed, or the player may not give one.
+ */
+export interface PartyInvite {
+  party: string;
+  invite: string | null;
+}
+
+/** A party's code as it stands in a link (the server makes five letters and digits). */
+export const PARTY_CODE = /^[A-Z0-9]{4,12}$/;
+
+/** What a link to a server's join page carries, as a query: only what there is. */
+export const joinQuery = (carries: { invite?: string | null; recover?: string | null; party?: string | null }) =>
+  Object.entries(carries)
+    .filter(([, code]) => code)
+    .map(([kind, code]) => `${kind}=${encodeURIComponent(code!)}`)
+    .join('&');
+
 /** A failed request's body. */
 export interface ApiError {
   error: string;

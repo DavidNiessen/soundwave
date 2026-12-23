@@ -134,8 +134,7 @@ it('joins the party a Discord Join named, when the game was not on its server be
   try {
     // This game is on no server at all when the Join comes.
     online.forget();
-    online.joinFrom(server.url, code);
-    await until(() => !!online.snapshot().info);
+    await online.accept({ server: server.url, party: code });
     // Signing in there (as the party screen does) lands in the party.
     expect(await online.signInWithIdentity()).toBe(true);
     await until(() => online.snapshot().party?.code === code);
