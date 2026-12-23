@@ -1,8 +1,8 @@
 """
 The interface sounds a player hears all the time: short, dry and tactile, so they answer a press at
 once and stay out of the way. A soft key click with a small tuned bar under it, in the key of the menu
-theme (B minor / D major), so nothing clashes with the music underneath. (The grand moments, the
-launch, the hold before it and the finale, stay with the orchestra: sfx.py.)
+theme (B minor / D major), so nothing clashes with the music underneath. (The sounds
+around a song, the hold, the launch, pausing and the finale, stay with the orchestra: sfx.py.)
 
     python tools/audio/ui.py            -> public/audio/sfx/*.ogg
     python tools/audio/ui.py select     only the named sounds
@@ -28,14 +28,10 @@ LEVELS = {
     "toggle-off": -21.5,
     "select": -18.0,
     "back": -19.5,
-    "pause": -17.5,
-    "resume": -17.5,
     "error": -17.0,
     "add": -17.0,
     "star": -15.5,
     "best": -11.5,
-    "charge": -15.0,
-    "overdrive": -11.0,
 }
 
 
@@ -166,25 +162,6 @@ SOUNDS = {
         ),
         0.35,
     ),
-    "pause": lambda: room(
-        mix((0, 0.9, thump(150, 55, 0.25)), (0, 0.35, air(0.3, 2600, 350, 0.1)), (0, 0.5, bar("A4", 0.12)), (0.08, 0.6, bar("D4", 0.25, 0.2))), 0.4
-    ),
-    "resume": lambda: room(
-        mix((0, 0.35, air(0.26, 400, 3400, 0.8)), (0.02, 0.5, bar("D4", 0.1)), (0.1, 0.55, bar("A4", 0.12)), (0.18, 0.7, bar("D5", 0.2)), (0.18, 0.6, thump())),
-        0.4,
-    ),
-    # Overdrive is charged: three glassy notes up, over the music for a moment.
-    "charge": lambda: room(
-        mix(
-            (0, 0.5, air(0.34, 900, 7000, 0.75)),
-            (0.0, 0.5, bell("D6", 0.12), -0.3),
-            (0.07, 0.6, bell("A6", 0.14), 0.3),
-            (0.14, 0.8, bell("D7", 0.3)),
-        ),
-        0.5,
-        -11,
-    ),
-    "overdrive": lambda: overdrive(),
     "best": lambda: best(),
     **{f"star-{k + 1}": (lambda k=k: star(k)) for k in range(5)},
 }
@@ -198,24 +175,6 @@ def star(k: int) -> np.ndarray:
         parts += [(0.03 * i, 0.35, bell(n, 0.55), (-1) ** i * 0.4) for i, n in enumerate(["D6", "A6", "D7"], 1)]
         parts += [(0, 0.5, air(0.5, 3000, 9000, 0.15))]
     return room(mix(*parts), 0.5, -12)
-
-
-def overdrive() -> np.ndarray:
-    """The dive in: a drop underfoot, a chord that opens and air rushing past."""
-    t = t_(0.7)
-    zoom = swept(120 * (8 ** (t / 0.7) ** 0.6)) * np.exp(-t / 0.22) * 0.5
-    return room(
-        mix(
-            (0, 1.0, np.asarray(synth.boom(1.0, top=120, bottom=42, length=0.9))),
-            (0, 0.6, zoom),
-            (0, 0.8, stab(["D4", "A4", "D5", "F#5"], 0.5, 3600)),
-            (0, 0.9, air(0.8, 6500, 900, 0.06)),
-            (0.03, 0.35, bell("D6", 0.3), -0.3),
-            (0.07, 0.35, bell("A6", 0.35), 0.3),
-        ),
-        0.7,
-        -10,
-    )
 
 
 def best() -> np.ndarray:

@@ -22,9 +22,7 @@ export type Sfx =
   | 'error'
   | 'add'
   | 'hold'
-  | 'finale'
-  | 'charge'
-  | 'overdrive';
+  | 'finale';
 
 /**
  * How many takes each effect has on disk (`name-1.ogg` …; a single take is just `name.ogg`).
@@ -47,8 +45,6 @@ const TAKES: Record<Sfx, number> = {
   add: 1,
   hold: 1,
   finale: 1,
-  charge: 1,
-  overdrive: 1,
 };
 
 /** The files are levelled against each other when rendered; this sits them against the music. */

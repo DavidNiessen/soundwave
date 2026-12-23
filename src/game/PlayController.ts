@@ -11,7 +11,6 @@ import { GameSession, PHRASE_REWARD, type Results } from './GameSession';
 import { ReplayPlayback, ReplayRecorder, replayResults, showdownMarks, type ReplayInputs, type ShowdownMarks } from './replay';
 import { feedbackFor, ShowPulse } from './showPulse';
 import { FINALE_SECONDS, REPLAY_START } from './timing';
-import { playSfx } from '../audio/sfx';
 import { BufferAnalyser } from '../audio/bufferAnalyser';
 import { LightShow } from '../input/lightbar';
 import { Rumbler } from '../input/rumble';
@@ -893,11 +892,6 @@ export class PlayController {
     this.feedbackTimer = window.setTimeout(() => el.classList.remove('pop'), 1150);
   }
 
-  /** A sound of the game's own over the song: only while it runs (not for a jump in a replay, nor a video's frames). */
-  private cue(name: 'charge' | 'overdrive') {
-    if (!this.frames && this.phase === 'playing') playSfx(name);
-  }
-
   private updateHud(t: number, beat: 'none' | 'beat' | 'downbeat' = 'none') {
     const s = this.session;
     const c = this.hudCache;
@@ -918,8 +912,6 @@ export class PlayController {
       this.hud.streak.textContent = String(s.streak);
     }
     const od = Math.round(s.overdrive * 100);
-    // Heard as well as seen: overdrive can be started now, and it has started.
-    if (od >= 25 && c.od < 25 && !s.overdriveActive) this.cue('charge');
     if (od !== c.od) {
       // (--od itself is the overdrive colour.)
       this.hud.root.style.setProperty('--od-level', (od / 100).toFixed(2));
@@ -928,7 +920,6 @@ export class PlayController {
       this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
     }
     if (s.overdriveActive !== c.odActive) {
-      if (s.overdriveActive) this.cue('overdrive');
       this.hud.root.classList.toggle('overdrive', s.overdriveActive);
       this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
     }

@@ -1,6 +1,6 @@
 """
-The grand moments of the interface (the hold before a song, its launch and the finale), played by the
-same orchestra as the menu theme and in its key (B minor / D major). The everyday sounds are in ui.py.
+The sounds around a song (the hold before it, its launch, pausing and going on, and the finale), played
+by the same orchestra as the menu theme and in its key (B minor / D major). The everyday sounds are in ui.py.
 
     python tools/audio/sfx.py            -> public/audio/sfx/*.ogg
     python tools/audio/sfx.py launch     only the named sounds
@@ -23,6 +23,8 @@ V1 = "VSCO 1 Percussion/"
 
 # Loudest tenth of a second of each sound (dB, K-weighted). The launch is simply as loud as it goes.
 LEVELS = {
+    "pause": -16.5,
+    "resume": -16.5,
     "hold": -15.0,
     "finale": -13.5,
 }
@@ -84,6 +86,25 @@ def room(mix: Mix, tail: float = 0.8, wet_db: float = -6.0) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- the small sounds
+
+
+def pause() -> np.ndarray:
+    # The music stops: two plucked steps down onto a soft drum.
+    m = Mix(0.9)
+    pluck(m, LEFT, "celli", "pizz", "F#3", 0.6, 0.0, decay=0.3)
+    pluck(m, RIGHT, "celli", "pizz", "B2", 0.65, 0.075, decay=0.5)
+    pluck(m, LOW, "basses", "pizz", "B1", 0.5, 0.075, decay=0.5)
+    pluck(m, CENTRE, "timpani", "hit", 47, 0.3, 0.075, decay=0.45, gain=0.6)
+    return room(m, 0.6)
+
+
+def resume() -> np.ndarray:
+    m = Mix(0.8)
+    pluck(m, RIGHT, "celli", "pizz", "B2", 0.6, 0.0, decay=0.3)
+    pluck(m, LEFT, "celli", "pizz", "F#3", 0.65, 0.065, decay=0.4)
+    pluck(m, LEFT, "harp", "pluck", "B4", 0.55, 0.065, decay=0.4)
+    pluck(m, RIGHT, "harp", "pluck", "F#5", 0.6, 0.12, decay=0.5)
+    return room(m, 0.6)
 
 
 def hold() -> np.ndarray:
@@ -234,6 +255,8 @@ def finale_crowd() -> np.ndarray:
 
 
 SOUNDS = {
+    "pause": pause,
+    "resume": resume,
     "hold": hold,
     "launch": launch,
     "finale": finale_crowd,
