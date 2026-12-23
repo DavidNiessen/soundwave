@@ -42,6 +42,8 @@ export interface HudRefs {
   touchLayer: HTMLElement;
   /** The overdrive meter, which is also the button that starts overdrive. */
   overdriveButton: HTMLElement;
+  /** The lit part of that meter. */
+  overdriveFill: HTMLElement;
   /** Countdown shown during long breaks: the root, its number and its ring. */
   breakTimer: HTMLElement;
   breakNumber: HTMLElement;
@@ -142,6 +144,8 @@ export class PlayController {
     songP: -1,
     left: -1,
   };
+  /** The overdrive meter as it is drawn, and the song time it was drawn at. */
+  private readonly meter = { level: 0, t: 0 };
   private readonly breaks: Break[];
   /** The long breaks, during which the highway leaves the screen (see breaks.highwayAway). */
   private readonly interludes: Break[];
@@ -892,6 +896,23 @@ export class PlayController {
     this.feedbackTimer = window.setTimeout(() => el.classList.remove('pop'), 1150);
   }
 
+  /**
+   * The overdrive meter, in every frame and in full precision: it runs out over many seconds, where
+   * steps of a percent are seen. A phrase's reward fills up over a moment instead of jumping there.
+   */
+  private drawMeter(level: number, t: number) {
+    const m = this.meter;
+    const dt = t - m.t;
+    m.t = t;
+    // Afresh (hudCache.od is -1 at the start and after a jump in a replay), it stands where it is.
+    const rises = level > m.level && this.hudCache.od >= 0 && dt >= 0;
+    let next = rises ? m.level + (level - m.level) * (1 - Math.exp(-dt * 12)) : level;
+    if (Math.abs(level - next) < 0.001) next = level;
+    if (next === m.level) return;
+    m.level = next;
+    this.hud.overdriveFill.style.transform = `scaleX(${next.toFixed(5)})`;
+  }
+
   private updateHud(t: number, beat: 'none' | 'beat' | 'downbeat' = 'none') {
     const s = this.session;
     const c = this.hudCache;
@@ -912,15 +933,12 @@ export class PlayController {
       this.hud.streak.textContent = String(s.streak);
     }
     const od = Math.round(s.overdrive * 100);
-    if (od !== c.od) {
-      // (--od itself is the overdrive colour.)
-      this.hud.root.style.setProperty('--od-level', (od / 100).toFixed(2));
+    this.drawMeter(s.overdrive, t);
+    // Both together, so that the card is never in two states at once as overdrive starts.
+    if (od !== c.od || s.overdriveActive !== c.odActive) {
+      this.hud.root.classList.toggle('overdrive', s.overdriveActive);
       this.hud.root.classList.toggle('od-ready', od >= 25 && !s.overdriveActive);
       // In a Showdown the meter is the Strike's charge too: a quarter of it is a Strike ready.
-      this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
-    }
-    if (s.overdriveActive !== c.odActive) {
-      this.hud.root.classList.toggle('overdrive', s.overdriveActive);
       this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
     }
     const stars = s.progressStars;

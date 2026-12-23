@@ -3170,13 +3170,18 @@ input.text {
   display: none;
 }
 .hud-od-word {
-  order: -1;
+  grid-area: 1 / 1;
   font-size: 1.3rem;
   line-height: 1.5;
 }
+/* Both hints are always laid out, in one place, so the row keeps its size and "Overdrive" its spot
+   when one takes over from the other. */
 .hud-od-hint {
-  display: none;
+  grid-area: 1 / 2;
+  justify-self: end;
+  display: flex;
   align-items: center;
+  opacity: 0;
   gap: 0.45rem;
   font-size: 0.94rem;
   font-weight: 700;
@@ -3184,15 +3189,35 @@ input.text {
   white-space: nowrap;
 }
 .hud.od-ready .hud-od-hint.ready,
+.hud:not(.od-ready) .hud-od-hint.on {
+  opacity: 1;
+}
+/* A Strike that spent the charge gave no double points. */
+.hud:not(.overdrive) .showdown .hud-od-hint.on {
+  opacity: 0;
+}
+/* As overdrive starts, the key fades out before the words fade in. */
+.hud.overdrive .hud-od-hint {
+  transition: opacity 0.1s linear;
+}
 .hud.overdrive .hud-od-hint.on {
-  display: flex;
+  transition: opacity 0.2s linear 0.08s;
 }
 .hud-od-meter {
   grid-column: 1 / -1;
   height: 0.9rem;
-  background: linear-gradient(90deg, var(--fill) calc(var(--od-level, 0) * 100%), var(--track) 0);
+  background: var(--track);
   -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(25% - 0.3rem), transparent 0 calc(25% + 0.075rem));
   mask: repeating-linear-gradient(90deg, #000 0 calc(25% - 0.3rem), transparent 0 calc(25% + 0.075rem));
+}
+/* PlayController scales it in every frame: a transform moves by parts of a pixel. */
+.hud-od-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--fill);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
 }
 .hud.od-ready .hud-od {
   background: var(--act);
@@ -7999,6 +8024,14 @@ a.btn {
    the countdown to the next note stay. */
 .hud :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
   transition: opacity 0.5s var(--ease);
+}
+/* The deck turns blue with overdrive, and the multiplier back again after it. */
+.hud .hud-dial,
+.hud.overdrive .hud-od {
+  transition:
+    opacity 0.5s var(--ease),
+    background-color 0.22s,
+    color 0.22s;
 }
 .hud.interlude :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
   opacity: 0;
