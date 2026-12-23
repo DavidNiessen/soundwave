@@ -1,4 +1,5 @@
 /** What a Showdown's lobby says about the set: what each song does to the field, and the whole of it in a line. */
+import type { ResultLine } from '../net/protocol';
 import { survivors } from '../net/showdown';
 
 /** How many players a song sends out, of `players` who begin the set. */
@@ -10,6 +11,24 @@ export function songStakes(players: number, i: number, songs: number): string {
   if (i === songs - 1) return 'One wins';
   const out = outAfter(players, i, songs);
   return out ? `${out} ${out === 1 ? 'goes' : 'go'} out` : 'All stay in';
+}
+
+/** What song `i` decides for the `still` players left of the `began` who started the set. */
+export function nextStakes(still: number, began: number, i: number, songs: number): string {
+  if (i >= songs - 1) return 'One wins';
+  const out = still - Math.min(still, survivors(began, i, songs));
+  return out ? `${out} ${out === 1 ? 'goes' : 'go'} out` : 'All stay in';
+}
+
+/**
+ * How far a player ended from the cut: above it, their lead over the best who went out; out, how far
+ * behind the last who stayed (negative). Null when nobody went out, or without a score to compare.
+ * `lines` are those the song was about, the best first.
+ */
+export function cutGap(lines: Pick<ResultLine, 'id' | 'result' | 'eliminated'>[], id: string): number | null {
+  const me = lines.find((l) => l.id === id);
+  const other = me?.eliminated ? lines.findLast((l) => !l.eliminated) : lines.find((l) => l.eliminated);
+  return me?.result && other?.result ? me.result.score - other.result.score : null;
 }
 
 /** The set in a line. A small party plays every song: nobody goes out before the last one. */

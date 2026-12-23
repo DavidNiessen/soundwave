@@ -14,8 +14,6 @@ import {
   Check,
   Copy,
   Crosshair,
-  Disc3,
-  Pause,
   Scissors,
   Crown,
   LoaderCircle,
@@ -38,9 +36,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { analysisManager } from '../analysis/manager';
 import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
-import type { Results } from '../game/GameSession';
 import { isCalibrated, type Settings } from '../game/settings';
-import { TAB_EVENT } from '../input/menuNav';
 import type { Pick } from '../game/setlist';
 import { keysOf } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
@@ -64,16 +60,16 @@ import {
 import type { SongMeta } from '../storage/db';
 import { EnterHint, EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Calibration } from './Calibration';
-import { SongCover } from './ServerCover';
 import { Dialog } from './Dialog';
 import { playShowdownSfx } from '../audio/showdownSfx';
 import { HoldButton } from './HoldButton';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
+import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
 import ringPicture from './band/ring.webp';
 import { Grooves, SceneGround } from './MatchArt';
 import { PageBack, PageHead } from './PageHead';
 import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
 import { Seg } from './Seg';
+import { ShowdownBetween, type LastRun } from './ShowdownBetween';
 import { ShowdownLobby, type Rule } from './ShowdownLobby';
 import { copyLink } from './ServerAdmin';
 import { useStageCovered } from './useStageCovered';
@@ -191,7 +187,7 @@ export function PartyScreen(props: Props) {
     body = <InParty {...props} s={s} party={party} />;
   }
 
-  if (party?.showdown && party.phase === 'results') return <div className="page party sd-between">{body}</div>;
+  if (party?.showdown && party.phase === 'results') return <div className="page party in-party">{body}</div>;
 
   // A Versus song's results stand on a bright ground of their own, in the song's colours.
   const podium = party?.phase === 'results' && party.members.some((m) => m.id === s.account?.id);
@@ -585,7 +581,11 @@ function InParty(props: PartyProps) {
 
   if (!me) return null;
   if (party.phase === 'results')
-    return party.showdown ? <ShowdownBetween key={party.songIndex} {...props} me={me} have={have} /> : <PartyResults {...props} me={me} />;
+    return party.showdown ? (
+      <ShowdownBetween key={party.songIndex} {...props} me={me} host={party.host === me.id} have={have} />
+    ) : (
+      <PartyResults {...props} me={me} />
+    );
   if (!party.mode) return <PartyRoom {...props} me={me} />;
   return <ModeLobby {...props} me={me} have={have} />;
 }
@@ -1552,430 +1552,6 @@ function PartyBoardPanel({ s, party, hints }: { s: OnlineState; party: PartyStat
 }
 
 /* After a song ----------------------------------------------------------------------------- */
-
-/** How long a Showdown waits between songs before the host's game starts the next one, s. */
-const AUTO_NEXT_S = 20;
-/** Of that, how long the results show before Next up takes over, s. */
-const RESULTS_S = 8;
-
-/** The player's own last song in this party, as their game judged it (for the stats card). */
-export interface LastRun {
-  songIndex: number;
-  results: Results;
-  part: Part;
-  difficulty: Difficulty;
-}
-
-/**
- * Between the songs of a Showdown, over the stage: two tabs that turn by themselves. Results first
- * (the round, everyone in order, the cut line), then Next up (the next song and your part and
- * difficulty for it on the left, your card and stats on the right, the stage between). A countdown
- * in the corner starts the next song; Esc asks to leave the party.
- */
-function ShowdownBetween({
-  party,
-  s,
-  settings,
-  onStartSong,
-  onPick,
-  me,
-  have,
-  lastRun,
-  partsOf,
-}: PartyProps & { me: Member; have: string[] }) {
-  const hints = useHints(settings);
-  const host = party.host === s.account!.id;
-  const calibrated = isCalibrated(settings);
-  const results = party.results.find((r) => r.songIndex === party.songIndex);
-  const member = (id: string) => party.members.find((m) => m.id === id);
-  const lines = results?.lines ?? [];
-  const stays = lines.filter((l) => !member(l.id)?.eliminated);
-  const outNow = lines.filter((l) => l.eliminated);
-  const outBefore = lines.filter((l) => member(l.id)?.eliminated && !l.eliminated);
-  const decided = stays.length <= 1;
-  const last = party.songIndex + 1 >= party.set.length || decided;
-  const nextSong = party.set[party.songIndex + 1];
-  const [left, setLeft] = useState(AUTO_NEXT_S);
-  const [held, setHeld] = useState(false);
-  const [tab, setTab] = useState<'results' | 'next'>('results');
-  const [asking, setAsking] = useState(false);
-  const next = () => onStartSong(party.songIndex + 1);
-  // The countdown; the results turn into Next up (or, after the final, The end) on their own after a
-  // while. After the final it stops there: no song comes next.
-  const turnAt = AUTO_NEXT_S - RESULTS_S;
-  useEffect(() => {
-    if (held) return;
-    const t = window.setInterval(() => setLeft((n) => Math.max(last ? turnAt : 0, n - 1)), 1000);
-    return () => clearInterval(t);
-  }, [held, last, turnAt]);
-  useEffect(() => {
-    if (left === turnAt) setTab('next');
-  }, [left, turnAt]);
-  const startRef = useRef(next);
-  startRef.current = next;
-  useEffect(() => {
-    if (host && !last && !held && left === 0) startRef.current();
-  }, [host, last, held, left]);
-  // The tab buttons (Q and E) turn the tabs.
-  useEffect(() => {
-    const onTab = () => setTab((t) => (t === 'results' ? 'next' : 'results'));
-    window.addEventListener(TAB_EVENT, onTab);
-    return () => window.removeEventListener(TAB_EVENT, onTab);
-  }, []);
-
-  // Your part and difficulty for the next song, as in a lobby.
-  const locked = party.showdown?.part ?? null;
-  const choose = (part: Part, difficulty: Difficulty) => {
-    onPick({ part, difficulty });
-    online.ready(part, difficulty, true, have, calibrated);
-  };
-  const nextParts = nextSong ? partsOf(nextSong.id) : PARTS;
-
-  useActions([
-    // Esc leaves the party, after asking: there is no going back to the menus mid-Showdown.
-    { id: 'back', label: host ? 'End the party' : 'Leave the party', icon: LogOut, kbd: 'Escape', sfx: 'back', run: () => setAsking(true) },
-    ...(host && !last
-      ? [
-          { id: 'party-next', label: 'Start now', icon: SkipForward, ...keysOf('party.next'), run: next },
-          { id: 'party-hold', label: held ? 'Count down' : 'Hold', icon: Pause, ...keysOf('party.hold'), run: () => setHeld((h) => !h) },
-        ]
-      : []),
-    ...(host && last
-      ? [
-          {
-            id: 'party-lobby',
-            label: 'Back to the lobby',
-            icon: Undo2,
-            ...keysOf('party.lobby'),
-            primary: true,
-            run: () => online.backToLobby(),
-          },
-        ]
-      : []),
-    {
-      id: 'party-part',
-      label: 'Next part',
-      icon: PART_ICON[me.part],
-      ...keysOf('party.part'),
-      bar: false,
-      run: () => !locked && choose(nextParts[(nextParts.indexOf(me.part) + 1) % nextParts.length] ?? me.part, me.difficulty),
-    },
-    {
-      id: 'party-difficulty',
-      label: 'Next difficulty',
-      icon: Gauge,
-      ...keysOf('party.difficulty'),
-      bar: false,
-      run: () => choose(me.part, DIFFICULTIES[(DIFFICULTIES.indexOf(me.difficulty) + 1) % DIFFICULTIES.length]),
-    },
-  ]);
-
-  // Everyone in the order they ended up in: those still in, then the latest out.
-  const places: Place[] = [...stays, ...outNow, ...outBefore].map((l) => ({
-    id: l.id,
-    name: l.name,
-    part: member(l.id)?.part ?? 'lead',
-    look: member(l.id)?.avatar,
-    score: l.result?.score ?? null,
-  }));
-  const mineAt = stays.findIndex((l) => l.id === me.id);
-  const mineLine = lines.find((l) => l.id === me.id);
-  const place = mineAt >= 0 ? mineAt + 1 : lines.findIndex((l) => l.id === me.id) + 1;
-  // Out in this round shows as out, even without a result (the player left the song); out
-  // before it, they only watch.
-  const outHere = !!mineLine?.eliminated;
-  const played = !!mineLine?.result || outHere;
-  const status = !played
-    ? { text: me.eliminated ? 'Watching' : 'Sat it out', tone: '' }
-    : outHere
-      ? { text: `Out · ${ordinal(place)}`, tone: 'out' }
-      : decided && mineAt === 0
-        ? { text: 'Winner', tone: 'win' }
-        : mineAt >= 0
-          ? { text: `Through · ${ordinal(place)}`, tone: 'through' }
-          : { text: `Out · ${ordinal(place)}`, tone: 'out' };
-  const mine = lastRun && lastRun.songIndex === party.songIndex ? lastRun : null;
-  // The result in sound as the results open; the tabs turning; the last seconds ticking.
-  useEffect(() => {
-    if (status.tone === 'win') playShowdownSfx('win');
-    else if (status.tone === 'through') playShowdownSfx('through');
-    else if (status.tone === 'out') playShowdownSfx('out');
-    // Once, as the results open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const firstTab = useRef(true);
-  useEffect(() => {
-    if (firstTab.current) return void (firstTab.current = false);
-    playShowdownSfx('turn');
-  }, [tab]);
-  useEffect(() => {
-    if (!held && left > 0 && left <= 5) playShowdownSfx('tick');
-  }, [left, held]);
-
-  const row = (l: ResultLine, rank: number, i: number) => {
-    const m = member(l.id);
-    const Icon = m ? PART_ICON[m.part] : null;
-    return (
-      <li key={l.id} className={`sdr-row ${l.id === me.id ? 'me' : ''} ${l.eliminated ? 'out' : ''}`} style={{ ['--i' as string]: i }}>
-        <span className="sdr-rank num">{rank === 1 && !l.eliminated ? <Crown strokeWidth={ICON_STROKE} aria-label="First" /> : rank}</span>
-        <span className="sdr-name">{l.name}</span>
-        <span className={`sdr-acc ${l.result && l.result.accuracy >= 1 ? 'perfect' : ''}`}>
-          {l.result ? `${Math.round(l.result.accuracy * 100)}%` : '–'}
-        </span>
-        <span className="sdr-share num">{l.result ? l.result.score.toLocaleString() : '–'}</span>
-        <span className="sdr-part">{Icon && <Icon strokeWidth={ICON_STROKE} aria-label={PART_LABEL[m!.part]} />}</span>
-      </li>
-    );
-  };
-  const pct = (n: number, of: number) => (of > 0 ? ` (${Math.round((n / of) * 100)}%)` : '');
-  // A few players fit in one column, in the middle; a full party takes two.
-  const few = lines.length <= 8;
-
-  return (
-    <div className="sdb">
-      <nav className="sdb-tabs" aria-label="Between songs">
-        <Hint {...keysOf('menus.tabPrev')} {...hints} />
-        <div className="tab-row" role="tablist">
-          {(
-            [
-              ['results', 'Results'],
-              ['next', last ? 'The end' : 'Next up'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              className={`tab ${tab === id ? 'on' : ''}`}
-              onClick={() => setTab(id)}
-            >
-              <span className="tab-label">{label}</span>
-            </button>
-          ))}
-        </div>
-        <Hint {...keysOf('menus.tabNext')} {...hints} />
-        {!held && (!last || left > turnAt) && (
-          <span className="sdb-progress" aria-hidden>
-            <span
-              style={{ ['--p' as string]: tab === 'results' ? (AUTO_NEXT_S - left) / RESULTS_S : 1 - left / (AUTO_NEXT_S - RESULTS_S) }}
-            />
-          </span>
-        )}
-      </nav>
-
-      {tab === 'results' ? (
-        <section className="sdb-results" key="results" aria-label="Results">
-          <header className="sdr-head">
-            <span className="sdr-kicker">{decided ? 'The Showdown is decided' : last ? 'The final' : `Top ${stays.length} continue`}</span>
-            <h2 className="sdr-title">{last && party.songIndex > 0 ? 'Final' : `Round ${party.songIndex + 1}`}</h2>
-          </header>
-          <ol className={`sdr-grid ${few ? 'few' : ''}`} aria-label="Standings after this song">
-            {stays.map((l, i) => row(l, i + 1, i))}
-          </ol>
-          {outNow.length > 0 && (
-            <>
-              <div className={`sdr-cut ${few ? 'few' : ''}`} aria-label="The cut">
-                <Scissors strokeWidth={ICON_STROKE} aria-hidden />
-                <span />
-              </div>
-              <ol className={`sdr-grid ${few ? 'few' : ''}`} aria-label="Out after this song">
-                {outNow.map((l, i) => row(l, stays.length + i + 1, stays.length + i))}
-              </ol>
-            </>
-          )}
-          {outBefore.length > 0 && <p className="sdr-earlier">Out earlier: {outBefore.map((l) => l.name).join(', ')}</p>}
-        </section>
-      ) : (
-        <section className={`sdb-next ${last ? 'over' : ''}`} key="next" aria-label={last ? 'The end' : 'Next up'}>
-          {last && places.length > 0 && <Podium places={places} />}
-          <div className="sdb-col">
-            {nextSong && !last ? (
-              <>
-                <h2 className="sdb-heading">Next song</h2>
-                <div className="sdb-card sdb-song">
-                  <SongCover id={nextSong.id} title={nextSong.title} />
-                  <span className="song-text">
-                    <span className="song-title">{nextSong.title}</span>
-                    <span className="song-artist">{nextSong.artist}</span>
-                    <span className="sdb-parts">
-                      {PARTS.map((p) => {
-                        const Icon = PART_ICON[p];
-                        return (
-                          <span key={p} className={nextParts.includes(p) ? '' : 'off'} title={PART_LABEL[p]}>
-                            <Icon strokeWidth={ICON_STROKE} aria-label={PART_LABEL[p]} />
-                          </span>
-                        );
-                      })}
-                    </span>
-                  </span>
-                </div>
-                {me.eliminated ? (
-                  <p className="sdb-card sdb-note">You are out: you watch the rest, and can cheer the others on.</p>
-                ) : (
-                  <>
-                    <div className="sdb-card">
-                      <span className="sdb-label">
-                        {DIFFICULTY_LABEL[me.difficulty]}
-                        <Hint {...keysOf('party.difficulty')} {...hints} />
-                      </span>
-                      <div className="diff-row" role="radiogroup" aria-label="Difficulty">
-                        {DIFFICULTIES.map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            role="radio"
-                            aria-checked={me.difficulty === d}
-                            className={`choice diff ${me.difficulty === d ? 'on' : ''}`}
-                            onClick={() => choose(me.part, d)}
-                          >
-                            <Pips difficulty={d} />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="sdb-card">
-                      <span className="sdb-label">
-                        {PART_LABEL[me.part]}
-                        {!locked && <Hint {...keysOf('party.part')} {...hints} />}
-                      </span>
-                      <div className="part-row" role="radiogroup" aria-label="Part">
-                        {PARTS.map((p) => {
-                          const Icon = PART_ICON[p];
-                          return (
-                            <button
-                              key={p}
-                              type="button"
-                              role="radio"
-                              aria-checked={me.part === p}
-                              aria-label={PART_LABEL[p]}
-                              className={`choice ${me.part === p ? 'on' : ''}`}
-                              disabled={(!!locked && p !== locked) || !nextParts.includes(p)}
-                              onClick={() => choose(p, me.difficulty)}
-                            >
-                              <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                <h2 className="sdb-heading">{decided ? 'The winner' : 'The end'}</h2>
-                <div className="sdb-card sdb-note">
-                  <span className="song-title">
-                    <Crown strokeWidth={ICON_STROKE} aria-hidden /> {stays[0]?.name ?? '–'}
-                  </span>
-                  <span className="song-artist">{host ? 'Back to the lobby to play another.' : 'The host picks what comes next.'}</span>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="sdb-col sdb-right">
-            <div className={`sdb-card sdb-me ${status.tone}`}>
-              <span className="sdb-me-name">{me.name}</span>
-              <span className="sdr-me-status">{status.text}</span>
-              {mineLine?.result && (
-                <span className="sdb-me-score">
-                  <Stars n={mineLine.result.stars} />
-                  <span className={`sdr-acc ${mineLine.result.accuracy >= 1 ? 'perfect' : ''}`}>
-                    {Math.round(mineLine.result.accuracy * 100)}%
-                  </span>
-                </span>
-              )}
-              {mineLine?.result && (
-                <span className="sdb-me-line">
-                  <span className="num">{mineLine.result.score.toLocaleString()}</span>
-                  {mine && (
-                    <span className="sdb-me-pick">
-                      {(() => {
-                        const Icon = PART_ICON[mine.part];
-                        return <Icon strokeWidth={ICON_STROKE} aria-label={PART_LABEL[mine.part]} />;
-                      })()}
-                      <span className="board-diff">{DIFFICULTY_LABEL[mine.difficulty].slice(0, 1)}</span>
-                    </span>
-                  )}
-                </span>
-              )}
-            </div>
-            {mineLine?.result?.fullCombo && <span className="sdb-badge">Full combo!</span>}
-            {mineLine?.result && (
-              <div className="sdb-card">
-                <h3 className="sdb-heading small">Stats</h3>
-                <dl className="sdr-stats">
-                  {mine && (
-                    <>
-                      <dt>Total notes</dt>
-                      <dd className="num">{mine.results.totalNotes}</dd>
-                      <dt>Perfect</dt>
-                      <dd className="num">
-                        {mine.results.counts.perfect}
-                        {pct(mine.results.counts.perfect, mine.results.totalNotes)}
-                      </dd>
-                      <dt>Great</dt>
-                      <dd className="num">
-                        {mine.results.counts.great}
-                        {pct(mine.results.counts.great, mine.results.totalNotes)}
-                      </dd>
-                      <dt>Good</dt>
-                      <dd className="num">
-                        {mine.results.counts.good}
-                        {pct(mine.results.counts.good, mine.results.totalNotes)}
-                      </dd>
-                      <dt>Missed</dt>
-                      <dd className="num">
-                        {mine.results.counts.miss}
-                        {pct(mine.results.counts.miss, mine.results.totalNotes)}
-                      </dd>
-                      <dt>Overdrives</dt>
-                      <dd className="num">{mine.results.overdriveActivations}</dd>
-                    </>
-                  )}
-                  <dt>Longest streak</dt>
-                  <dd className="num">{mineLine.result.bestStreak}</dd>
-                </dl>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {(!last || left > turnAt) && (
-        <p className={`sdb-count ${held ? 'held' : ''}`} aria-live="polite">
-          <Disc3 strokeWidth={ICON_STROKE} aria-hidden />
-          <span>
-            <span className="sdb-count-label">
-              {held ? 'On hold' : last ? 'The end in' : tab === 'results' ? 'Next up in' : 'Next song in'}
-            </span>
-            {!held && <span className="sdb-count-num num">{last || tab === 'results' ? left - turnAt : left}</span>}
-          </span>
-        </p>
-      )}
-
-      {asking && (
-        <Dialog title={host ? 'End the party' : 'Leave the party'} variant="card" closeLabel="Stay" onClose={() => setAsking(false)}>
-          {(close) => (
-            <div className="pause-card">
-              <h2 className="display">{host ? 'End the party?' : 'Leave the party?'}</h2>
-              <p className="hint">{host ? 'It ends for everyone in it.' : 'You leave the Showdown. The others play on.'}</p>
-              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
-                Stay
-                <EscHint />
-              </button>
-              <button type="button" className="btn wide" onClick={() => online.leaveParty()}>
-                {host ? 'End the party' : 'Leave'}
-              </button>
-            </div>
-          )}
-        </Dialog>
-      )}
-    </div>
-  );
-}
 
 function PartyResults({ party, s, settings, onBack, onStartSong, library }: PartyProps & { me: Member }) {
   const hints = useHints(settings);
