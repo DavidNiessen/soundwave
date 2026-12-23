@@ -74,6 +74,8 @@ export interface Settings {
   discordStatus: boolean;
   /** Finished songs go to the server's leaderboards, with their runs, while signed in. */
   postScores: boolean;
+  /** A posted run also joins the server's list of replays when it is the player's best shared one on its chart. */
+  shareRuns: boolean;
   /** Discord friends can join this player's session or party from their status (never a private one). */
   discordJoin: boolean;
   /** The songs of a party this player hosts go to the players who lack them, through the server (src/net/partySongs.ts). */
@@ -173,6 +175,7 @@ export const DEFAULT_SETTINGS: Settings = {
   checkUpdates: true,
   discordStatus: true,
   postScores: true,
+  shareRuns: true,
   discordJoin: false,
   shareSongs: true,
   serverSongs: 'stream',
@@ -227,6 +230,7 @@ export function normalizeSettings(raw: Partial<Settings>): Settings {
   s.discordStatus = Boolean(s.discordStatus);
   delete (s as unknown as { displayName?: string }).displayName;
   s.postScores = s.postScores !== false;
+  s.shareRuns = s.shareRuns !== false;
   s.discordJoin = Boolean(s.discordJoin);
   s.shareSongs = s.shareSongs !== false;
   // Keeping a party's songs was the setting before songs could be streamed or downloaded.

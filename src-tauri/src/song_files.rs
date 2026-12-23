@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Write;
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -179,22 +179,33 @@ pub async fn save_file_begin(
     Ok(Some(id))
 }
 
-/// Appends a piece (the request body) to the file numbered in the `x-save-id` header.
+/// Writes a piece at `at`, or where the last one ended.
+fn write_piece(file: &mut File, at: Option<u64>, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(at) = at {
+        file.seek(SeekFrom::Start(at))?;
+    }
+    file.write_all(bytes)
+}
+
+/// Writes a piece (the request body) to the file numbered in the `x-save-id` header: where the
+/// `x-save-at` header says, or after the last piece. A video is written while it is made, and its
+/// maker goes back to fill in sizes it did not know yet.
 #[tauri::command]
 pub fn save_file_write(saving: State<Saving>, request: Request<'_>) -> Result<(), String> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("nothing was sent to write".into());
     };
-    let id: u32 = request
-        .headers()
-        .get("x-save-id")
-        .and_then(|v| v.to_str().ok())
+    let header = |name| request.headers().get(name).and_then(|v| v.to_str().ok());
+    let id: u32 = header("x-save-id")
         .and_then(|v| v.parse().ok())
         .ok_or("no file to write to")?;
+    let at = match header("x-save-at") {
+        Some(v) => Some(v.parse().map_err(|_| "no place to write at")?),
+        None => None,
+    };
     let mut inner = saving.inner.lock().unwrap();
     let (path, file) = inner.open.get_mut(&id).ok_or("that file is not open")?;
-    file.write_all(bytes)
-        .map_err(|e| format!("could not write {}: {e}", path.display()))
+    write_piece(file, at, bytes).map_err(|e| format!("could not write {}: {e}", path.display()))
 }
 
 /// Closes a file begun with `save_file_begin`. With `keep` false (the page failed part way), the
@@ -244,6 +255,19 @@ mod tests {
             found,
             vec![dir.join("a.soundwave"), dir.join("b.SOUNDWAVE")]
         );
+    }
+
+    #[test]
+    fn writes_pieces_in_order_and_goes_back_over_them() {
+        let path = std::env::temp_dir().join("soundwave-pieces-test.mp4");
+        let mut file = File::create(&path).unwrap();
+        write_piece(&mut file, None, b"abc").unwrap();
+        write_piece(&mut file, None, b"def").unwrap();
+        write_piece(&mut file, Some(1), b"X").unwrap();
+        write_piece(&mut file, Some(6), b"g").unwrap();
+        drop(file);
+        assert_eq!(std::fs::read(&path).unwrap(), b"aXcdefg");
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

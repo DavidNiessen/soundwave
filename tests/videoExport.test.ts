@@ -18,7 +18,7 @@ describe('video export settings', () => {
   });
 
   it('keep stored choices and replace unknown ones', () => {
-    expect(normalizeVideoExport({ hud: false, quality: '720p', fps: 30, layout: 'portrait' })).toEqual({
+    expect(normalizeVideoExport({ hud: false, quality: '720p', layout: 'portrait' })).toEqual({
       ...DEFAULT_VIDEO_EXPORT,
       hud: false,
       quality: '720p',
@@ -26,13 +26,16 @@ describe('video export settings', () => {
       layout: 'portrait',
     });
     expect(normalizeVideoExport({ hud: 'no', quality: '8k', fps: 24, layout: 'square' })).toEqual(DEFAULT_VIDEO_EXPORT);
+    // The frame rate goes with the size, and 1440p, offered once, is the best quality now.
+    expect(normalizeVideoExport({ quality: '1080p', fps: 30 }).fps).toBe(60);
+    expect(normalizeVideoExport({ quality: '1440p' }).quality).toBe('2160p');
     expect(normalizeSettings({ videoExport: null } as unknown as Partial<Settings>).videoExport).toEqual(DEFAULT_VIDEO_EXPORT);
   });
 
   it('size the video by its quality and shape', () => {
     expect(videoSize({ quality: '1080p', layout: 'landscape' })).toEqual({ width: 1920, height: 1080 });
     expect(videoSize({ quality: '720p', layout: 'portrait' })).toEqual({ width: 720, height: 1280 });
-    expect(videoSize({ quality: '1440p', layout: 'landscape' })).toEqual({ width: 2560, height: 1440 });
+    expect(videoSize({ quality: '2160p', layout: 'landscape' })).toEqual({ width: 3840, height: 2160 });
     expect(videoBitrate({ quality: '1080p', fps: 60 })).toBeGreaterThan(videoBitrate({ quality: '1080p', fps: 30 }));
   });
 });

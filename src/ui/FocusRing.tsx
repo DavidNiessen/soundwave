@@ -4,6 +4,15 @@ import { getInputMode, usesFocus } from '../input/inputMode';
 /** How long the ring takes to travel to a newly focused control, ms (matches --ring-ms in the CSS). */
 const GLIDE = 200;
 
+/** The nearest box around a control that scrolls it up and down. */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
 /**
  * The focus light: one ring that travels from control to control, taking each control's size and
  * corner radius as it lands. With the keyboard or a controller it follows focus; with a mouse it
@@ -17,6 +26,7 @@ export function FocusRing() {
   useEffect(() => {
     const ring = ref.current!;
     let target: HTMLElement | null = null;
+    let scroller: HTMLElement | null = null;
     let shown = false;
     let movedAt = 0;
     let last = '';
@@ -68,6 +78,7 @@ export function FocusRing() {
         ring.classList.toggle('glide', !!el && shown && !!target?.isConnected);
         movedAt = performance.now();
         target = el;
+        scroller = el && scrollerOf(el.closest<HTMLElement>('[data-ring-box]') ?? el);
         last = '';
       }
       if (!el) {
@@ -91,6 +102,13 @@ export function FocusRing() {
         return;
       }
       const radius = getComputedStyle(box).borderTopLeftRadius;
+      // A row scrolled partly out of its list is ringed only as far as it shows, so the ring never
+      // runs over what lies above or below the list.
+      const s = scroller?.getBoundingClientRect();
+      const cut = (hidden: number) => (hidden > 0.5 ? `${Math.round(hidden)}px` : '-12px');
+      const clip =
+        s && (s.top - r.top > 0.5 || r.bottom - s.bottom > 0.5) ? `inset(${cut(s.top - r.top)} -12px ${cut(r.bottom - s.bottom)})` : '';
+      if (ring.style.clipPath !== clip) ring.style.clipPath = clip;
       const next = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${radius}`;
       if (next !== last) {
         last = next;

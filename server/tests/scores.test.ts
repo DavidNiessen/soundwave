@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Chart } from '../../src/chart/types';
 import { GameSession } from '../../src/game/GameSession';
 import { OP, ReplayRecorder, replayResults, type ReplayInputs } from '../../src/game/replay';
-import type { Board, Run, Session } from '../../src/net/protocol.ts';
+import type { Board, Played, Run, Session } from '../../src/net/protocol.ts';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';
@@ -64,15 +64,17 @@ const api = async <T>(method: string, path: string, body?: unknown, token?: stri
 };
 let signUp: (name: string, extra?: Record<string, unknown>) => Promise<Session>;
 
-beforeAll(async () => {
+const start = async () => {
   store = new Store(':memory:');
   server = await startServer({ ...DEFAULTS, port: 0, host: '127.0.0.1', mode: 'public', dataDir: ':memory:' }, store, () => {});
   signUp = players(server.url).signUp;
-});
-afterAll(async () => {
+};
+const stop = async () => {
   await server.close();
   store.close();
-});
+};
+beforeAll(start);
+afterAll(stop);
 
 describe('leaderboards', () => {
   it('take a score only when its run, judged again, gives exactly it', async () => {
@@ -186,5 +188,86 @@ describe('leaderboards', () => {
     expect(await top()).not.toContain('Lu');
     expect((await submit(solo, 3, kim.access)).status).toBe(200);
     expect(await top()).toEqual(expect.arrayContaining(['Lu', 'Kim']));
+  });
+
+  it('share a player’s best run by itself in place of the one before, and leave runs shared by hand', async () => {
+    const own = { ...chart, part: 'bass' as const };
+    const song = 'e'.repeat(64);
+    const [nia, oz] = [await signUp('Nia'), await signUp('Oz')];
+    const submit = async (miss: number, share?: boolean) => {
+      const { inputs, results } = play(miss);
+      const res = await api<{ id: string }>(
+        'POST',
+        '/scores',
+        submission(inputs, results, { songId: song, chart: own, share }),
+        nia.access,
+      );
+      expect(res.status).toBe(200);
+      return res.body.id;
+    };
+    const listed = async () =>
+      (await api<{ scoreId: string }[]>('GET', `/replays?song=${song}`, undefined, oz.access)).body.map((r) => r.scoreId);
+
+    // Not unless the game asks for it.
+    const plain = await submit(3);
+    expect(await listed()).toEqual([]);
+    const first = await submit(4, true);
+    expect(await listed()).toEqual([first]);
+    // A worse run changes nothing; a better one takes its place.
+    await submit(2, true);
+    expect(await listed()).toEqual([first]);
+    const better = await submit(8, true);
+    expect(await listed()).toEqual([better]);
+    // One shared by hand stays when a better run shares itself.
+    await api('POST', `/scores/${plain}/share`, {}, nia.access);
+    const best = await submit(1000, true);
+    expect((await listed()).sort()).toEqual([best, plain].sort());
+  });
+});
+
+describe('removing a player', () => {
+  // A server of its own: one lets only so many join at once.
+  beforeAll(async () => {
+    await stop();
+    await start();
+  });
+
+  it('deletes their runs too, and asks for the word once they have played over a minute', async () => {
+    const admin = await signUp('Remover', { invite: server.accounts.ownerCode });
+    const mod = await signUp('Keeper');
+    await api('POST', '/mod/role', { name: 'Keeper', role: 'moderator' }, admin.access);
+    const idle = await signUp('Idle');
+    const busy = await signUp('Busy');
+    const remove = (body: object, by = admin) => api('POST', '/mod/remove', body, by.access);
+    const played = async (name: string) => (await api<Played>('POST', '/mod/played', { name }, admin.access)).body;
+
+    // Only an admin, and never another admin.
+    expect((await remove({ name: 'Idle' }, mod)).status).toBe(403);
+    expect((await api('POST', '/mod/played', { name: 'Idle' }, mod.access)).status).toBe(403);
+    expect((await remove({ name: 'Remover' })).status).toBe(409);
+
+    // One who never played goes at once, and their sign-in with them.
+    expect(await played('Idle')).toEqual({ runs: 0, seconds: 0 });
+    expect((await remove({ name: 'Idle', reason: 'Never came back' })).status).toBe(200);
+    expect((await api('GET', '/me', undefined, idle.access)).status).toBe(401);
+    const users = await api<{ name: string }[]>('GET', '/mod/users', undefined, admin.access);
+    expect(users.body.map((u) => u.name)).not.toContain('Idle');
+    const log = await api<{ action: string; reason: string }[]>('GET', '/mod/audit', undefined, admin.access);
+    expect(log.body[0]).toMatchObject({ action: 'remove', reason: 'Idle: Never came back' });
+
+    // Four runs of a 20 second song: more than a minute.
+    const song = '9'.repeat(64);
+    for (const [i, miss] of [3, 4, 5, 6].entries()) {
+      const { inputs, results } = play(miss);
+      const run = submission(inputs, results, { songId: song.slice(1) + i });
+      expect((await api('POST', '/scores', run, busy.access)).status).toBe(200);
+    }
+    expect(await played('Busy')).toEqual({ runs: 4, seconds: 80 });
+    expect((await remove({ name: 'Busy' })).status).toBe(409);
+    expect((await remove({ name: 'Busy', confirm: 'yes' })).status).toBe(409);
+    expect(store.userByName('Busy')).toBeDefined();
+    expect((await remove({ name: 'Busy', confirm: 'DELETE' })).status).toBe(200);
+    expect(store.userByName('Busy')).toBeUndefined();
+    expect(store.db.prepare('SELECT COUNT(*) AS n FROM scores WHERE user = ?').get(busy.user.id)).toEqual({ n: 0 });
   });
 });

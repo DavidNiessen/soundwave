@@ -14,14 +14,14 @@ Decisions made while building, which override what follows:
   replays stay.
 - **Showdown, as built:** Strike has no button of its own. With hits on, the overdrive button strikes when the board
   shows someone above the player to aim at, and the charge starts the striker's own overdrive as well; first place, or
-  a player with nobody to aim at, gets overdrive alone. Rests need
-  no rule of their own: charge only comes from completing phrases, which a rest has none of. "The server's rotation" is
+  a player with nobody to aim at, gets overdrive alone. The button reads "Strike" and the name, and "Overdrive" only in
+  first place. Rests need no rule of their own: charge only comes from completing phrases, which a rest has none of. "The server's rotation" is
   a song list the owner and moderators set (`GET`/`POST /showdown/rotation`). Showdown runs are not posted to the
   leaderboards, since hits shape them. Players level at a cut all stay.
-- **Avatars, as built:** every band member comes with their own instrument and its animation (`band.glb`), so a
-  player does not pick a character: at the part they play stands that part's band member, in the player's colours
-  (top, trousers and skirt, instrument finish). The look editor (Play together → Your look) shows it on the menu stage,
-  at any part. Stored as `{ top, bottom, finish }` (`GET`/`PUT /me/profile`). The profile has no line of text: dropped,
+- **Avatars, as built:** a player picks one of 24 characters (`public/players`), who plays every part with that
+  part's instrument, and may give them colours of their own (top, trousers and skirt, instrument finish). The look
+  editor (Play together → Your look) shows them playing, at any part. Stored as `{ character, top, bottom, finish }`,
+  all of them optional (`GET`/`PUT /me/profile`); without a character, the part's own band member stands there. The profile has no line of text: dropped,
   the avatar is enough and free text from players would need moderating.
 - **Ending a party:** the host holds it (the button, or `L`), since it ends the party for everyone; players leave with a
   press.
@@ -40,9 +40,9 @@ Decisions made while building, which override what follows:
   by default; the owner can turn it off (`partySongs`). Not the shared library: nothing lists these songs.
 - **The lobby counts itself in:** once everyone in a mode's lobby is ready (two players or more), the next song counts
   down five seconds and starts by itself; anyone turning not ready stops it, and the host can still start at once.
-  Players show as cards in their look's colours. A Showdown's lobby shows its players on the ring behind it.
+  Players show as cards in their look's colours. A Showdown's lobby is a poster of its players, and says beside each song how many go out after it. A Versus lobby shows its songs large (who picked each, who took the played ones), with the standings so far beside each player.
 - **A Showdown plays on a ring:** every player of the song stands on a round podium of their own in a ring on the deck
-  (up to 16), as their part's band member in their look; the band's island makes way. Podiums rise by place on the
+  (up to 16), as their character in their look; the band's island makes way. Podiums rise by place on the
   board, sink for a player who is out, and glow red under a hit. Every Strike is seen by everyone: it flies as a
   bolt from the striker's podium to the target, who shakes and flashes as it lands.
 - **Showdown hits are Fog and Drain together**, with no choice: every hit lays wavy, shimmering bands over the highway
@@ -149,18 +149,22 @@ Everyone should hear the first note at the same moment, give or take a few milli
 
 - **A player leaves:** they leave the scoreboard; their last score stays on the results as **left**.
 - **The host leaves:** the session ends for everyone, with a "The host ended the session" card. There's no host
-  migration in level 1.
+  migration in level 1. On a server, a host who only lost their connection and is gone too long hands the party to
+  the connected player who joined first.
 - **Pausing:** a player can pause their own run, but the song doesn't pause for anyone else.
 - **Connection drops:** the song keeps playing on the player's own machine, because the music and the judging are
   local. The game reconnects in the background, and the scoreboard shows the player as **reconnecting** in the
   meantime.
-  - **Back in time:** within 30 s, the player rejoins where they are and sends their score as it is now. Nothing is
-    lost, and in Showdown they aren't knocked out for it.
+  - **Noticing it:** the game and the server each check every 5 s that they still hear the other, and give the
+    connection up after two silent checks.
+  - **Back in time:** before the song is over (and for 30 s after), the player rejoins where they are and sends their
+    score as it is now. Nothing is lost, and in Showdown they aren't knocked out for it.
   - **Gone longer:** the song finishes locally and the result is sent as soon as the connection is back, up to the
     end of the next song. In Showdown, a result that's still missing when a round is decided counts as that
     player's last known score.
-  - **Rejoining a session:** a player who closed the game can rejoin with the same code. Their place and their
-    results so far are kept for the rest of the set.
+  - **Rejoining a session:** a player who closed the game during a song and opens it again is offered the way back
+    into it, where it is by then. Keeping a place and results for the rest of the set, for a player gone longer, is
+    not built yet.
 
 ### 2.6 Reaching friends over the internet
 
@@ -229,6 +233,8 @@ Private servers can combine invites and key files.
 - **Roles:** the owner names **moderators**, who can do everything below except naming moderators.
 - **Kick and ban:** remove a player from a party or from the server, with an optional reason. A ban can be
   permanent or time-limited.
+- **Remove:** an admin deletes a player's account with their runs, after typing DELETE when they have played for
+  more than a minute.
 - **Delete:** remove a cheated score, or a reported song, everywhere on the server at once.
 - **Audit log:** every moderation action is recorded with who did it, to whom or what, when and why. Owners and
   moderators can read it in the game.
@@ -483,7 +489,7 @@ All numbers (durations, protection, the 2× cap) are starting values to tune in 
 ### 4.2 Accounts and avatars (decided: the band's 3D characters)
 
 - **Profile:** a display name, an avatar, and a short line of text.
-- **Avatar:** built from the game's own band characters (`public/stage/aurora/band.glb`). You pick a character,
+- **Avatar:** built from the game's own characters (`public/players`). You pick a character,
   outfit colours and an instrument finish, and see a preview turning on the stage.
 - **On stage:** when you play a part, **your** avatar stands at that part's place on the stage. In a party, every
   player's avatar stands at their part, sharing the stage as one band.
@@ -568,7 +574,7 @@ Discord's status can carry a **Join** button (Rich Presence "join secrets"). A f
 profile and lands straight in your session or party, with the game starting if it isn't running.
 
 - **Only when both hold:**
-  1. the player turned it on: **Settings → Online → Friends can join from Discord**, off by default;
+  1. the player turned it on: **Settings → Online → Let friends join my party**, off by default;
   2. the session or party isn't **private**. Sessions and parties get a **Private** switch in their lobby, and private
      ones never show the button.
 - **What it carries:** the join secret holds the session's invite (code and connection offer, see 2.6) or the party's

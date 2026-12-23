@@ -8,7 +8,8 @@ import {
   type ShowdownOptions,
   type WireChart,
 } from '../../src/net/protocol.ts';
-import { hitLength, Parties, survivors } from '../src/parties.ts';
+import { survivors } from '../../src/net/showdown.ts';
+import { hitLength, Parties } from '../src/parties.ts';
 
 const SONG = 'a'.repeat(64);
 const SONG2 = 'b'.repeat(64);

@@ -8,11 +8,21 @@
  */
 
 /** Raised whenever a message changes in a way an older game or server would misread. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 /** The most players in one party. */
 export const PARTY_MAX = 16;
-/** How long a dropped player keeps their place in a party, ms. */
+/**
+ * How long a dropped player keeps their place in a party, ms. One who drops during a song keeps it
+ * until the song is over, and this long after.
+ */
 export const RECONNECT_GRACE_MS = 30_000;
+/**
+ * The heartbeat: how often each side checks that it still hears the other, ms, and after how many
+ * silent checks in a row it takes the connection for gone. A connection can die without a word (the
+ * Wi-Fi goes, a laptop sleeps, a router forgets it), and neither side is told for minutes.
+ */
+export const HEARTBEAT_MS = 5_000;
+export const HEARTBEAT_MISSES = 2;
 /** How far ahead of now a song is started, so every player has it loaded and scheduled, ms. */
 export const START_LEAD_MS = 5_000;
 /** How often a player sends their score during a song, and the server the board, ms. */
@@ -105,6 +115,8 @@ export interface SharedSong {
   hash: string;
   title: string;
   artist: string;
+  /** Its album, '' for none (older servers do not say). */
+  album?: string;
   duration: number;
   /** Bytes the server keeps of it (0 without the audio). */
   size: number;
@@ -116,6 +128,8 @@ export interface SharedSong {
    */
   qualities: StreamQuality[];
   cover: boolean;
+  /** SHA-256 of its cover, '' for none: whether a player's own copy looks different (older servers do not say). */
+  coverHash?: string;
   /** Who shared it (null once their account is gone). */
   by: string | null;
   created: number;
@@ -139,6 +153,18 @@ export interface UserEntry {
   /** Connected to the server now. */
   online: boolean;
 }
+
+/** What a player has played on the server, to know what removing them would delete (`POST /mod/played`). */
+export interface Played {
+  /** The runs the server holds. */
+  runs: number;
+  /** The length of the songs those runs are of, together. */
+  seconds: number;
+}
+
+/** Removing a player who played longer than this asks for `REMOVE_WORD` as well: their runs go for good. */
+export const REMOVE_FREELY_S = 60;
+export const REMOVE_WORD = 'DELETE';
 
 /** What signing up or in, or refreshing, gives back. */
 export interface Session {
@@ -226,15 +252,47 @@ export interface ShowdownOptions {
   rotation: boolean;
 }
 
+/** The characters a player can be on the stage (public/players has each of them on every part). */
+export const CHARACTERS = [
+  'blaze',
+  'nova',
+  'pixel',
+  'rook',
+  'dez',
+  'vex',
+  'kit',
+  'moss',
+  'sol',
+  'ace',
+  'jinx',
+  'duke',
+  'crumb',
+  'gill',
+  'gary',
+  'chomp',
+  'peel',
+  'gus',
+  'mabel',
+  'boo',
+  'flex',
+  'spike',
+  'suds',
+  'boxy',
+] as const;
+export type CharacterId = (typeof CHARACTERS)[number];
+export const isCharacter = (v: unknown): v is CharacterId => (CHARACTERS as readonly unknown[]).includes(v);
+
 /**
- * A player's look on the stage (spec 4.2): at their part stands that part's band member, in their
- * colours. Colours are `#rrggbb`.
+ * A player's look on the stage (spec 4.2): who they are at whatever part they play (their part's
+ * own band member when not given), and colours of their own for what that character wears (the
+ * character's own where not given). Colours are `#rrggbb`.
  */
 export interface Avatar {
-  top: string;
-  bottom: string;
+  character?: CharacterId;
+  top?: string;
+  bottom?: string;
   /** The instrument's painted body. */
-  finish: string;
+  finish?: string;
 }
 export const AVATAR_COLOR = /^#[0-9a-f]{6}$/;
 
@@ -246,7 +304,7 @@ export interface Member {
   ready: boolean;
   /** The set's songs this player has (by id): the others they sit out. */
   have: string[];
-  /** False while the player's connection is gone (they have RECONNECT_GRACE_MS to come back). */
+  /** False while the player's connection is gone (their place is kept, see RECONNECT_GRACE_MS). */
   connected: boolean;
   /** Their audio offset was calibrated on the output they play through (a hint: scores are compared). */
   calibrated: boolean;
@@ -352,7 +410,12 @@ export interface BoardLine {
 /* WebSocket messages ------------------------------------------------------------------------ */
 
 export type ClientMessage =
-  | { type: 'hello'; protocol: number; token: string }
+  /**
+   * `started`: the moment (`at`) of the last `start` this game got, 0 for none. A player back in the
+   * middle of a song their game knows nothing of (it was closed, or missed the start) gets its
+   * `start` again. Without it (an older game) nothing is sent again.
+   */
+  | { type: 'hello'; protocol: number; token: string; started?: number }
   /** Clock sync: `t` is the client's own clock, sent back as it was. */
   | { type: 'ping'; t: number }
   | { type: 'party-create' }
@@ -449,6 +512,8 @@ export interface ScoreSubmission {
   /** Their song times, float32 little-endian, base64. */
   times: string;
   result: SongScore;
+  /** Share it to the list of replays too, if it beats every run of the player's shared on this chart. */
+  share?: boolean;
 }
 
 export interface RankLine {

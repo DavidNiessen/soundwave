@@ -2,7 +2,8 @@
  * A server updated over the data folder of an earlier build: its tables are brought to the current
  * shape on start (db.ts migrate, songs.ts), and joining, invites and the songs it already has work.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -23,6 +24,8 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+const COVER = new Uint8Array([255, 216, 255, 4]);
+
 /** The tables as a server made them before identities replaced passwords, with a player and a song in them. */
 function oldDatabase(at: string) {
   const db = new DatabaseSync(join(at, 'soundwave.db'));
@@ -42,9 +45,16 @@ function oldDatabase(at: string) {
     );
     INSERT INTO users VALUES ('u-old', 'Old', 'old', 'argon2-hash', 'player', 1, NULL, NULL);
     INSERT INTO invites VALUES ('OLDCODE', 'u-old', 1, NULL, 'player', 'invite', 1);
-    INSERT INTO songs VALUES ('${'a'.repeat(64)}', 'u-old', 'Old song', 'Band', 120, 1000, 0, NULL, 1);
+    INSERT INTO songs VALUES ('${'a'.repeat(64)}', 'u-old', 'Old song', 'Band', 120, 1000, 0, 'image/jpeg', 1);
   `);
   db.close();
+  // Its details and cover, as that server kept them.
+  for (const folder of ['charts', 'covers']) mkdirSync(join(at, folder));
+  writeFileSync(
+    join(at, 'charts', `${'a'.repeat(64)}.json`),
+    JSON.stringify({ meta: { title: 'Old song', artist: 'Band', album: 'Old album' }, analysis: null, edits: null }),
+  );
+  writeFileSync(join(at, 'covers', 'a'.repeat(64)), COVER);
 }
 
 it('takes a data folder from an earlier build: an owner joins, makes invites, and a friend joins with one', async () => {
@@ -79,5 +89,8 @@ it('takes a data folder from an earlier build: an owner joins, makes invites, an
   expect(row.uid).toBeTruthy();
   expect(row.hash).not.toBeNull();
   const listed = await fetch(`${server.url}/songs`, { headers: { Authorization: `Bearer ${owner.access}` } });
-  expect(((await listed.json()) as { title: string }[]).map((s) => s.title)).toEqual(['Old song']);
+  // With its album and its cover's hash, read from its files.
+  expect(await listed.json()).toMatchObject([
+    { title: 'Old song', album: 'Old album', coverHash: createHash('sha256').update(COVER).digest('hex') },
+  ]);
 });

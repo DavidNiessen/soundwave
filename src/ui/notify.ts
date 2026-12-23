@@ -21,6 +21,8 @@ export interface Notification {
   id: number;
   tone: Tone;
   text: string;
+  /** Stands in the icon's place: a place on a leaderboard ("1st"), gold for the first. */
+  mark?: string;
   /** How many times the same message was raised while it was on screen. */
   count: number;
   /** How long it stays, in ms, counted from `shown` (and only while the stack is not held). */
@@ -86,16 +88,16 @@ function stopTimer(id: number) {
 }
 
 /** Shows a message (or counts it again, if the same one is on screen). Returns its id. */
-export function notify(text: string, tone: Tone = 'info'): number {
+export function notify(text: string, tone: Tone = 'info', mark?: string): number {
   const life = lifeOf(tone, text);
-  const same = items.find((n) => !n.leaving && n.tone === tone && n.text === text);
+  const same = items.find((n) => !n.leaving && n.tone === tone && n.text === text && n.mark === mark);
   let shown: Notification;
   if (same) {
     shown = { ...same, count: same.count + 1, life, shown: same.shown + 1 };
     // Raised again, it moves to the newest place.
     set([...items.filter((n) => n.id !== same.id), shown]);
   } else {
-    shown = { id: nextId++, tone, text, count: 1, life, shown: 1, leaving: false };
+    shown = { id: nextId++, tone, text, mark, count: 1, life, shown: 1, leaving: false };
     const live = items.filter((n) => !n.leaving);
     const over = live.length + 1 - MAX_SHOWN;
     const out = new Set(live.slice(0, Math.max(0, over)).map((n) => n.id));
@@ -110,7 +112,7 @@ export function notify(text: string, tone: Tone = 'info'): number {
 /** One function per tone, for call sites that read better that way: `notify.error('…')`. */
 notify.error = (text: string) => notify(text, 'error');
 notify.warning = (text: string) => notify(text, 'warning');
-notify.success = (text: string) => notify(text, 'success');
+notify.success = (text: string, mark?: string) => notify(text, 'success', mark);
 notify.info = (text: string) => notify(text, 'info');
 
 /** Fades a notification out and then removes it. */

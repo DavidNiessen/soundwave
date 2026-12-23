@@ -4,7 +4,7 @@
  * ranked runs fill the rest, each one ready to Watch. The other view lists the replays players
  * shared.
  */
-import { ArrowLeft, ChevronLeft, ChevronRight, Crown, Eye, Share2, Trash2, Trophy } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, Share2, Trash2, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { analysisManager } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
@@ -19,11 +19,16 @@ import { serverSongs } from '../net/serverSongs';
 import type { Board, RankLine } from '../net/protocol';
 import { chartId } from '../net/runs';
 import type { SongMeta } from '../storage/db';
-import { Hint, useActions, useHints } from './actions';
+import { EscHint, Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
-import { useSlide } from './useSlide';
+import { EmptyPoster, Grooves, tintStyle, useTint } from './MatchArt';
+import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
+import { PageHead } from './PageHead';
+import { Seg } from './Seg';
+import { notify } from './notify';
+import { FitTitle } from './FitTitle';
+import { posterTitle } from './posterTitle';
 
 interface Props {
   library: SongMeta[];
@@ -38,33 +43,42 @@ interface Props {
   onBack(): void;
 }
 
+/** What was on the boards when a run was opened from them: coming back from it opens them there again. */
+let watchedFrom: { songId: string; part: Part; difficulty: Difficulty; week: boolean; view: 'songs' | 'shared' } | null = null;
+
 type Shared = Awaited<ReturnType<typeof online.sharedRuns>>[number];
-/** One letter for a difficulty, as the rows show it. */
-const DIFF_LETTER: Record<Difficulty, string> = { easy: 'E', medium: 'M', hard: 'H', expert: 'X' };
 
 export function BoardsScreen({ library, playable, setlist, pick, thin, settings, onWatch, onBack }: Props) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   const mod = s.account?.role === 'owner' || s.account?.role === 'moderator';
-  const [problem, setProblem] = useState<string | null>(null);
   const songs = useMemo(() => library.filter((x) => playable(x.id)), [library, playable]);
-  const [songId, setSongId] = useState<string>(() => setlist[0]?.id ?? songs[0]?.id ?? '');
+  const [from] = useState(() => watchedFrom);
+  useEffect(() => void (watchedFrom = null), []);
+  const [songId, setSongId] = useState<string>(() => from?.songId ?? setlist[0]?.id ?? songs[0]?.id ?? '');
   const at = Math.max(
     0,
     songs.findIndex((x) => x.id === songId),
   );
   const song = songs[at];
   // The board of the part and difficulty the player plays, or of whichever they choose to look at.
-  const [part, setPart] = useState(pick.part);
-  const [difficulty, setDifficulty] = useState(pick.difficulty);
-  const [week, setWeek] = useState(false);
-  const [view, setView] = useState<'songs' | 'shared'>('songs');
+  const [part, setPart] = useState(from?.part ?? pick.part);
+  const [difficulty, setDifficulty] = useState(from?.difficulty ?? pick.difficulty);
+  const [week, setWeek] = useState(from?.week ?? false);
+  const [view, setView] = useState<'songs' | 'shared'>(from?.view ?? 'songs');
+  // The shared replays are a step into the boards, so back from them is the boards.
+  const back = view === 'shared' ? () => setView('songs') : onBack;
+  const watch = (scoreId: string) => {
+    watchedFrom = { songId, part, difficulty, week, view };
+    onWatch(scoreId);
+  };
   const [find, setFind] = useState('');
   // The list narrowed by what is typed, in title or artist.
   const listed = useMemo(() => {
     const q = find.trim().toLowerCase();
     return q ? songs.filter((x) => `${x.title} ${x.artist}`.toLowerCase().includes(q)) : songs;
   }, [songs, find]);
+  const tint = useTint(song);
   const own = song ? songParts(song.id, thin) : PARTS;
   const shown: Pick = { part: partAmong(part, own) ?? part, difficulty };
 
@@ -79,6 +93,12 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
   };
 
   // The tab buttons (Q and E, the shoulder buttons) step through the parts the song has.
+  const search = useRef<HTMLInputElement>(null);
+  const nextPart = () => {
+    if (own.length < 2) return;
+    playSfx('tab');
+    setPart(own[(own.indexOf(shown.part) + 1) % own.length]);
+  };
   const tabRef = useRef({ own, shown });
   tabRef.current = { own, shown };
   useEffect(() => {
@@ -96,16 +116,32 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
   }, []);
 
   useActions([
-    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: onBack },
+    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: back },
+    {
+      id: 'boards-search',
+      label: 'Find a song',
+      icon: Search,
+      ...keysOf('boards.search'),
+      bar: false,
+      run: () => (setView('songs'), search.current?.focus()),
+    },
     { id: 'boards-prev', label: 'Previous song', icon: ChevronLeft, ...keysOf('boards.prevSong'), bar: false, run: () => stepSong(-1) },
     { id: 'boards-next', label: 'Next song', icon: ChevronRight, ...keysOf('boards.nextSong'), bar: false, run: () => stepSong(1) },
-    { id: 'boards-difficulty', label: 'Next difficulty', icon: Trophy, ...keysOf('boards.difficulty'), bar: false, run: nextDifficulty },
+    { id: 'boards-part', label: 'Next part', icon: PART_ICON[shown.part], ...keysOf('boards.part'), bar: view === 'songs', run: nextPart },
+    {
+      id: 'boards-difficulty',
+      label: 'Next difficulty',
+      icon: Trophy,
+      ...keysOf('boards.difficulty'),
+      bar: view === 'songs',
+      run: nextDifficulty,
+    },
     {
       id: 'boards-week',
       label: week ? 'All time' : 'This week',
       icon: Trophy,
       ...keysOf('boards.week'),
-      bar: false,
+      bar: view === 'songs',
       run: () => setWeek((w) => !w),
     },
     {
@@ -118,246 +154,156 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
     },
   ]);
 
-  const partRow = useSlide<HTMLDivElement>(shown.part);
-  const diffRow = useSlide<HTMLDivElement>(difficulty);
-
   if (!s.account)
     return (
       <div className="page boards">
-        <header className="page-head">
-          <h1 className="page-title">Leaderboards</h1>
-        </header>
+        <PageHead title="Leaderboards" hints={hints} onBack={onBack} />
         <p className="hint">Sign in to a server on the main menu’s Online tab to see its leaderboards.</p>
       </div>
     );
 
-  const pair = <T extends string>(label: string, binding: string, value: T, options: [T, string][], set: (v: T) => void) => (
-    <div className="boards-option">
-      <span className="option-label">
-        {label}
-        <Hint {...keysOf(binding)} {...hints} />
-      </span>
-      <div className="choice-pair" role="radiogroup" aria-label={label}>
-        {options.map(([v, text]) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={value === v}
-            className={`choice ${value === v ? 'on' : ''}`}
-            onClick={() => set(v)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-
+  const keys = hints.mode === 'keyboard' || hints.mode === 'mouse';
   return (
     <div className="page boards">
-      <header className="page-head">
-        <h1 className="page-title">Leaderboards</h1>
-        <p className="head-count">{s.info?.name}</p>
-      </header>
-      {problem && (
-        <p className="party-error" role="alert">
-          {problem}
-          <button type="button" className="btn small" onClick={() => setProblem(null)}>
-            OK
-          </button>
-        </p>
-      )}
-      <div className="boards-layout">
-        <aside className="boards-side" data-nav-group="boards-side">
-          {pair(
-            'Show',
-            'boards.replays',
-            view,
-            [
-              ['songs', 'Song boards'],
-              ['shared', 'Shared replays'],
-            ],
-            setView,
-          )}
-          {view === 'songs' ? (
-            songs.length ? (
-              <>
-                <input
-                  className="boards-find"
-                  type="search"
-                  value={find}
-                  onChange={(e) => setFind(e.target.value)}
-                  placeholder="Find a song"
-                  aria-label="Find a song"
-                  spellCheck={false}
-                />
-                {/* First the song, then its board: every song with charts, in the library's order. */}
-                <ol className="boards-songs" aria-label="Songs">
-                  {listed.map((x) => (
-                    <li key={x.id}>
-                      <button
-                        type="button"
-                        className={`boards-song-item ${x.id === song?.id ? 'on' : ''}`}
-                        aria-current={x.id === song?.id}
-                        onClick={() => setSongId(x.id)}
-                      >
-                        <Cover blob={x.cover} title={x.title} />
-                        <span className="song-text">
-                          <span className="song-title">{x.title}</span>
-                          <span className="song-artist">{x.artist}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                  {listed.length === 0 && <li className="hint">No song matches “{find}”.</li>}
-                </ol>
-              </>
-            ) : (
-              <p className="hint">Songs with charts in your library show their boards here.</p>
-            )
-          ) : (
-            <p className="hint">Runs players chose to share, newest first. Watch any of them for a song you have.</p>
-          )}
-        </aside>
-
-        <main className="boards-main">
-          {view === 'songs' ? (
-            <>
-              {song && (
-                <header className="boards-song-head">
-                  <Cover blob={song.cover} title={song.title} />
-                  <span className="song-text">
-                    <span className="boards-title">{song.title}</span>
-                    <span className="song-artist">{song.artist || 'Unknown artist'}</span>
-                  </span>
-                  {pair(
-                    'Scores',
-                    'boards.week',
-                    week ? 'week' : 'all',
-                    [
-                      ['all', 'All time'],
-                      ['week', 'This week'],
-                    ],
-                    (v) => setWeek(v === 'week'),
-                  )}
-                </header>
-              )}
-              {song && (
-                <div className="boards-tabs">
-                  <span className="boards-tabs-label">
-                    {PART_LABEL[shown.part]} · {DIFFICULTY_LABEL[difficulty]}
-                  </span>
-                  <div className="boards-tab-strip">
-                    <Hint {...keysOf('menus.tabPrev')} {...hints} />
-                    <div className="part-row slide boards-parts" ref={partRow} role="radiogroup" aria-label="Part">
-                      <span className="sel" aria-hidden />
-                      {PARTS.map((p) => {
-                        const Icon = PART_ICON[p];
-                        const on = shown.part === p;
-                        return (
-                          <button
-                            key={p}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            aria-label={PART_LABEL[p]}
-                            title={PART_LABEL[p]}
-                            data-on={on}
-                            className={`choice ${on ? 'on' : ''}`}
-                            disabled={!own.includes(p)}
-                            onClick={() => setPart(p)}
-                          >
-                            <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <Hint {...keysOf('menus.tabNext')} {...hints} />
-                    <div className="diff-row slide boards-diffs" ref={diffRow} role="radiogroup" aria-label="Difficulty">
-                      <span className="sel" aria-hidden />
-                      {DIFFICULTIES.map((d) => {
-                        const on = difficulty === d;
-                        return (
-                          <button
-                            key={d}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            aria-label={DIFFICULTY_LABEL[d]}
-                            title={DIFFICULTY_LABEL[d]}
-                            data-on={on}
-                            className={`choice ${on ? 'on' : ''}`}
-                            onClick={() => setDifficulty(d)}
-                          >
-                            <Pips difficulty={d} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <Hint {...keysOf('boards.difficulty')} {...hints} />
-                  </div>
-                </div>
-              )}
-              {song ? (
-                <SongBoard song={song} pick={shown} week={week} mod={mod} onWatch={onWatch} onProblem={setProblem} />
-              ) : (
-                <p className="hint boards-empty">Add a song and play it to see its board.</p>
-              )}
-            </>
-          ) : (
-            <SharedRuns library={library} onWatch={onWatch} onProblem={setProblem} />
-          )}
+      <PageHead title={view === 'songs' ? 'Leaderboards' : 'Shared replays'} hints={hints} onBack={back}>
+        {view === 'songs' && songs.length > 0 && (
+          <label className="find white" data-ring-box>
+            {keys ? <Hint kbd={keysOf('boards.search').kbd} {...hints} /> : <Search strokeWidth={ICON_STROKE} aria-hidden />}
+            <input
+              ref={search}
+              type="search"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder="Find a song"
+              aria-label="Find a song"
+              spellCheck={false}
+              enterKeyHint="search"
+            />
+          </label>
+        )}
+        <button type="button" className="btn" data-action="boards-replays" onClick={() => setView(view === 'songs' ? 'shared' : 'songs')}>
+          {view === 'songs' ? 'Shared replays' : 'Leaderboards'}
+          <Hint {...keysOf('boards.replays')} {...hints} />
+        </button>
+      </PageHead>
+      {view === 'shared' ? (
+        <main className="pane lb-shared">
+          <p className="pane-note">Runs players chose to share, newest first. Watch any of them.</p>
+          <SharedRuns library={library} onWatch={watch} onProblem={notify.error} />
         </main>
-      </div>
+      ) : !song ? (
+        <EmptyPoster who="lead" title="No boards yet">
+          Add a song and play it to see its board.
+        </EmptyPoster>
+      ) : (
+        <div className="panes lb">
+          {/* First the song, then its board: every song with charts, in the library's order. */}
+          <ol className="lb-songs" aria-label="Songs" data-nav-group="boards-side">
+            {listed.map((x) => (
+              <li key={x.id}>
+                <button
+                  type="button"
+                  className={x.id === song.id ? 'on' : ''}
+                  aria-current={x.id === song.id}
+                  data-autofocus={x.id === song.id ? '' : undefined}
+                  onClick={() => setSongId(x.id)}
+                >
+                  <Cover blob={x.cover} title={x.title} />
+                  <span className="two">
+                    <span className="two-title">{posterTitle(x.title, x.artist)}</span>
+                    <span className="two-sub">{x.artist || 'Unknown artist'}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {listed.length === 0 && <li className="hint">No song matches “{find}”.</li>}
+          </ol>
+          <main className="lb-board" style={tintStyle(tint)}>
+            <Grooves />
+            <header className="lb-head">
+              <Cover blob={song.cover} title={song.title} key={song.id} />
+              <span className="lb-words">
+                <span className="lb-artist">{song.artist || 'Unknown artist'}</span>
+                <FitTitle className="lb-title" title={song.title} artist={song.artist} />
+              </span>
+            </header>
+            <div className="lb-segs">
+              <Seg
+                label="When"
+                value={week ? 'week' : 'all'}
+                options={[
+                  { value: 'week', label: 'This week' },
+                  { value: 'all', label: 'All time' },
+                ]}
+                onPick={(v) => setWeek(v === 'week')}
+              />
+              <Seg
+                label="Part"
+                value={shown.part}
+                options={PARTS.map((p) => ({ value: p, label: PART_LABEL[p], disabled: !own.includes(p) }))}
+                onPick={setPart}
+              />
+              <Seg
+                label="Difficulty"
+                value={difficulty}
+                options={DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABEL[d] }))}
+                onPick={setDifficulty}
+              />
+            </div>
+            <SongBoard song={song} pick={shown} week={week} mod={mod} onWatch={watch} onProblem={notify.error} />
+          </main>
+        </div>
+      )}
     </div>
   );
 }
 
-/** A run's line: rank, name, stars, accuracy, difficulty and score, and Watch. */
+/** A run's line: place, name, score and accuracy, and Watch. */
 function Row({
   l,
   me,
-  difficulty,
+  mod,
   onWatch,
   onRemove,
+  onShare,
 }: {
   l: RankLine;
   me: boolean;
-  difficulty: Difficulty;
+  /** A moderator's board: every row keeps room for Remove, so the columns stay in line. */
+  mod: boolean;
   onWatch(): void;
   onRemove?: () => void;
+  onShare?: () => void;
 }) {
-  const accuracy = Math.round(l.accuracy * 100);
   return (
-    <li
-      className={`board-row ${me ? 'me' : ''} ${l.rank <= 3 ? `top top-${l.rank}` : ''}`}
-      style={{ ['--i' as string]: Math.min(l.rank, 20) }}
-    >
-      <span className="board-rank num">{l.rank === 1 ? <Crown strokeWidth={ICON_STROKE} aria-label="First" /> : l.rank}</span>
-      <span className="board-name">
-        {l.name}
-        {me && <span className="dim"> · you</span>}
-        {l.shared && <Share2 className="board-shared" strokeWidth={ICON_STROKE} aria-label="Shared replay" />}
+    <li className={me ? 'me' : ''} style={{ ['--i' as string]: Math.min(l.rank, 12) }}>
+      <span className="lb-rank">{l.rank}</span>
+      <span className="lb-name">
+        <span className="lb-who">{l.name}</span>
+        {me && <span className="lb-tag you">You</span>}
+        {l.fullCombo && <span className="lb-tag">Full combo</span>}
       </span>
-      <Stars n={l.stars} />
-      <span
-        className={`board-pill ${l.fullCombo ? 'fc' : ''} ${accuracy === 100 ? 'perfect' : ''}`}
-        title={l.fullCombo ? 'Full combo' : 'Accuracy'}
-      >
-        {l.fullCombo && accuracy < 100 ? 'FC' : `${accuracy}%`}
-      </span>
-      <span className="board-diff" title={DIFFICULTY_LABEL[difficulty]}>
-        {DIFF_LETTER[difficulty]}
-      </span>
-      <span className="board-score num">{l.score.toLocaleString()}</span>
-      <span className="board-acts">
-        <button type="button" className="btn small" onClick={onWatch}>
-          <Eye strokeWidth={ICON_STROKE} aria-hidden />
-          Watch
+      {onShare && (
+        <button
+          type="button"
+          className={`btn small lb-share ${l.shared ? 'on' : ''}`}
+          aria-pressed={l.shared}
+          title={l.shared ? 'Everyone finds it under Shared replays. Press to stop sharing it.' : 'Puts your run under Shared replays'}
+          onClick={onShare}
+        >
+          {l.shared ? 'Shared' : 'Share'}
         </button>
+      )}
+      <Stars n={l.stars} />
+      <span className="lb-acc">{Math.round(l.accuracy * 100)}%</span>
+      <span className="lb-score">{l.score.toLocaleString()}</span>
+      <span className="lb-acts">
+        <button type="button" className="icon-btn" aria-label={`Watch ${l.name}’s run`} title="Watch" onClick={onWatch}>
+          <Eye strokeWidth={ICON_STROKE} aria-hidden />
+        </button>
+        {mod && !onRemove && <span className="icon-btn" aria-hidden />}
         {onRemove && (
-          <button type="button" className="icon-btn" aria-label={`Remove ${l.name}’s run`} onClick={onRemove}>
+          <button type="button" className="icon-btn" aria-label={`Remove ${l.name}’s run`} title="Remove" onClick={onRemove}>
             <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
           </button>
         )}
@@ -384,6 +330,8 @@ function SongBoard({
 }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [none, setNone] = useState(false);
+  /** The board did not come (said in a notification): nothing is loading any more. */
+  const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   /** The run a moderator asked to remove, waiting for them to say yes. */
   const [removing, setRemoving] = useState<RankLine | null>(null);
@@ -400,6 +348,7 @@ function SongBoard({
       shownKey.current = key;
       setBoard(null);
       setNone(false);
+      setFailed(false);
     }
     void (async () => {
       const chart = await analysisManager.chart(song.id, pick.part, pick.difficulty).catch(() => undefined);
@@ -407,8 +356,12 @@ function SongBoard({
       if (!chart || !chart.notes.length) return setNone(true);
       try {
         const b = await online.rankings(song.id, await chartId(chart), pick.part, pick.difficulty, week);
-        if (live) setBoard(b);
+        if (!live) return;
+        setBoard(b);
+        setFailed(false);
       } catch (e) {
+        if (!live) return;
+        setFailed(true);
         problemRef.current((e as Error).message);
       }
     })();
@@ -417,11 +370,18 @@ function SongBoard({
     };
   }, [song.id, pick.part, pick.difficulty, week, version]);
 
-  if (none) return <p className="hint boards-empty">This song has no {PART_LABEL[pick.part].toLowerCase()} notes at this difficulty.</p>;
-  if (!board) return <p className="hint boards-empty">Loading the board…</p>;
+  if (none) return <p className="lb-none">This song has no {PART_LABEL[pick.part].toLowerCase()} notes at this difficulty.</p>;
+  if (!board)
+    return <p className="lb-none">{failed ? 'The board did not load. Pick the song again to try once more.' : 'Loading the board…'}</p>;
   const mine = board.me;
   const remove = (l: RankLine) =>
     void online.removeScore(l.scoreId, 'Removed from the leaderboard by a moderator').then(
+      () => setVersion((v) => v + 1),
+      (e) => onProblem((e as Error).message),
+    );
+  const share = () =>
+    mine &&
+    void online.share(mine.scoreId, !mine.shared).then(
       () => setVersion((v) => v + 1),
       (e) => onProblem((e as Error).message),
     );
@@ -430,44 +390,25 @@ function SongBoard({
       key={l.scoreId}
       l={l}
       me={l.scoreId === mine?.scoreId}
-      difficulty={pick.difficulty}
+      mod={mod}
+      onShare={l.scoreId === mine?.scoreId ? share : undefined}
       onWatch={() => onWatch(l.scoreId)}
       onRemove={mod && l.scoreId !== mine?.scoreId ? () => setRemoving(l) : undefined}
     />
   );
   return (
-    <div className="boards-list">
+    <div className="lb-list">
       {board.lines.length === 0 ? (
-        <p className="hint boards-empty">
+        <p className="lb-none">
           {week ? 'Nobody has played this chart here this week.' : 'Nobody has played this chart on this server yet.'} Finish it to be
           first.
         </p>
       ) : (
-        <ol className="board-rows" aria-label="Rankings">
+        <ol className="lb-rows" aria-label="Rankings">
           {board.lines.map(row)}
         </ol>
       )}
-      {mine && mine.rank > board.lines.length && <ol className="board-rows pinned">{row(mine)}</ol>}
-      {mine && (
-        <div className="boards-foot">
-          <span className="dim">
-            Your best: rank {mine.rank}, {mine.score.toLocaleString()}
-          </span>
-          <button
-            type="button"
-            className="btn small"
-            onClick={() =>
-              void online.share(mine.scoreId, !mine.shared).then(
-                () => setVersion((v) => v + 1),
-                (e) => onProblem((e as Error).message),
-              )
-            }
-          >
-            <Share2 strokeWidth={ICON_STROKE} aria-hidden />
-            {mine.shared ? 'Stop sharing my run' : 'Share my run'}
-          </button>
-        </div>
-      )}
+      {mine && mine.rank > board.lines.length && <ol className="lb-rows pinned">{row(mine)}</ol>}
       {removing && (
         <Dialog title="Remove the run" variant="card" closeLabel="Keep it" onClose={() => setRemoving(null)}>
           {(close) => (
@@ -476,12 +417,13 @@ function SongBoard({
               <p className="hint">
                 It leaves the server’s boards for good: rank {removing.rank} here, {removing.score.toLocaleString()}.
               </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Keep it
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger"
                 onClick={() => {
                   remove(removing);
                   close();
@@ -511,53 +453,45 @@ function SharedRuns({ library, onWatch, onProblem }: { library: SongMeta[]; onWa
   const server = useSyncExternalStore(serverSongs.subscribe, serverSongs.snapshot);
   /** Where the music of a run comes from: the library, streamed from the server, or none. */
   const music = (id: string) => (have(id) || server.held[id] ? 'own' : server.list.some((x) => x.id === id && x.audio) ? 'stream' : 'none');
-  if (!shared) return <p className="hint boards-empty">Loading the shared replays…</p>;
-  if (!shared.length) return <p className="hint boards-empty">Nobody has shared a replay yet. Share yours from a song’s board.</p>;
+  if (!shared) return <p className="pane-note">Loading the shared replays…</p>;
+  if (!shared.length)
+    return (
+      <EmptyPoster who="vocals" title="Nothing shared yet">
+        Nobody has shared a replay. Share yours from a song’s board.
+      </EmptyPoster>
+    );
   return (
-    <div className="boards-list">
-      <ol className="board-rows" aria-label="Shared replays">
-        {shared.map((r, i) => {
-          const Icon = PART_ICON[r.part as Part];
-          return (
-            <li key={r.scoreId} className="board-row shared" style={{ ['--i' as string]: Math.min(i, 20) }}>
-              <span className="board-rank">
-                <Icon strokeWidth={ICON_STROKE} aria-label={PART_LABEL[r.part]} />
+    <ol className="lb-rows dark" aria-label="Shared replays">
+      {shared.map((r, i) => {
+        const from = music(r.songId);
+        return (
+          <li key={r.scoreId} style={{ ['--i' as string]: Math.min(i, 12) }}>
+            <span className="two">
+              <span className="two-title">{r.title}</span>
+              <span className="two-sub">
+                {r.name}, {PART_LABEL[r.part]}, {DIFFICULTY_LABEL[r.difficulty]}
+                {from === 'stream' ? '. Streams the song' : from === 'none' ? '. Plays without music' : ''}
               </span>
-              <span className="board-name">
-                {r.name}
-                <span className="dim">
-                  {' '}
-                  · {r.title}
-                  {music(r.songId) === 'stream' ? ' · streams the song' : music(r.songId) === 'none' ? ' · no music' : ''}
-                </span>
-              </span>
-              <Stars n={r.stars} />
-              <span className="board-pill">{Math.round(r.accuracy * 100)}%</span>
-              <span className="board-diff" title={DIFFICULTY_LABEL[r.difficulty]}>
-                {DIFF_LETTER[r.difficulty]}
-              </span>
-              <span className="board-score num">{r.score.toLocaleString()}</span>
-              <span className="board-acts">
-                <button
-                  type="button"
-                  className="btn small"
-                  title={
-                    {
-                      own: undefined,
-                      stream: 'Streams the song from the server',
-                      none: 'Plays without music: neither you nor the server has this song',
-                    }[music(r.songId)]
-                  }
-                  onClick={() => onWatch(r.scoreId)}
-                >
-                  <Eye strokeWidth={ICON_STROKE} aria-hidden />
-                  Watch
-                </button>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+            </span>
+            <span className="lb-score">{r.score.toLocaleString()}</span>
+            <span className="lb-acc">{Math.round(r.accuracy * 100)}%</span>
+            <button
+              type="button"
+              className="btn"
+              title={
+                {
+                  own: undefined,
+                  stream: 'Streams the song from the server',
+                  none: 'Plays without music: neither you nor the server has this song',
+                }[from]
+              }
+              onClick={() => onWatch(r.scoreId)}
+            >
+              Watch
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

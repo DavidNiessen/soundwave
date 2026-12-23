@@ -1,14 +1,17 @@
-import { ImageOff, ImagePlus, Save } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { prepareCover } from '../storage/coverImage';
 import type { SongMeta } from '../storage/db';
 import type { MetaChange } from '../storage/songFile';
+import type { Settings } from '../game/settings';
+import { backInput } from '../input/pads';
+import { Hint, useHints } from './actions';
+import { albumName } from './albumName';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
-import { ICON_STROKE } from './icons';
 
 interface Props {
   song: SongMeta;
+  settings: Settings;
   /** Stores the change (in the game's own copy of the song). */
   onSave(change: MetaChange): Promise<void>;
   onClose(): void;
@@ -19,7 +22,7 @@ interface Props {
  * They are kept in the game's .soundwave copy of the song; the audio file it came from is never
  * written to.
  */
-export function MetadataSheet({ song, onSave, onClose }: Props) {
+export function MetadataSheet({ song, settings, onSave, onClose }: Props) {
   const [title, setTitle] = useState(song.title);
   const [artist, setArtist] = useState(song.artist);
   const [album, setAlbum] = useState(song.album ?? '');
@@ -27,6 +30,7 @@ export function MetadataSheet({ song, onSave, onClose }: Props) {
   const [cover, setCover] = useState<Blob | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hints = useHints(settings);
   const picker = useRef<HTMLInputElement>(null);
   const shown = cover === undefined ? song.cover : (cover ?? undefined);
 
@@ -53,54 +57,71 @@ export function MetadataSheet({ song, onSave, onClose }: Props) {
   };
 
   return (
-    <Dialog title={`Edit the details of ${song.title}`} onClose={onClose} closeLabel="Cancel">
+    <Dialog
+      title={`Edit the details of ${song.title}`}
+      variant="card"
+      className="meta-card"
+      onClose={onClose}
+      closeLabel="Cancel"
+      outsideCloses={false}
+    >
       {(close) => (
         <form
-          className="sheet-body meta-form"
+          className="pause-card"
           onSubmit={(e) => {
             e.preventDefault();
             void save(close);
           }}
         >
-          <h2 className="display meta-heading">Edit metadata</h2>
-
-          <div className="meta-art">
-            <Cover blob={shown} title={title.trim() || song.title} />
-            <div className="meta-art-actions">
+          <h2 className="display">Edit metadata</h2>
+          <div className="meta-columns">
+            <div className="meta-art">
+              <Cover blob={shown} title={title.trim() || song.title} />
               <button type="button" className="btn" onClick={() => picker.current?.click()}>
-                <ImagePlus strokeWidth={ICON_STROKE} aria-hidden />
-                {shown ? 'Change artwork' : 'Add artwork'}
+                Choose artwork
               </button>
-              <button type="button" className="btn" data-sfx="back" disabled={!shown} onClick={() => setCover(null)}>
-                <ImageOff strokeWidth={ICON_STROKE} aria-hidden />
-                Remove artwork
+              <button type="button" className="btn quiet" data-sfx="back" disabled={!shown} onClick={() => setCover(null)}>
+                Take it off
               </button>
             </div>
+            <div className="meta-fields">
+              <label className="field">
+                Title
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                  maxLength={300}
+                  spellCheck={false}
+                  data-autofocus
+                />
+              </label>
+              <label className="field">
+                Artist
+                <input value={artist} onChange={(e) => setArtist(e.target.value)} maxLength={300} spellCheck={false} />
+              </label>
+              <label className="field">
+                Album
+                <input
+                  value={album}
+                  onChange={(e) => setAlbum(e.target.value)}
+                  maxLength={300}
+                  spellCheck={false}
+                  placeholder={albumName({ title: title.trim() || song.title })}
+                />
+              </label>
+            </div>
           </div>
-
-          <label className="meta-field">
-            <span className="label">Title</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={300} spellCheck={false} data-autofocus />
-          </label>
-          <label className="meta-field">
-            <span className="label">Artist</span>
-            <input value={artist} onChange={(e) => setArtist(e.target.value)} maxLength={300} spellCheck={false} />
-          </label>
-          <label className="meta-field">
-            <span className="label">Album</span>
-            <input value={album} onChange={(e) => setAlbum(e.target.value)} maxLength={300} spellCheck={false} placeholder="None" />
-          </label>
-
-          <p className="hint">Saved in the game&rsquo;s copy of the song. Your original audio file stays as it is.</p>
+          <p className="pause-song">This changes the game&rsquo;s own copy. Your audio file stays as it is.</p>
           {error && <p className="error">{error}</p>}
-
-          <div className="sheet-actions">
-            <button type="button" className="btn" data-sfx="back" onClick={close}>
+          <div className="meta-actions">
+            <button type="button" className="btn big" data-sfx="back" onClick={close}>
               Cancel
+              <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />
             </button>
-            <button type="submit" className="btn primary" disabled={busy || !title.trim()}>
-              <Save strokeWidth={ICON_STROKE} aria-hidden />
+            <button type="submit" className="btn big primary" disabled={busy || !title.trim()}>
               {busy ? 'Saving…' : 'Save'}
+              <Hint kbd="Enter" {...hints} />
             </button>
           </div>
 

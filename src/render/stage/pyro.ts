@@ -174,6 +174,11 @@ export class ParticleSim {
     this.vel[i * 4 + 3] = 0;
   }
 
+  /** Puts every particle out at once. */
+  clear() {
+    for (let i = 0; i < this.used; i++) this.kill(i);
+  }
+
   /** Moves everything on by `dt`; false when nothing is alive (and nothing changed). */
   update(dt: number, gravity: number): boolean {
     if (!this.live) return false;
@@ -317,6 +322,14 @@ export class Pyro {
     for (let i = 0; i < JETS; i++)
       this.jets.push({ kind: 'gerb', x: 0, y: 0, z: 0, height: 0, spread: 0, lean: 0, r: 1, g: 1, b: 1, rate: 0, left: 0, carry: 0 });
     for (let i = 0; i < PAYLOADS; i++) this.payloads.push({ kind: 'peony', radius: 1, a: [1, 1, 1], b: [1, 1, 1], glitter: false });
+  }
+
+  /** Stops everything that sprays, flies or drifts, for a stage taken over by another song. */
+  clear() {
+    for (const j of this.jets) j.left = 0;
+    this.sparks.clear();
+    this.smoke.clear();
+    this.fogCarry = 0;
   }
 
   /**

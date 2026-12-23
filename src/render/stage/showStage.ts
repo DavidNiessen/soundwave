@@ -40,7 +40,7 @@ function apply() {
   if (key === shown) return;
   shown = key;
   setStageLook(stageLook(def));
-  setStageCovered(def.backdrop.kind !== 'venue');
+  setStageCovered('backdrop', def.backdrop.kind !== 'venue');
   void showScreenVideo(def.backdrop.kind === 'venue' ? def.screens : null);
   for (const l of listeners) l();
 }

@@ -1,8 +1,8 @@
 /**
- * The HUD of a replay's video, drawn onto the video's canvas: the page's own HUD is made of
- * elements, which a recording of a canvas cannot take. It follows that HUD's look: the song and its
- * timeline, the stars and the score at the lower left, the multiplier dial with the overdrive meter
- * on the deck, and the tag that says how each note went, with the streak above it.
+ * Lays a replay's video together, and draws a HUD for it where the game's own cannot be pictured
+ * (see video/hudFilm): in a video recorded or made on screen, and where the browser will not.
+ * The drawn one follows that HUD's look: the song with its score and timeline at the top, the stars and
+ * the note streak at the lower left, the multiplier on the deck, and the tag that says how each note went.
  */
 
 export interface VideoHudFrame {
@@ -10,70 +10,59 @@ export interface VideoHudFrame {
   t: number;
   duration: number;
   title: string;
-  artist: string;
-  /** "Lead score". */
-  scoreLabel: string;
+  /** "Lead, Expert". */
+  part: string;
+  /** The song's artwork, once it is read. */
+  art: CanvasImageSource | null;
   score: number;
-  /** The multiplier shown (overdrive doubles it), and the streak's own step (1..6) for its colour. */
+  /** The multiplier shown (overdrive doubles it). */
   multiplier: number;
-  level: number;
   /** How far the streak is toward the next step, 0..1 (1 at the top step). */
   streakP: number;
   streak: number;
-  /** The overdrive meter, 0..1, and whether overdrive is on. */
-  overdrive: number;
   overdriveActive: boolean;
   /** Stars earned (6: gold), and how far toward the next. */
   stars: number;
   starP: number;
   /** How the last note went, and how long ago, seconds. */
   feedback: { text: string; kind: string; age: number } | null;
-  /** Where the highway stands, in the video's pixels: the middle of its strike line, its foot, its width. */
-  deck: { x: number; y: number; foot: number; width: number } | null;
+  /** Where the highway stands, in the video's pixels: the middle of its strike line, its width. */
+  deck: { x: number; y: number; width: number } | null;
 }
 
+import type { HudPiece } from '../video/protocol';
 import type { GameSession } from '../game/GameSession';
 import { MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from '../game/scoring';
 
-const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif';
-const DIAL: Record<number, string> = { 1: '#d2c9fa', 2: '#3a8bff', 3: '#3ddc5a', 4: '#ffd23d', 5: '#ff8a1f', 6: '#ffd23d' };
-const TAG: Record<string, [string, string, string]> = {
-  perfect: ['#ffe489', '#ff7d3d', '#3a1500'],
-  great: ['#a6f9ea', '#3ab8ff', '#05283a'],
-  good: ['#cbbcff', '#6a4cf0', '#ffffff'],
-  miss: ['#ff97a6', '#bb2447', '#ffffff'],
-  od: ['#e2f5ff', '#bfe6ff', '#06203a'],
+const FONT = '"Bai Jamjuree", system-ui, sans-serif';
+/** The tag of how a note went: its colour and its ink, as in the game (.fb-tag in styles.css). */
+const TAG: Record<string, [string, string]> = {
+  perfect: ['#ffc94a', '#3a1500'],
+  great: ['#7fe3ff', '#05283a'],
+  good: ['#6b3ff2', '#ffffff'],
+  miss: ['#d5304f', '#ffffff'],
+  od: ['#bfe6ff', '#06203a'],
 };
-const PANEL = 'rgba(6, 4, 14, 0.62)';
-const EDGE = 'rgba(255, 255, 255, 0.11)';
-const STAR = '#c4a6ff';
-const GOLD = '#ffd23d';
-const OD = '#bfe6ff';
+const PANEL = '#ffffff';
+const DARK = '#0b0a0f';
+const SOFT = '#514c5e';
+const VIOLET = '#6b3ff2';
+const LIT = '#7b4dff';
+const GOLD = '#f2a51f';
+const OD = '#2f7bff';
 
 const clock = (s: number) => {
   const n = Math.max(0, Math.ceil(s));
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 
-function font(ctx: CanvasRenderingContext2D, px: number, weight = 900, italic = true, wide = true) {
-  ctx.font = `${italic ? 'italic ' : ''}${weight} ${Math.round(px)}px ${FONT}`;
-  // The game's display face is the wide cut of Archivo.
-  const c = ctx as CanvasRenderingContext2D & { fontStretch?: string };
-  if ('fontStretch' in c) c.fontStretch = wide ? 'expanded' : 'normal';
+function font(ctx: CanvasRenderingContext2D, px: number, weight = 700) {
+  ctx.font = `${weight} ${Math.round(px)}px ${FONT}`;
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
-}
-
-function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  roundRect(ctx, x, y, w, h, r);
-  ctx.fillStyle = PANEL;
-  ctx.fill();
-  ctx.strokeStyle = EDGE;
-  ctx.lineWidth = Math.max(1, r / 10);
-  ctx.stroke();
 }
 
 /** A five-pointed star centred on (x, y). */
@@ -101,178 +90,170 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   ctx.save();
   ctx.textBaseline = 'alphabetic';
 
-  // The score box: at the lower left, or across the top of an upright video (its foot is the deck's).
-  const boxW = portrait ? width - 64 * u : 400 * u;
-  const left = portrait ? 32 * u : 0.016 * width;
-  const songH = 88 * u;
-  const starsH = 52 * u;
-  const scoreH = 70 * u;
-  const gap = 12 * u;
-  const total = songH + starsH + scoreH + gap * 2;
-  const top = portrait ? 36 * u : height * 0.965 - total;
-
-  // The song and how far through it is.
-  panel(ctx, left, top, boxW, songH, 14 * u);
-  font(ctx, 17 * u, 700, false, false);
-  ctx.fillStyle = '#d2c9fa';
-  ctx.fillText(fitText(ctx, f.artist, boxW - 40 * u), left + 18 * u, top + 26 * u);
-  font(ctx, 24 * u, 800, false, false);
-  ctx.fillStyle = '#f6f3ff';
-  ctx.fillText(fitText(ctx, f.title, boxW - 40 * u), left + 18 * u, top + 52 * u);
-  const barX = left + 18 * u;
-  const barW = boxW - 110 * u;
-  const barY = top + 68 * u;
-  const p = f.duration > 0 ? Math.max(0, Math.min(1, f.t / f.duration)) : 0;
-  roundRect(ctx, barX, barY, barW, 6 * u, 3 * u);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.fill();
-  if (p > 0) {
-    roundRect(ctx, barX, barY, barW * p, 6 * u, 3 * u);
-    const g = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-    g.addColorStop(0, '#b3306f');
-    g.addColorStop(1, '#ff4d9d');
-    ctx.fillStyle = g;
-    ctx.fill();
-  }
-  ctx.fillStyle = '#f6f3ff';
-  ctx.fillRect(barX + barW * p - 1.5 * u, barY - 4 * u, 3 * u, 14 * u);
-  font(ctx, 17 * u, 800);
-  ctx.fillStyle = '#d2c9fa';
-  ctx.textAlign = 'right';
-  ctx.fillText(`-${clock(f.duration - f.t)}`, left + boxW - 16 * u, barY + 8 * u);
-  ctx.textAlign = 'left';
-
-  // The five stars: earned ones lit, the next one filling, all gold beyond five.
-  const starY = top + songH + gap + starsH / 2;
-  const gold = f.stars >= 6;
-  for (let i = 0; i < 5; i++) {
-    const cx = left + 24 * u + i * 50 * u;
-    const lit = gold || i < f.stars;
-    ctx.beginPath();
-    ctx.arc(cx, starY, 22 * u, 0, Math.PI * 2);
-    ctx.fillStyle = lit ? (gold ? '#c85c00' : '#221f30') : 'rgba(6, 4, 14, 0.6)';
-    ctx.fill();
-    if (!gold && i === f.stars && f.starP > 0) {
-      ctx.beginPath();
-      ctx.arc(cx, starY, 20 * u, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f.starP);
-      ctx.strokeStyle = STAR;
-      ctx.lineWidth = 3 * u;
-      ctx.stroke();
-    }
-    starPath(ctx, cx, starY + 1 * u, 13 * u);
-    ctx.fillStyle = gold ? GOLD : lit ? STAR : 'rgba(210, 201, 250, 0.28)';
-    ctx.fill();
-  }
-
-  // The score.
-  const scoreY = top + songH + starsH + gap * 2;
-  panel(ctx, left, scoreY, boxW, scoreH, 14 * u);
-  font(ctx, 15 * u, 900);
-  ctx.fillStyle = '#d2c9fa';
-  const [first, ...rest] = f.scoreLabel.toUpperCase().split(' ');
-  ctx.fillText(first, left + 18 * u, scoreY + 32 * u);
-  ctx.fillText(rest.join(' '), left + 18 * u, scoreY + 50 * u);
-  // A long score is set smaller, so it stays inside the panel beside its label.
-  const label = Math.max(ctx.measureText(first).width, ctx.measureText(rest.join(' ')).width);
-  const room = boxW - 18 * u - label - 14 * u - 22 * u;
+  // The song's bar: its artwork and name, the score in violet, the time left in black, and how far
+  // through it is along its foot. Across the top of an upright video, at the top left of a wide one.
+  const edge = 26 * u;
+  const barH = 76 * u;
+  const lineH = 7 * u;
+  const artW = f.art ? barH : 0;
   const text = Math.round(f.score).toLocaleString();
-  font(ctx, 46 * u, 900);
-  const size = Math.min(46 * u, (46 * u * room) / Math.max(1, ctx.measureText(text).width));
-  font(ctx, size, 900);
-  ctx.fillStyle = '#f6f3ff';
+  font(ctx, 40 * u);
+  const scoreW = Math.max(186 * u, ctx.measureText(text).width + 42 * u);
+  const leftW = 100 * u;
+  const maxName = (portrait ? width - edge * 2 : 640 * u) - artW - scoreW - leftW - 42 * u;
+  font(ctx, 22 * u);
+  const title = fitText(ctx, f.title.toUpperCase(), maxName);
+  let nameW = ctx.measureText(title).width;
+  font(ctx, 17 * u, 600);
+  const part = fitText(ctx, f.part, maxName);
+  nameW = Math.max(nameW, ctx.measureText(part).width);
+  if (portrait) nameW = maxName;
+  const barW = artW + nameW + 42 * u + scoreW + leftW;
+  ctx.save();
+  roundRect(ctx, edge, edge, barW, barH + lineH, 19 * u);
+  ctx.clip();
+  // White only behind the name: under the rest it would show as a hairline round the corners.
+  ctx.fillStyle = PANEL;
+  ctx.fillRect(edge + artW, edge, barW - artW - scoreW - leftW, barH);
+  if (f.art) ctx.drawImage(f.art, edge, edge, barH, barH);
+  const nameX = edge + artW + 17 * u;
+  font(ctx, 22 * u);
+  ctx.fillStyle = DARK;
+  ctx.fillText(title, nameX, edge + 34 * u);
+  font(ctx, 17 * u, 600);
+  ctx.fillStyle = SOFT;
+  ctx.fillText(part, nameX, edge + 58 * u);
+  const scoreX = edge + barW - leftW - scoreW;
+  ctx.fillStyle = VIOLET;
+  ctx.fillRect(scoreX, edge, scoreW, barH);
+  font(ctx, 40 * u);
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'right';
-  // Short of the panel's edge by the italic's lean.
-  ctx.fillText(text, left + boxW - 22 * u, scoreY + scoreH / 2 + 16 * u - (46 * u - size) * 0.35);
+  ctx.fillText(text, scoreX + scoreW - 21 * u, edge + barH / 2 + 14 * u);
+  ctx.fillStyle = DARK;
+  ctx.fillRect(edge + barW - leftW, edge, leftW, barH);
+  font(ctx, 22 * u);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText(clock(f.duration - f.t), edge + barW - leftW / 2, edge + barH / 2 + 8 * u);
+  ctx.textAlign = 'left';
+  const played = barW * (f.duration > 0 ? Math.max(0, Math.min(1, f.t / f.duration)) : 0);
+  ctx.fillStyle = '#bdb3dc';
+  ctx.fillRect(edge + Math.max(0, played - 1), edge + barH, barW - Math.max(0, played - 1), lineH);
+  ctx.fillStyle = '#4a22c4';
+  ctx.fillRect(edge, edge + barH, played, lineH);
+  ctx.restore();
+
+  // The stars and the streak: a card at the lower left, or under the bar of an upright video, whose
+  // foot is the deck's. Each star fills from the left; all of them turn gold beyond five.
+  const cardW = 298 * u;
+  const cardH = 140 * u;
+  const cardY = portrait ? edge + barH + lineH + 14 * u : height - edge - cardH;
+  roundRect(ctx, edge, cardY, cardW, cardH, 24 * u);
+  ctx.fillStyle = PANEL;
+  ctx.fill();
+  const gold = f.stars >= 6;
+  const cell = (cardW - 42 * u) / 5;
+  for (let i = 0; i < 5; i++) {
+    const cx = edge + 21 * u + cell * (i + 0.5);
+    const cy = cardY + 46 * u;
+    const rr = 25 * u;
+    const lit = gold || i < f.stars ? 1 : i === f.stars ? f.starP : 0;
+    starPath(ctx, cx, cy, rr);
+    ctx.fillStyle = '#cfc6e2';
+    ctx.fill();
+    if (lit > 0) {
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = gold ? GOLD : LIT;
+      ctx.fillRect(cx - rr, cy - rr, rr * 2 * lit, rr * 2);
+      ctx.restore();
+    }
+  }
+  font(ctx, 19 * u, 600);
+  ctx.fillStyle = SOFT;
+  ctx.fillText('Note streak', edge + 21 * u, cardY + cardH - 24 * u);
+  font(ctx, 42 * u);
+  ctx.fillStyle = DARK;
+  ctx.textAlign = 'right';
+  ctx.fillText(String(f.streak), edge + cardW - 21 * u, cardY + cardH - 21 * u);
   ctx.textAlign = 'left';
 
   if (f.deck) {
     const d = f.deck;
-    // The multiplier dial on the deck, the overdrive meter arching over it.
-    const r = Math.max(30 * u, Math.min(58 * u, (d.foot - d.y) * 0.39));
-    const cx = d.x;
-    const cy = Math.min(height - r - 8 * u, (d.y + d.foot) / 2);
-    const colour = f.overdriveActive ? OD : (DIAL[f.level] ?? DIAL[1]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
-    ctx.fillStyle = f.overdriveActive ? 'rgba(20, 50, 80, 0.85)' : 'rgba(6, 4, 14, 0.78)';
-    ctx.fill();
-    ctx.lineWidth = r * 0.09;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.stroke();
-    if (f.streakP > 0) {
+    // The multiplier on the deck's foot: a card that fills from below toward its next step, its
+    // number in the ink that reads on each half (at the top step in overdrive it stays blue).
+    const mw = 124 * u;
+    const mh = 94 * u;
+    const mx = d.x - mw / 2;
+    const my = height - mh - 18 * u;
+    const card = (paper: string, ink: string) => {
+      roundRect(ctx, mx, my, mw, mh, 21 * u);
+      ctx.fillStyle = paper;
+      ctx.fill();
+      ctx.fillStyle = ink;
+      const digits = String(f.multiplier);
+      font(ctx, 66 * u);
+      const dw = ctx.measureText(digits).width;
+      font(ctx, 33 * u);
+      const left = d.x - (dw + 2 * u + ctx.measureText('x').width) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillText('x', left + dw + 2 * u, my + 70 * u);
+      font(ctx, 66 * u);
+      ctx.fillText(digits, left, my + 70 * u);
+    };
+    if (f.overdriveActive) card(OD, '#ffffff');
+    else card(PANEL, DARK);
+    if (f.streakP > 0 && !(f.overdriveActive && f.streakP >= 1)) {
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f.streakP);
-      ctx.strokeStyle = colour;
-      ctx.stroke();
+      ctx.rect(mx, my + mh * (1 - f.streakP), mw, mh * f.streakP);
+      ctx.clip();
+      if (f.overdriveActive) card('#ffffff', '#1c5fd6');
+      else card('#6b3ff2', '#ffffff');
+      ctx.restore();
     }
-    // The overdrive arc: from the lower left, over the top, to the lower right.
-    const a0 = Math.PI * 0.75;
-    const a1 = Math.PI * 2.25;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = r * 0.08;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, a0, a1);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.stroke();
-    if (f.overdrive > 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, a0, a0 + (a1 - a0) * Math.min(1, f.overdrive));
-      ctx.strokeStyle = OD;
-      ctx.shadowColor = OD;
-      ctx.shadowBlur = f.overdriveActive || f.overdrive >= 0.25 ? 14 * u : 0;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-    }
-    ctx.lineCap = 'butt';
-    font(ctx, r * 0.62, 900);
-    ctx.fillStyle = colour;
-    ctx.textAlign = 'center';
-    ctx.fillText(`×${f.multiplier}`, cx, cy + r * 0.22);
 
-    // How the last note went: a tag beside the strike line, the streak above it once it counts.
+    // How the last note went: a tag beside the strike line.
     const fb = f.feedback;
     const life = 1.1;
     if (fb && fb.age < life) {
       const fade = fb.age < 0.08 ? fb.age / 0.08 : fb.age > life - 0.3 ? (life - fb.age) / 0.3 : 1;
       const pop = fb.age < 0.12 ? 1 + (0.12 - fb.age) * 1.6 : 1;
-      const [c0, c1, ink] = TAG[fb.kind] ?? TAG.good;
+      const [fill, ink] = TAG[fb.kind] ?? TAG.good;
       ctx.globalAlpha = Math.max(0, Math.min(1, fade));
-      font(ctx, 30 * u * pop, 900);
+      font(ctx, 30 * u * pop);
       const tw = ctx.measureText(fb.text).width + 34 * u;
       const th = 46 * u * pop;
       const tx = Math.max(12 * u, d.x - d.width / 2 - tw - 18 * u);
       const ty = d.y - th / 2;
       ctx.save();
       ctx.translate(tx, ty);
-      ctx.transform(1, 0, -0.18, 1, th * 0.09, 0);
       roundRect(ctx, 0, 0, tw, th, 8 * u);
-      const g = ctx.createLinearGradient(0, 0, tw, 0);
-      g.addColorStop(0, c0);
-      g.addColorStop(1, c1);
-      ctx.fillStyle = g;
+      ctx.fillStyle = fill;
       ctx.fill();
       ctx.restore();
       ctx.fillStyle = ink;
       ctx.textAlign = 'center';
       ctx.fillText(fb.text, tx + tw / 2, ty + th / 2 + 11 * u * pop);
-      if (f.streak >= 5) {
-        font(ctx, 38 * u, 900);
-        ctx.fillStyle = f.level >= 6 ? GOLD : '#f6f3ff';
-        ctx.fillText(String(f.streak), tx + tw / 2, ty - 12 * u);
-      }
       ctx.globalAlpha = 1;
     }
     ctx.textAlign = 'left';
   }
 
-  // The game's name in a corner, quietly.
-  font(ctx, 22 * u, 900);
+  ctx.restore();
+}
+
+/** The game's name in a corner, quietly. */
+function drawName(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const u = Math.min(width, height) / 1080;
+  ctx.save();
+  ctx.textBaseline = 'alphabetic';
+  font(ctx, 22 * u);
   ctx.globalAlpha = 0.75;
-  ctx.fillStyle = '#f6f3ff';
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'right';
-  ctx.fillText('SOUNDWAVE', width - 28 * u, portrait ? height - 28 * u : 44 * u);
+  ctx.fillText('SOUNDWAVE', width - 28 * u, height > width ? height - 28 * u : 44 * u);
   ctx.globalAlpha = 1;
   ctx.restore();
 }
@@ -284,8 +265,8 @@ export interface VideoFrameInfo {
   now: number;
   duration: number;
   title: string;
-  artist: string;
-  scoreLabel: string;
+  part: string;
+  art: CanvasImageSource | null;
   session: GameSession;
   feedback: { text: string; kind: string; at: number } | null;
   deck: VideoHudFrame['deck'];
@@ -299,14 +280,12 @@ export function videoHudFrame(f: VideoFrameInfo): VideoHudFrame {
     t: f.t,
     duration: f.duration,
     title: f.title,
-    artist: f.artist,
-    scoreLabel: f.scoreLabel,
+    part: f.part,
+    art: f.art,
     score: s.score,
     multiplier: s.multiplier,
-    level: multiplierFor(s.streak),
     streakP: top ? 1 : (s.streak % STREAK_PER_MULTIPLIER) / STREAK_PER_MULTIPLIER,
     streak: s.streak,
-    overdrive: s.overdrive,
     overdriveActive: s.overdriveActive,
     stars: s.progressStars,
     starP: s.nextStarProgress,
@@ -353,7 +332,8 @@ export function composeVideoFrame(
   height: number,
   stage: CanvasImageSource | null,
   highway: CanvasImageSource,
-  hud: VideoHudFrame | null,
+  /** The game's own HUD, in pieces (see video/hudFilm), or where that cannot be had, what a drawn one shows. */
+  hud: VideoHudFrame | HudPiece[] | null,
   /** How much of the highway shows (it leaves during an interlude). */
   highwayAlpha = 1,
 ) {
@@ -361,5 +341,9 @@ export function composeVideoFrame(
   g.globalAlpha = highwayAlpha;
   g.drawImage(highway, 0, 0, width, height);
   g.globalAlpha = 1;
-  if (hud) drawVideoHud(g as CanvasRenderingContext2D, width, height, hud);
+  if (!hud) return;
+  if (Array.isArray(hud)) {
+    for (const p of hud) g.drawImage(p.sheet, p.sx, p.sy, p.width, p.height, p.x, p.y, p.width, p.height);
+  } else drawVideoHud(g as CanvasRenderingContext2D, width, height, hud);
+  drawName(g as CanvasRenderingContext2D, width, height);
 }

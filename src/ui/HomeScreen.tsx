@@ -1,46 +1,41 @@
 import {
-  Clapperboard,
   Ellipsis,
   FilePlus2,
   Film,
   Pin,
   Trash2,
-  ListMusic,
-  PencilRuler,
-  Play,
-  Plus,
   Power,
   Search,
   Settings as SettingsIcon,
-  Sparkles,
   Upload,
   Globe,
   Download,
   MonitorDown,
-  type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { canPlay, type AnalysisStatus } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
 import { formatTime, SET_MAX, suggestSets, type SuggestedSet } from '../game/setlist';
 import type { SongMeta } from '../storage/db';
 import { getInputMode, useInputMode, usesFocus } from '../input/inputMode';
 import type { Settings } from '../game/settings';
-import { focusStart, TAB_EVENT, tabsHeld } from '../input/menuNav';
-import { backInput } from '../input/pads';
+import { focusStart, TAB_EVENT } from '../input/menuNav';
+import { confirmInput } from '../input/pads';
 import { menuPulse } from '../input/rumble';
 import { useGlyphStyle } from '../input/usePads';
 import { Hint, useActions, type Action } from './actions';
-import { Mosaic } from './Cover';
+import { Figure, Grooves, SceneGround, SongCard, type Who } from './MatchArt';
+import { useLean } from './useLean';
 import { OnlinePanel, type OnlinePanelProps } from './OnlinePanel';
-import { ICON_STROKE } from './icons';
 import { useStageBrowser } from './StageBrowser';
 import { TrackPicker, type TrackPickerProps } from './TrackPicker';
 import { ReplaysPanel, type ReplayActions, type ReplayCommands } from './ReplaysPanel';
 import { ExportsChip } from './ExportProgress';
 import type { ReplayMeta } from '../storage/replays';
+import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
 import { keysOf } from '../input/bindings';
+import { online as onlineClient } from '../net/client';
 
 interface Props {
   songs: SongMeta[];
@@ -49,6 +44,8 @@ interface Props {
   setlist: SongMeta[];
   /** Songs with at least one score. */
   played: ReadonlySet<string>;
+  /** The best accuracy on each song played, over every part and difficulty. */
+  best: ReadonlyMap<string, number>;
   /** Changes when the shuffle should deal again. */
   seed: number;
   importing: number;
@@ -58,7 +55,7 @@ interface Props {
   onSet(ids: string[]): void;
   onAdd(): void;
   /** What the Online tab needs: the party, the server's boards and songs, the player's look. */
-  online: Omit<OnlinePanelProps, 'base' | 'settings'>;
+  online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal'>;
   /** The player is in a party: the Online tab shows a dot. */
   inParty: boolean;
   /** What the Edit tab's list of tracks needs to bring songs in and open them in the editor. */
@@ -81,12 +78,12 @@ interface Props {
 
 /** The main menu's tabs: playing sets, playing online, making charts, picking the stage, and watching runs again. */
 type Tab = 'play' | 'online' | 'edit' | 'stage' | 'replays';
-const TABS: [Tab, string, LucideIcon][] = [
-  ['play', 'Play', Play],
-  ['online', 'Online', Globe],
-  ['edit', 'Edit', PencilRuler],
-  ['stage', 'Stage', Sparkles],
-  ['replays', 'Replays', Clapperboard],
+const TABS: [Tab, string][] = [
+  ['play', 'Play'],
+  ['online', 'Online'],
+  ['edit', 'Edit'],
+  ['stage', 'Stage'],
+  ['replays', 'Replays'],
 ];
 const tabIndex = (t: Tab) => TABS.findIndex(([id]) => id === t);
 /**
@@ -98,17 +95,41 @@ let lastTab: Tab = 'play';
 export function showOnlineTab() {
   lastTab = 'online';
 }
+/** Opens it on the Replays tab next time (the end of a set leads there). */
+export function showReplaysTab() {
+  lastTab = 'replays';
+}
 
 const total = (songs: SongMeta[]) => formatTime(songs.reduce((t, s) => t + s.duration, 0));
 /** "3 songs · 9:12", or just "3 songs" while the length is not known yet. */
 const summary = (songs: SongMeta[]) => [count(songs.length), total(songs)].filter(Boolean).join(' · ');
 const count = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
+/** Who stands on a suggested set's card (the shuffle shows its songs instead). */
+const SET_FIGURE: Record<string, Who> = { newest: 'bass', unplayed: 'drums' };
+
+function TileText({ title, cap }: { title: string; cap?: string }) {
+  return (
+    <span className="tile-text">
+      <span className="tile-title">{title}</span>
+      {cap && <span className="tile-cap">{cap}</span>}
+    </span>
+  );
+}
+
+/** How many songs a poster holds, in its corner. */
+const Count = ({ n }: { n: number }) => (
+  <span className="tile-count" aria-hidden>
+    {n}
+  </span>
+);
+
 export function HomeScreen({
   songs,
   status,
   setlist,
   played,
+  best,
   seed,
   importing,
   empty,
@@ -138,6 +159,10 @@ export function HomeScreen({
   const follow = useRef(false);
   /** Presses of New track in the action bar, passed on to the list that owns the file chooser. */
   const [picks, setPicks] = useState(0);
+  /** The player's name on the server they are signed in to: the Online tab's button to their account. */
+  const account = useSyncExternalStore(onlineClient.subscribe, () => onlineClient.snapshot().account?.name);
+  /** Presses of it, passed on to the panel that owns the account window. */
+  const [accountPresses, setAccountPresses] = useState(0);
   /** The Replays tab's shortcuts, which act on its highlighted replay. */
   const replayCommands = useRef<ReplayCommands | null>(null);
   const setTab = (t: Tab) => {
@@ -146,13 +171,9 @@ export function HomeScreen({
     setTurn(tabIndex(t) > tabIndex(tabRef.current) ? 'fwd' : 'back');
     setTabState(t);
   };
-  /** A tab the player picked: the look editor with changes not saved asks first, then switches. */
   const pickTab = (t: Tab, then?: () => void) => {
-    const go = () => {
-      then?.();
-      setTab(t);
-    };
-    if (t === tabRef.current || !tabsHeld(go)) go();
+    then?.();
+    setTab(t);
   };
 
   useEffect(() => {
@@ -179,44 +200,83 @@ export function HomeScreen({
   // Suggested sets are made of songs that can be played: analysed, with notes on some part.
   const ready = useMemo(() => songs.filter((s) => canPlay(status[s.id])), [songs, status]);
   const sets: SuggestedSet[] = useMemo(() => suggestSets(ready, played, seed), [ready, played, seed]);
-  const own = songs.length;
 
   const touch = mode === 'touch';
   // Tiles that were here when the screen opened arrive together; one that turns up later (a set
   // that became possible after an import) opens its own space instead of shoving the others aside.
   const opening = useRef<Set<string> | null>(null);
-  opening.current ??= new Set([...sets.map((s) => s.id), ...(empty ? ['add'] : [])]);
+  opening.current ??= new Set(sets.map((s) => s.id));
   const late = (id: string) => (opening.current!.has(id) ? '' : 'late');
+
+  /** The card that is lit: the one under the pointer or the focus, or the player's own set. */
+  const [lit, setLit] = useState('own');
+  const light = (id: string) => ({
+    onFocus: () => setLit(id),
+    onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && setLit(id),
+  });
+  const lean = useLean('.figure, .fan');
+  /** What pressing the lit card does, with the key or button that does it. */
+  const go = (id: string, label: string) => (
+    <span className="tile-go" aria-hidden data-on={lit === id}>
+      {label}
+      <Hint kbd="Enter" pad={confirmInput(style)} mode={mode} style={style} />
+    </span>
+  );
 
   const stage = useStageBrowser({ stages: settings.stage, settings, on: tab === 'stage', onChange: onStages });
 
   // What every tab has: T for Online, the settings, an update, the app, and the way out. The
   // Online tab declares its own actions over these (OnlinePanel), so it is handed them.
   const common: Action[] = [
-    { id: 'together', label: 'Online', icon: Globe, ...keysOf('home.together'), bar: false, run: () => pickTab('online') },
-    // The Stage tab has its own actions; Settings has nothing to do with it there.
-    ...(tab === 'stage' ? [] : [{ id: 'settings', label: 'Settings', icon: SettingsIcon, ...keysOf('home.settings'), run: onSettings }]),
+    {
+      id: 'together',
+      label: 'Online tab',
+      icon: Globe,
+      ...keysOf('home.together'),
+      bar: tab === 'play' && !touch,
+      run: () => pickTab('online'),
+    },
+    { id: 'settings', label: 'Settings', icon: SettingsIcon, ...keysOf('home.settings'), bar: false, run: onSettings },
     ...(update
       ? [{ id: 'update', label: `Update to ${update}`, icon: Download, ...keysOf('home.update'), bar: false, run: onUpdate }]
       : []),
     ...(onInstallApp
-      ? [{ id: 'install-app', label: 'Get the app', icon: MonitorDown, ...keysOf('home.install'), bar: false, run: onInstallApp }]
+      ? [{ id: 'install-app', label: 'Get the app', icon: MonitorDown, ...keysOf('home.install'), bar: tab === 'play', run: onInstallApp }]
       : []),
     // Esc and the controller's back button: there is nowhere further back than out.
-    ...(onExit && !stage.editing ? [{ id: 'exit', label: 'Exit', icon: Power, kbd: 'Escape', bar: false, run: onExit }] : []),
+    ...(onExit && !stage.editing ? [{ id: 'exit', label: 'Exit', icon: Power, kbd: 'Escape', run: onExit }] : []),
   ];
+
+  /** The search over the list, on Edit and Replays. */
+  const find: Action = {
+    id: 'search',
+    label: 'Search',
+    icon: Search,
+    ...keysOf('home.search'),
+    run: () => document.querySelector<HTMLInputElement>('.track-picker input[type=search]')?.focus(),
+  };
 
   useActions(
     [
       ...(tab === 'stage'
         ? stage.actions
         : tab === 'play'
-          ? [{ id: 'add', label: importing ? `Importing ${importing}…` : 'Add songs', icon: Upload, ...keysOf('home.add'), run: onAdd }]
+          ? [
+              {
+                id: 'add',
+                label: importing ? `Importing ${importing}…` : 'Add songs',
+                icon: Upload,
+                ...keysOf('home.add'),
+                bar: false,
+                run: onAdd,
+              },
+            ]
           : tab === 'online'
             ? []
             : tab === 'replays'
               ? replays.length
                 ? [
+                    find,
                     {
                       id: 'replay-options',
                       label: 'Options',
@@ -229,6 +289,7 @@ export function HomeScreen({
                       label: 'Export video',
                       icon: Film,
                       ...keysOf('home.replayExport'),
+                      // Its button, and Keep's and Delete's, stand on the poster in view.
                       bar: false,
                       run: () => replayCommands.current?.exportVideo(),
                     },
@@ -251,20 +312,13 @@ export function HomeScreen({
                   ]
                 : []
               : [
-                  {
-                    id: 'search',
-                    label: 'Search',
-                    icon: Search,
-                    ...keysOf('home.search'),
-                    bar: false,
-                    run: () => document.querySelector<HTMLInputElement>('.track-picker input[type=search]')?.focus(),
-                  },
+                  find,
                   {
                     id: 'new',
                     label: 'New track',
                     icon: FilePlus2,
                     ...keysOf('home.new'),
-                    primary: true,
+                    bar: false,
                     run: () => setPicks((n) => n + 1),
                   },
                 ]),
@@ -274,17 +328,30 @@ export function HomeScreen({
     { passive: tab === 'online' },
   );
 
+  // Only the Stage and Online tabs show the live stage behind them.
+  useStageCovered(tab !== 'stage' && tab !== 'online');
   const tabRow = useSlide<HTMLDivElement>(tab);
+  /** A button in the head: what the open tab adds to, and what every tab has. */
+  const headBtn = (id: string, label: string, command: string, run: () => void, extra = '') => (
+    <button key={id} type="button" className={`btn head-btn ${extra}`} data-action={id} onClick={run}>
+      {label}
+      <Hint {...keysOf(command)} mode={mode} style={style} />
+    </button>
+  );
 
   return (
-    <div className="page home" data-nav-bar>
+    <div
+      className={`page home ${tab === 'play' && empty ? 'first-start' : ''} ${tab === 'online' && !account ? 'way-page' : ''}`}
+      data-nav-bar
+    >
+      {tab === 'play' && empty && <SceneGround />}
       <header className="page-head home-head">
         <h1 className="wordmark">Soundwave</h1>
         <div className="tabs home-tabs">
           <Hint {...keysOf('menus.tabPrev')} mode={mode} style={style} />
           <div className="tab-row slide" role="tablist" aria-label="Main menu" ref={tabRow} data-nav-group="home-tabs">
             <span className="sel" aria-hidden />
-            {TABS.map(([id, label, Icon]) => (
+            {TABS.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -296,7 +363,6 @@ export function HomeScreen({
                 className={`tab ${tab === id ? 'on' : ''}`}
                 onClick={() => pickTab(id)}
               >
-                <Icon strokeWidth={ICON_STROKE} aria-hidden />
                 <span className="tab-label">{label}</span>
                 {id === 'online' && inParty && <span className="tab-dot" aria-label="In a party" />}
               </button>
@@ -304,28 +370,15 @@ export function HomeScreen({
           </div>
           <Hint {...keysOf('menus.tabNext')} mode={mode} style={style} />
         </div>
-        <ExportsChip />
-        {update && (
-          <button type="button" className="btn head-btn update-btn" data-action="update" onClick={onUpdate}>
-            <Hint kbd={keysOf('home.update').kbd} mode={mode} style={style} />
-            <Download strokeWidth={ICON_STROKE} aria-hidden />
-            Update to {update}
-          </button>
-        )}
-        {onInstallApp && (
-          <button type="button" className="btn head-btn install-btn" data-action="install-app" onClick={onInstallApp}>
-            <Hint kbd={keysOf('home.install').kbd} mode={mode} style={style} />
-            <MonitorDown strokeWidth={ICON_STROKE} aria-hidden />
-            Get the app
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className="btn exit-btn" data-action="exit" data-sfx="back" onClick={onExit}>
-            <Hint kbd="Escape" pad={backInput(style)} mode={mode} style={style} />
-            <Power strokeWidth={ICON_STROKE} aria-hidden />
-            Exit
-          </button>
-        )}
+        <div className="head-end" data-nav-group="home-head">
+          <ExportsChip />
+          {update && headBtn('update', 'Update', 'home.update', onUpdate, 'update-btn')}
+          {tab === 'play' && !empty && headBtn('add', importing ? `Importing ${importing}…` : 'Add songs', 'home.add', onAdd)}
+          {tab === 'edit' && headBtn('new', 'New track', 'home.new', () => setPicks((n) => n + 1))}
+          {tab === 'stage' && !stage.editing && headBtn('new-stage', 'New stage', 'stages.new', stage.add)}
+          {tab === 'online' && account && headBtn('party-account', account, 'party.signOut', () => setAccountPresses((n) => n + 1))}
+          {headBtn('settings', 'Settings', 'home.settings', onSettings)}
+        </div>
       </header>
       <main
         className={`page-body home-body ${turn}`}
@@ -348,100 +401,95 @@ export function HomeScreen({
           />
         ) : tab === 'online' ? (
           // The panel titles itself: signed out, its landing page has a title of its own.
-          <OnlinePanel {...online} settings={settings} base={common} />
+          <OnlinePanel {...online} settings={settings} base={common} accountSignal={accountPresses} />
+        ) : tab === 'play' && empty ? (
+          // Nothing to play yet: the whole screen says what to do first.
+          <section className="first-scene" aria-label="Add your music">
+            <Figure who="duo" />
+            <div className="first-text">
+              <h2 className="first-title">Add your music</h2>
+              <p>
+                Bring in a song from this {touch ? 'device' : 'computer'}. The game listens to it and writes charts for vocals, lead, bass
+                and drums. That takes about a minute with a graphics card.
+              </p>
+              <button type="button" className="btn big primary" data-action="add" data-autofocus onClick={onAdd}>
+                {importing ? `Importing ${importing}…` : 'Add songs'}
+                <Hint {...keysOf('home.add')} mode={mode} style={style} />
+              </button>
+              <p className="first-note">{touch ? '' : 'Or drop audio files on this window. '}Your songs stay on this device.</p>
+            </div>
+          </section>
         ) : tab === 'play' ? (
           <>
-            <h2 className="page-title">Pick a set</h2>
-            <div className="tiles" data-nav-group="tiles">
-              {/* The feature: the player's own set, with its covers, and its songs in order. */}
+            <h2 className="sr-only">Pick a set</h2>
+            <div className="tiles posters" data-nav-group="tiles" data-sets={sets.length} ref={lean}>
+              {/* The feature: the player's own set, with the band and its covers in order. */}
               <button
                 type="button"
-                className="tile hero"
+                className={`tile poster hero ${lit === 'own' ? 'lit' : ''}`}
                 data-autofocus
                 aria-label={
                   setlist.length
-                    ? `Your setlist: ${summary(setlist).replace(' · ', ', ')}`
+                    ? `Your setlist: ${summary(setlist).replace(' · ', ', ')}. ${setlist.map((s) => s.title).join(', ')}.`
                     : 'Your setlist: empty. Pick up to four songs from your library.'
                 }
+                {...light('own')}
                 onClick={onLibrary}
               >
-                {setlist.length ? (
-                  <Mosaic songs={setlist} />
-                ) : (
-                  <span className="mosaic blank" aria-hidden>
-                    <ListMusic strokeWidth={ICON_STROKE} />
-                  </span>
-                )}
-                <span className="tile-text">
-                  <span className="tile-title">Your setlist</span>
-                  <span className="tile-cap">{setlist.length ? summary(setlist) : 'Pick up to four songs from your library'}</span>
-                  <span className="hero-songs">
-                    {Array.from({ length: SET_MAX }, (_, i) => {
-                      const s = setlist[i];
-                      return (
-                        <span key={i} className={`hero-song ${s ? '' : 'open'}`}>
-                          <span className="hero-num">{i + 1}</span>
-                          <span className="hero-name">{s ? s.title : 'Open slot'}</span>
-                          {s && <span className="hero-by">{s.artist}</span>}
-                        </span>
-                      );
-                    })}
-                  </span>
-                </span>
+                <Grooves />
+                <Figure who="duo" />
+                <TileText
+                  title="Your setlist"
+                  cap={
+                    setlist.length
+                      ? [total(setlist), 'ready to play'].filter(Boolean).join(', ')
+                      : 'Pick up to four songs from your library'
+                  }
+                />
+                {setlist.length > 0 && <Count n={setlist.length} />}
+                {go('own', setlist.length ? 'Open setlist' : 'Pick songs')}
               </button>
-              <div className="tile-stack">
-                {sets.map((set, i) => {
-                  const list = set.songs.map((id) => byId.get(id)!).filter(Boolean);
-                  return (
-                    <button
-                      type="button"
-                      key={set.id}
-                      className={`tile ${late(set.id)}`}
-                      style={{ ['--i' as string]: i + 2 }}
-                      onClick={() => onSet(set.songs)}
-                    >
-                      <Mosaic songs={list} />
-                      <span className="tile-text">
-                        <span className="tile-title">{set.title}</span>
-                        <span className="tile-cap">{set.caption}</span>
-                        <span className="tile-meta">{summary(list)}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-                {empty && (
+              {sets.map((set, i) => {
+                const list = set.songs.map((id) => byId.get(id)!).filter(Boolean);
+                return (
                   <button
                     type="button"
-                    className={`tile add ${late('add')}`}
-                    style={{ ['--i' as string]: sets.length + 2 }}
-                    onClick={onAdd}
+                    key={set.id}
+                    aria-label={`${set.title}: ${set.caption}. ${summary(list).replace(' · ', ', ')}.`}
+                    className={`tile poster ${late(set.id)} ${lit === set.id ? 'lit' : ''}`}
+                    data-set={set.id}
+                    style={{ ['--i' as string]: i + 1 }}
+                    {...light(set.id)}
+                    onClick={() => onSet(set.songs)}
                   >
-                    <span className="mosaic blank dashed" aria-hidden>
-                      <Plus strokeWidth={ICON_STROKE} />
-                    </span>
-                    <span className="tile-text">
-                      <span className="tile-title">Add your music</span>
-                      <span className="tile-cap">
-                        {touch ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG and M4A. Each song
-                        takes about a minute to turn into charts.
+                    <Grooves />
+                    {set.id === 'shuffle' ? (
+                      <span className="fan" key={seed} aria-hidden>
+                        {list.slice(0, SET_MAX).map((s, k) => (
+                          <SongCard
+                            key={s.id}
+                            song={s}
+                            accuracy={best.get(s.id)}
+                            style={{ ['--k' as string]: k - (list.length - 1) / 2 }}
+                          />
+                        ))}
                       </span>
-                    </span>
+                    ) : (
+                      <Figure who={SET_FIGURE[set.id] ?? 'lead'} />
+                    )}
+                    {/* The two short posters are named by their title alone; what is in them is said to a screen reader. */}
+                    <TileText title={set.title} cap={set.id === 'shuffle' ? `${count(list.length)}, dealt at random` : undefined} />
+                    <Count n={list.length} />
+                    {go(set.id, 'Play')}
                   </button>
-                )}
-              </div>
+                );
+              })}
             </div>
           </>
         ) : (
           <>
             {/* Edit is a workbench, not a shelf: the tracks themselves, and a press on one opens it in the editor. */}
-            <div className="edit-head">
-              <h2 className="page-title">Edit a track</h2>
-              <p className="head-count">
-                {own
-                  ? `${own} ${own === 1 ? 'track' : 'tracks'} · pick one to open it in the editor`
-                  : 'Bring in a song to write its charts'}
-              </p>
-            </div>
+            <h2 className="sr-only">Edit a track</h2>
             <TrackPicker songs={songs} status={status} settings={settings} pickSignal={picks} {...tracks} />
           </>
         )}

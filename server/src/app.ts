@@ -8,7 +8,16 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MESSAGE_MAX, MOD_TOPICS, PROTOCOL_VERSION, type ServerInfo, type ServerMessage, type Topic } from '../../src/net/protocol.ts';
+import {
+  HEARTBEAT_MISSES,
+  HEARTBEAT_MS,
+  MESSAGE_MAX,
+  MOD_TOPICS,
+  PROTOCOL_VERSION,
+  type ServerInfo,
+  type ServerMessage,
+  type Topic,
+} from '../../src/net/protocol.ts';
 import { Accounts, Refusal } from './accounts.ts';
 import { proxyHops, type Config } from './config.ts';
 import type { Store, UserRow } from './db.ts';
@@ -18,7 +27,7 @@ import { zip } from './zip.ts';
 import { Rotation } from './rotation.ts';
 import { Scores } from './scores.ts';
 import { joinPage } from './joinPage.ts';
-import { Songs } from './songs.ts';
+import { COVER_MAX, Songs } from './songs.ts';
 import { PartySongs } from './partySongs.ts';
 import { clientMessage, SET_LIMIT } from './validate.ts';
 import { addressKey, RateLimit, Uploads } from './limits.ts';
@@ -78,6 +87,9 @@ class Binary {
   }
 }
 
+/** Where a song's cover is sent to. */
+const COVER_PATH = /^\/songs\/([0-9a-f]{64})\/cover$/;
+
 /** A JSON reviver that refuses numbers too big to be one (1e400 parses as Infinity). */
 function finite(_key: string, value: unknown) {
   if (typeof value === 'number' && !Number.isFinite(value)) throw new Refusal(400, 'That request has a number out of range.');
@@ -119,7 +131,13 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export async function startServer(config: Config, store: Store, log: (line: string) => void = console.log): Promise<RunningServer> {
+/** `heartbeatMs`: how often connections are checked (the tests check faster). */
+export async function startServer(
+  config: Config,
+  store: Store,
+  log: (line: string) => void = console.log,
+  heartbeatMs = HEARTBEAT_MS,
+): Promise<RunningServer> {
   const accounts = new Accounts(store, config);
   const scores = new Scores(store);
   const songs = new Songs(store, config);
@@ -325,7 +343,7 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     },
     'POST /scores': async (req, body) => {
       const taken = await scores.submit(me(req), body);
-      notify(['boards'], typeof body.songId === 'string' ? [body.songId] : []);
+      notify(body.share === true ? ['boards', 'replays'] : ['boards'], typeof body.songId === 'string' ? [body.songId] : []);
       return taken;
     },
     'GET /boards/top': (req) => (me(req), scores.topThisWeek()),
@@ -346,11 +364,18 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     },
     'POST /mod/kick': (req, body) => {
       const u = accounts.kick(me(req), body.name, body.reason);
+      drop(u.id, `A moderator signed you out.${typeof body.reason === 'string' && body.reason ? ` Reason: ${body.reason}` : ''}`);
+      notify(['users', 'log']);
+      return { ok: true };
+    },
+    'POST /mod/played': (req, body) => scores.playedBy(accounts.removable(me(req), body.name).id),
+    'POST /mod/remove': (req, body) => {
+      const u = accounts.remove(me(req), body.name, body.reason, body.confirm, (id) => scores.playedBy(id));
       drop(
         u.id,
-        `A moderator removed you from the server.${typeof body.reason === 'string' && body.reason ? ` Reason: ${body.reason}` : ''}`,
+        `An admin removed your account from this server.${typeof body.reason === 'string' && body.reason ? ` Reason: ${body.reason}` : ''}`,
       );
-      notify(['users', 'log']);
+      notify(['users', 'presence', 'boards', 'replays', 'log']);
       return { ok: true };
     },
     'POST /mod/ban': (req, body) => {
@@ -447,8 +472,18 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     [
       'POST',
       /^\/songs\/([0-9a-f]{64})\/edit$/,
-      (req, body, _ip, [id]) => {
-        const edited = songs.edit(me(req), id, body);
+      async (req, body, _ip, [id]) => {
+        const edited = await songs.edit(me(req), id, body);
+        notify(['songs', 'log']);
+        return edited;
+      },
+    ],
+    [
+      'PUT',
+      COVER_PATH,
+      async (req, _b, _ip, [id], raw) => {
+        const type = (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+        const edited = await songs.setCover(me(req), id, raw.length ? { type, body: raw } : null);
         notify(['songs', 'log']);
         return edited;
       },
@@ -537,7 +572,7 @@ export async function startServer(config: Config, store: Store, log: (line: stri
       const recover = q.get('recover') ?? '';
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:",
         'Cache-Control': 'no-store',
       });
       if (recover) return void res.end(joinPage(config, recover.slice(0, 64), true, 'recover'));
@@ -558,7 +593,8 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     const upload =
       (req.method === 'POST' && path === '/songs') ||
       (req.method === 'PUT' && (path.startsWith('/party/songs/') || /^\/songs\/[0-9a-f]{64}\/copies\//.test(path)));
-    const limit = path === '/scores' ? RUN_MAX : upload ? config.songMaxMb * 1024 * 1024 + 1 : BODY_MAX;
+    const picture = req.method === 'PUT' && COVER_PATH.test(path);
+    const limit = picture ? COVER_MAX : path === '/scores' ? RUN_MAX : upload ? config.songMaxMb * 1024 * 1024 + 1 : BODY_MAX;
     const ip = addressOf(req);
     let release: (() => void) | undefined;
     let read = false;
@@ -577,11 +613,12 @@ export async function startServer(config: Config, store: Store, log: (line: stri
           const u = me(req);
           if ((upload || path === '/scores') && !writeLimit.take(u.id))
             throw new Refusal(429, upload ? 'Too many songs at once. Wait a minute.' : 'Too many scores at once. Wait a minute.');
+          if (picture) songs.mayEdit(u);
           if (upload) release = await uploads.enter(u.id, res);
         }
         raw = await bodyOf(req, limit, upload && Number.isSafeInteger(declared) ? declared : undefined);
         read = true;
-        if (raw.length && !upload) {
+        if (raw.length && !upload && !picture) {
           try {
             const parsed: unknown = JSON.parse(raw.toString('utf8'), finite);
             if (typeof parsed === 'object' && parsed && !Array.isArray(parsed)) body = parsed as Record<string, unknown>;
@@ -619,12 +656,16 @@ export async function startServer(config: Config, store: Store, log: (line: stri
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MESSAGE_MAX });
   /** Each connection's address, to hold every address to a few connections. */
   const addresses = new WeakMap<WebSocket, string>();
+  /** Each connection's heartbeat: how much had come over it at the last check, and the checks since anything did. */
+  const pulses = new Map<WebSocket, { req: IncomingMessage; read: number; misses: number }>();
   /** The receiver's limit on one message (ws keeps it per connection, unexported: set where it is there). */
   const setMaxPayload = (ws: WebSocket, bytes: number) => {
     const receiver = (ws as unknown as { _receiver?: { _maxPayload?: number } })._receiver;
     if (receiver && typeof receiver._maxPayload === 'number') receiver._maxPayload = bytes;
   };
   wss.on('connection', (ws, req) => {
+    pulses.set(ws, { req, read: 0, misses: 0 });
+    ws.once('close', () => pulses.delete(ws));
     let user: UserRow | null = null;
     const address = addressOf(req);
     const mine = [...wss.clients].filter((c) => addresses.get(c) === address);
@@ -694,13 +735,14 @@ export async function startServer(config: Config, store: Store, log: (line: stri
         if (before && before !== ws) {
           before.send(JSON.stringify({ type: 'bye', reason: 'You signed in to this server somewhere else.' } satisfies ServerMessage));
           before.removeAllListeners('close');
+          before.once('close', () => pulses.delete(before));
           before.close(4004, 'replaced');
         }
         sockets.set(user.id, ws);
         live.set(user.id, user);
         notify(['users', 'presence']);
         say({ type: 'welcome', you: { id: user.id, name: user.name, role: user.role }, server: config.name, protocol: PROTOCOL_VERSION });
-        parties.reconnected(user.id);
+        parties.reconnected(user.id, msg.started);
         return;
       }
       if (msg.type === 'hello') return;
@@ -728,6 +770,20 @@ export async function startServer(config: Config, store: Store, log: (line: stri
 
   const ticker = setInterval(() => parties.tick(), 50);
 
+  // The heartbeat: every connection is pinged (browsers answer by themselves, even in a hidden tab),
+  // and one that nothing at all came over for a few checks is cut, so its player shows as
+  // reconnecting instead of holding a place nobody is in. Bytes are counted rather than messages: a
+  // big one still on its way over a slow line is a sign of life too.
+  const heartbeat = setInterval(() => {
+    for (const [ws, pulse] of pulses) {
+      const read = pulse.req.socket.bytesRead;
+      pulse.misses = read === pulse.read ? pulse.misses + 1 : 0;
+      pulse.read = read;
+      if (pulse.misses >= HEARTBEAT_MISSES) ws.terminate();
+      else if (ws.readyState === ws.OPEN) ws.ping();
+    }
+  }, heartbeatMs);
+
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject);
     http.listen(config.port, config.host, () => resolve());
@@ -740,6 +796,7 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     parties,
     close: async () => {
       clearInterval(ticker);
+      clearInterval(heartbeat);
       if (flushTimer) clearTimeout(flushTimer);
       for (const ws of wss.clients) ws.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));

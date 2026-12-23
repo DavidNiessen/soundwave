@@ -14,7 +14,7 @@
 
 **[Play in your browser](https://soundwave.niessen.dev)** · **[Download the app](https://github.com/DavidNiessen/soundwave/releases/latest)** for Windows, macOS and Linux
 
-![Soundwave in play: the note highway in front of the night-time stage, with the crowd, the lights and the score](docs/screenshot.webp)
+![Soundwave in play: the note highway in front of the band on the night-time stage, with the song, the score and overdrive](docs/screenshot.webp)
 
 A rhythm game for your own music. Drop in a song (MP3, WAV, FLAC, OGG, M4A). The game analyzes its percussive, melodic and harmonic content and generates **Lead**, **Bass**, **Drums** and **Vocals** charts at four difficulties:
 
@@ -35,7 +35,7 @@ A rhythm game for your own music. Drop in a song (MP3, WAV, FLAC, OGG, M4A). The
 
 ## Playing
 
-Default keys are `D F J K` (plus `L` on Expert), `Space` for overdrive and `Esc` (or `P`) to pause. All of them can be changed in Settings → Shortcuts. The pause menu also opens Settings (volume, audio offset and note speed take effect in the paused song; the rest from the next one) and asks before a song is restarted, skipped or left.
+Default keys are `D F J K` (plus `L` on Expert), `Space` for overdrive and `Esc` (or `P`) to pause. All of them can be changed in Settings → Controls. The pause menu also opens Settings (volume, audio offset and note speed take effect in the paused song; the rest from the next one) and asks before a song is restarted, skipped or left.
 
 Menus, controllers, audio output and replays are covered in the [playing guide](docs/playing.md).
 
@@ -46,7 +46,7 @@ Menus, controllers, audio output and replays are covered in the [playing guide](
 - [Playing together](docs/playing-together.md): parties, Showdown, leaderboards and Join from Discord on a self-hosted server
 - [Running a server](docs/server-setup.md): setting one up step by step ([server/README.md](server/README.md) is its reference)
 - [How analysis works](docs/analysis.md): stem separation, transcription, beats and bars, charting
-- [The 3D stage](docs/stage.md): how the stage, the band and the crowd are built and drawn
+- [The 3D stage](docs/stage.md): how the stage, the players and the crowd are built and drawn
 - [Song files](docs/song-files.md): the `.soundwave` format and library backups
 - [Development](docs/development.md): the desktop app, the production web build and the tests
 - [The app icon](docs/app-icon.md): how the icon is rendered and cut
@@ -68,11 +68,11 @@ Building the desktop app, the production web build and the tests are in [docs/de
 
 ## Releases
 
-Every push to `main` is checked, and the desktop app is built for Windows, macOS and Linux and published as a **pre-release** (version: the next patch with the run number, such as `0.1.1-42`) for trying the newest work. Only the newest three are kept. Installed apps never update to a pre-release.
+Every push to `main` is checked, and the desktop app is built for Windows, macOS and Linux and published as a **pre-release** (version: the next patch with the run number, such as `0.1.1-42`, or a version raised ahead of its release, such as `1.0.0-42`) for trying the newest work. Only the newest three are kept. Installed apps never update to a pre-release.
 
 A **full release** is started by hand: Actions › **Release** › Run workflow, choosing which part of the version to raise (or an exact version). It checks `main`, commits the version and tags it, builds and signs the app for all three systems, publishes the release with the updater's `latest.json`, and deploys the website to GitHub Pages. The website is only ever deployed from a full release.
 
-The desktop app looks for a new full release when it starts (Settings › Advanced › Updates; it can be switched off) and shows an **Update** button on the main menu when there is one. Installing downloads the release, checks its signature against the public key in `src-tauri/tauri.conf.json`, installs it and starts again. The matching private key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`; without it a release cannot be built, and if it is lost, installed apps can no longer update themselves, so keep a copy somewhere safe.
+The desktop app looks for a new full release when it starts (Settings → Library and updates; it can be switched off) and shows an **Update** button on the main menu when there is one. Installing downloads the release, checks its signature against the public key in `src-tauri/tauri.conf.json`, installs it and starts again. The matching private key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`; without it a release cannot be built, and if it is lost, installed apps can no longer update themselves, so keep a copy somewhere safe.
 
 The workflows are in `.github/workflows`: `ci.yml` (checks, also on pull requests), `prerelease.yml` and `release.yml`.
 
@@ -92,8 +92,8 @@ Third-party parts keep their own licences:
 | idb, lucide-react                                                                                                                                 | ISC                                                                              |
 | mediabunny (the replay videos' MP4 writer)                                                                                                        | MPL 2.0                                                                          |
 | Basic Pitch (code and model), Tauri                                                                                                               | Apache-2.0 (Tauri also MIT)                                                      |
-| Archivo typeface (`src/ui/fonts/archivo`)                                                                                                         | SIL Open Font License 1.1                                                        |
-| Band and crowd characters, and the crowd's dance loop: Ultimate Modular Men, Ultimate Modular Women and Universal Animation Library by Quaternius | CC0 1.0 (public domain)                                                          |
+| Bai Jamjuree typeface (`src/ui/fonts/bai-jamjuree`)                                                                                               | SIL Open Font License 1.1                                                        |
+| Crowd characters and their dance loop: Ultimate Modular Men, Ultimate Modular Women and Universal Animation Library by Quaternius                 | CC0 1.0 (public domain)                                                          |
 | The crowd in the finale sound: "Crowd cheering" by voicebosch, from Pixabay                                                                       | Pixabay Content License (free to use, not to be passed on as a standalone sound) |
 | The applause under it: recordings by thore (public domain) and by Sandermotions (CC0), from Wikimedia Commons                                     | Public domain / CC0 1.0                                                          |
 | Demucs (the code the stem model was exported from)                                                                                                | MIT                                                                              |

@@ -1,19 +1,20 @@
-import { ArrowLeft, CircleDot, Eye, EyeOff, FastForward, Film, Minus, Pause, Play, Plus, Rewind, RotateCcw, SkipBack } from 'lucide-react';
+import { ArrowLeft, CircleDot, Eye, EyeOff, FastForward, Film, Gauge, Pause, Play, Rewind, RotateCcw, SkipBack } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getEngine } from '../audio/engine';
 import { playSfx } from '../audio/sfx';
 import type { Chart } from '../chart/types';
-import { PlayController, REPLAY_START, timelineShape, type PlayPhase } from '../game/PlayController';
+import { timelineShape } from '../game/hudWriter';
+import { PlayController, REPLAY_START, type PlayPhase } from '../game/PlayController';
 import { replayMisses, replayResults, type ReplayInputs } from '../game/replay';
 import type { Settings } from '../game/settings';
-import { keysOf } from '../input/bindings';
+import { keysOf, pressed } from '../input/bindings';
 import { useInputMode } from '../input/inputMode';
 import { NAV_EVENT, TAB_EVENT, type Dir } from '../input/menuNav';
 import { backInput, confirmInput, pads, PAUSE_INPUT } from '../input/pads';
 import { menuPulse } from '../input/rumble';
 import { MODE_LABEL, type ReplayMeta } from '../storage/replays';
 import { playShowdownSfx } from '../audio/showdownSfx';
-import { Hint, useActions, useHints } from './actions';
+import { Hint, keyName, useActions, useHints } from './actions';
 import { Dialog } from './Dialog';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL, Stars } from './icons';
 import { ExportBox } from './ExportProgress';
@@ -21,6 +22,7 @@ import { hudRefs, PlayHud } from './PlayHud';
 
 interface Props {
   replay: ReplayMeta;
+  cover?: Blob;
   /** The chart as it was played. */
   chart: Chart;
   inputs: ReplayInputs;
@@ -35,12 +37,10 @@ interface Props {
 
 /** The playback speeds, slowest first. */
 export const REPLAY_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-/** Seconds a jump back or forward covers, and a step along the timeline with the arrows or the D-pad. */
-const JUMP = 10;
-const NUDGE = 5;
+/** Seconds a jump back or forward covers, also along the timeline with the D-pad. */
+const JUMP = 5;
 /** Directions on a controller (see input/menuNav). */
 const PAD_DIRS = new Set(['b12', 'b13', 'b14', 'b15', 'a0-', 'a0+', 'a1-', 'a1+']);
-const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /** A song time as m:ss (negative times, before the song, count as 0:00). */
 export const clock = (t: number) => {
@@ -61,14 +61,14 @@ export function replayDate(ms: number, now = Date.now()): string {
   });
 }
 
-const speedLabel = (r: number) => `${r}×`;
+const speedLabel = (r: number) => `${r}x`;
 
 /**
  * A saved run played back on the highway and the stage, as it was played: every hit, miss, hold
  * and overdrive. It can be paused, jumped through, played from the start and slowed down or sped
  * up. The controls step aside while it plays, and come back with any input.
  */
-export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, onBack, onExport }: Props) {
+export function ReplayScreen({ replay, cover, chart, inputs, buffer, silent, settings, onBack, onExport }: Props) {
   const hints = useHints(settings);
   const styleRef = useRef(hints.style);
   styleRef.current = hints.style;
@@ -79,7 +79,6 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
   const stageRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const scrubRef = useRef<HTMLDivElement>(null);
-  const timeRef = useRef<HTMLSpanElement>(null);
   const ctrlRef = useRef<PlayController | null>(null);
   const [phase, setPhase] = useState<PlayPhase>('playing');
   const phaseRef = useRef(phase);
@@ -141,7 +140,6 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
       const now = clock(t);
       if (now === shown) return;
       shown = now;
-      if (timeRef.current) timeRef.current.textContent = now;
       scrubRef.current?.setAttribute('aria-valuenow', String(Math.max(0, Math.floor(t))));
       scrubRef.current?.setAttribute('aria-valuetext', `${now} of ${clock(ctrl.duration)}`);
     };
@@ -221,14 +219,27 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
   }, [stepRate]);
 
   // Hidden controls stay hidden while the replay's shortcuts are used (play, jumps, speed). They come
-  // back with the hide key, a click or tap, or a move or press of the menus: that move or press
-  // only brings them back, it does not also act on a control the player could not see.
+  // back with the hide key, Enter, a click or tap, or a move or press on a controller: that move or
+  // press only brings them back, it does not also act on a control the player could not see.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!awayRef.current || (!ARROW_KEYS.has(e.key) && e.key !== 'Enter')) return;
+      if (document.querySelector('[data-modal]')) return;
+      // The arrows work the replay instead of moving the focus: every control here has a key of its own.
+      const run = pressed(e, 'replay.back')
+        ? () => seekBy(-JUMP)
+        : pressed(e, 'replay.forward')
+          ? () => seekBy(JUMP)
+          : pressed(e, 'replay.faster')
+            ? () => stepRate(1)
+            : pressed(e, 'replay.slower')
+              ? () => stepRate(-1)
+              : awayRef.current && e.key === 'Enter'
+                ? wake
+                : null;
+      if (!run) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      wake();
+      run();
     };
     const pointer = () => awayRef.current && wake();
     const release = pads.capture((e) => {
@@ -243,7 +254,7 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('pointerdown', pointer);
     };
-  }, [wake]);
+  }, [wake, seekBy, stepRate]);
 
   // The timeline takes left and right for itself: a step back or forward through the song.
   useEffect(() => {
@@ -252,7 +263,7 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
       const dir = (e as CustomEvent<{ dir: Dir }>).detail.dir;
       if (dir !== 'left' && dir !== 'right') return;
       e.preventDefault();
-      seekBy(dir === 'left' ? -NUDGE : NUDGE);
+      seekBy(dir === 'left' ? -JUMP : JUMP);
     };
     el.addEventListener(NAV_EVENT, move);
     return () => el.removeEventListener(NAV_EVENT, move);
@@ -302,12 +313,12 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
     },
     // The menu button pauses a replay as it pauses a song.
     { id: 'play-menu', label: 'Play or pause', icon: Play, pad: PAUSE_INPUT, bar: false, run: toggle },
-    { id: 'rewind', label: `Back ${JUMP} seconds`, icon: Rewind, ...keysOf('replay.back'), bar: false, run: () => seekBy(-JUMP) },
+    { id: 'rewind', label: `Back ${JUMP} seconds`, icon: Rewind, pad: keysOf('replay.back').pad, bar: false, run: () => seekBy(-JUMP) },
     {
       id: 'forward',
       label: `Forward ${JUMP} seconds`,
       icon: FastForward,
-      ...keysOf('replay.forward'),
+      pad: keysOf('replay.forward').pad,
       bar: false,
       run: () => seekBy(JUMP),
     },
@@ -332,19 +343,31 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
   // The run judged again, as the highway shows it: a replay recorded before judging went by time
   // (format 1) can come out a point or two off the result stored with it.
   const r = useMemo(() => replayResults(chart, inputs), [chart, inputs]);
-  const what = `${PART_LABEL[replay.part]} · ${DIFFICULTY_LABEL[replay.difficulty]}`;
-  const prev = keysOf('menus.tabPrev');
-  const next = keysOf('menus.tabNext');
-  const slowest = rate <= REPLAY_SPEEDS[0];
-  const fastest = rate >= REPLAY_SPEEDS[REPLAY_SPEEDS.length - 1];
+  const what = `${PART_LABEL[replay.part]}, ${DIFFICULTY_LABEL[replay.difficulty]}`;
+  const [slower, faster] = [keysOf('replay.slower'), keysOf('replay.faster')];
+  /** A press of the speed button goes through the speeds and round again. */
+  const cycleRate = () => {
+    const c = ctrlRef.current;
+    if (!c) return;
+    const i = REPLAY_SPEEDS.indexOf(c.playbackRate as (typeof REPLAY_SPEEDS)[number]);
+    const next = REPLAY_SPEEDS[(i + 1) % REPLAY_SPEEDS.length];
+    playSfx('tab');
+    setRateState(next);
+    void c.setRate(next);
+  };
 
   return (
     <div className={`play replay ${away ? 'away' : ''}`} data-lanes={chart.lanes} data-ring-off={away ? '' : undefined}>
       <div ref={stageRef} className="layer stage-host" />
       <canvas ref={hwRef} className="layer highway" />
       <div ref={hudRef} className="hud">
-        <PlayHud title={replay.title} artist={replay.artist} position={1} total={1} chart={chart} settings={settings} replay />
+        <PlayHud title={replay.title} cover={cover} position={1} total={1} chart={chart} settings={settings} replay />
       </div>
+      <button type="button" className="replay-back" data-action="back" data-sfx="back" data-nav-skip onClick={onBack}>
+        Back
+        <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />
+      </button>
+      {/* With the controls hidden, this says it is a replay and not a song being played. */}
       <div className="replay-badge" aria-hidden>
         <CircleDot strokeWidth={ICON_STROKE} />
         Replay
@@ -358,22 +381,36 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
 
       <div className="replay-stack">
         <ExportBox replayId={replay.id} />
+        {silent && <p className="replay-note">Plays without music: the song is no longer in your library.</p>}
         <section className="replay-dock" aria-label="Replay controls" data-nav-group="replay">
-          <header className="replay-head">
-            <div className="replay-what">
-              <span className="replay-title" title={replay.title}>
-                {replay.title}
-              </span>
-              <span className="replay-sub">
-                {what} · {replayDate(replay.date)}
-              </span>
-            </div>
-            <span className="replay-time" aria-hidden>
-              <span ref={timeRef}>0:00</span>
-              <span className="replay-total"> / {clock(duration)}</span>
-            </span>
-          </header>
-          {silent && <p className="replay-note">Plays without music: the song is no longer in your library.</p>}
+          <button type="button" className="btn" data-action="restart" aria-label="From the start" onClick={restart}>
+            <SkipBack strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="btn-label">Start</span>
+            <Hint {...keysOf('replay.restart')} {...hints} />
+          </button>
+          <button type="button" className="btn" data-action="rewind" aria-label={`Back ${JUMP} seconds`} onClick={() => seekBy(-JUMP)}>
+            <Rewind strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="btn-label">Back {JUMP} s</span>
+            <Hint {...keysOf('replay.back')} {...hints} />
+          </button>
+          <button
+            type="button"
+            className="btn primary replay-play"
+            data-action="play"
+            data-sfx="none"
+            data-autofocus
+            aria-label={playing ? 'Pause' : ended || phase === 'finished' ? 'Watch again' : 'Play'}
+            onClick={toggle}
+          >
+            {playing ? <Pause strokeWidth={ICON_STROKE} aria-hidden /> : <Play strokeWidth={ICON_STROKE} aria-hidden />}
+            <span className="btn-label">{playing ? 'Pause' : 'Play'}</span>
+            <Hint {...keysOf('replay.play')} {...hints} />
+          </button>
+          <button type="button" className="btn" data-action="forward" aria-label={`On ${JUMP} seconds`} onClick={() => seekBy(JUMP)}>
+            <FastForward strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="btn-label">On {JUMP} s</span>
+            <Hint {...keysOf('replay.forward')} {...hints} />
+          </button>
           <div
             ref={scrubRef}
             className="replay-scrub"
@@ -396,90 +433,42 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
             ))}
             <span className="replay-head-dot" aria-hidden />
           </div>
-          <div className="replay-transport">
-            <button type="button" className="btn replay-btn" data-action="restart" aria-label="From the start" onClick={restart}>
-              <Hint {...keysOf('replay.restart')} {...hints} />
-              <SkipBack strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="btn replay-btn"
-              data-action="rewind"
-              aria-label={`Back ${JUMP} seconds`}
-              onClick={() => seekBy(-JUMP)}
-            >
-              <Hint {...keysOf('replay.back')} {...hints} />
-              <Rewind strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="btn primary replay-btn replay-play"
-              data-action="play"
-              data-sfx="none"
-              data-autofocus
-              aria-label={playing ? 'Pause' : ended || phase === 'finished' ? 'Watch again' : 'Play'}
-              onClick={toggle}
-            >
-              <Hint {...keysOf('replay.play')} {...hints} />
-              {playing ? <Pause strokeWidth={ICON_STROKE} aria-hidden /> : <Play strokeWidth={ICON_STROKE} aria-hidden />}
-            </button>
-            <button
-              type="button"
-              className="btn replay-btn"
-              data-action="forward"
-              aria-label={`Forward ${JUMP} seconds`}
-              onClick={() => seekBy(JUMP)}
-            >
-              <Hint {...keysOf('replay.forward')} {...hints} />
-              <FastForward strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
-            <div className="replay-speed" role="group" aria-label={`Speed ${speedLabel(rate)}`}>
-              <button
-                type="button"
-                className="icon-btn small"
-                aria-label="Slower"
-                disabled={slowest}
-                data-sfx="none"
-                onClick={() => stepRate(-1)}
-              >
-                <Hint kbd={prev.kbd} pad={prev.pad} {...hints} />
-                <Minus strokeWidth={ICON_STROKE} aria-hidden />
-              </button>
-              <span className="replay-rate" aria-live="polite">
-                {speedLabel(rate)}
-              </span>
-              <button
-                type="button"
-                className="icon-btn small"
-                aria-label="Faster"
-                disabled={fastest}
-                data-sfx="none"
-                onClick={() => stepRate(1)}
-              >
-                <Plus strokeWidth={ICON_STROKE} aria-hidden />
-                <Hint kbd={next.kbd} pad={next.pad} {...hints} />
-              </button>
-            </div>
-          </div>
-          <footer className="replay-foot">
-            <button type="button" className="btn small quiet" data-action="back" data-sfx="back" onClick={onBack}>
-              <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />
-              <ArrowLeft strokeWidth={ICON_STROKE} aria-hidden />
-              Back
-            </button>
-            <span className="replay-foot-end">
-              <button type="button" className="btn small quiet" data-action="export" onClick={exportVideo}>
-                <Hint {...keysOf('replay.export')} {...hints} />
-                <Film strokeWidth={ICON_STROKE} aria-hidden />
-                Video
-              </button>
-              <button type="button" className="btn small quiet" data-action="controls" onClick={toggleControls}>
-                <Hint {...keysOf('replay.controls')} {...hints} />
-                <EyeOff strokeWidth={ICON_STROKE} aria-hidden />
-                Hide
-              </button>
-            </span>
-          </footer>
+          <button
+            type="button"
+            className="btn replay-rate"
+            aria-label={`Speed ${speedLabel(rate)}. Press to change.`}
+            title="How fast the replay plays"
+            data-sfx="none"
+            onClick={cycleRate}
+          >
+            <Gauge strokeWidth={ICON_STROKE} aria-hidden />
+            <span aria-live="polite">{speedLabel(rate)}</span>
+            {hints.mode === 'pad' ? (
+              <>
+                <Hint pad={keysOf('menus.tabPrev').pad} {...hints} />
+                <Hint pad={keysOf('menus.tabNext').pad} {...hints} />
+              </>
+            ) : (
+              hints.mode !== 'touch' &&
+              slower.kbd &&
+              faster.kbd && (
+                <kbd className="keycap-hint">
+                  {keyName(faster.kbd)}
+                  {keyName(slower.kbd)}
+                </kbd>
+              )
+            )}
+          </button>
+          <button type="button" className="btn" data-action="export" aria-label="Export video" onClick={exportVideo}>
+            <Film strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="btn-label">Export video</span>
+            <Hint {...keysOf('replay.export')} {...hints} />
+          </button>
+          <button type="button" className="btn" data-action="controls" aria-label="Hide the controls" onClick={toggleControls}>
+            <EyeOff strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="btn-label">Hide</span>
+            <Hint {...keysOf('replay.controls')} {...hints} />
+          </button>
         </section>
       </div>
 
@@ -489,7 +478,7 @@ export function ReplayScreen({ replay, chart, inputs, buffer, silent, settings, 
             <div className="pause-card replay-end">
               <h2 className="display">Replay over</h2>
               <p className="pause-song">
-                {replay.title} · {what}
+                {replay.title} · {what} · {replayDate(replay.date)}
               </p>
               <div className="replay-end-score">
                 <Stars n={r.stars} />

@@ -71,11 +71,9 @@ export interface FigureData {
   joints: number;
   frames: number;
   characters: Record<string, Character>;
-  /** Band set: who plays which part, and with which loop. */
-  band?: Record<string, { character: string; clip: string }>;
 }
 
-/** One set of people: the band or the crowd. */
+/** One set of people: the crowd. */
 export interface FigureSet {
   scene: THREE.Group;
   data: FigureData;
@@ -100,13 +98,11 @@ export interface VenueAssets {
   scenery: { scene: THREE.Group; data: SceneryData } | null;
   scene: THREE.Group;
   data: VenueData;
-  band: FigureSet;
   crowd: FigureSet;
 }
 
-/** The band and the audience, which every venue shares. */
+/** The audience, which every venue shares (the players come one by one: players/figure.ts). */
 export interface Cast {
-  band: FigureSet;
   crowd: FigureSet;
 }
 
@@ -153,13 +149,13 @@ async function loadSet(path: string): Promise<FigureSet> {
 }
 
 let castCache: Promise<Cast> | null = null;
-/** Loads the band and the audience once; later callers share the same promise. */
+/** Loads the audience once; later callers share the same promise. */
 export function loadCast(): Promise<Cast> {
   if (castCache) return castCache;
   // Characters built on this machine from downloaded files (build_people.py, kept out of the
   // repository) take the place of the project's own cast when they are there.
   const people = (name: string): Promise<FigureSet> => loadSet(`local/${name}`).catch(() => loadSet(name));
-  castCache = Promise.all([part(people('band')), part(people('crowd'))]).then(([band, crowd]) => ({ band, crowd }));
+  castCache = part(people('crowd')).then((crowd) => ({ crowd }));
   castCache.catch(() => {
     castCache = null;
   });
@@ -179,36 +175,9 @@ export function loadVenue(): Promise<VenueAssets> {
     part(get('venue.json').then((r) => r.json() as Promise<VenueData>)),
     loadCast(),
     part(scenery),
-  ]).then(([venue, data, cast, land]) => ({ scene: venue.scene, data, band: cast.band, crowd: cast.crowd, scenery: land }));
+  ]).then(([venue, data, cast, land]) => ({ scene: venue.scene, data, crowd: cast.crowd, scenery: land }));
   cache.catch(() => {
     cache = null;
   });
   return cache;
-}
-
-let bandCache: Promise<FigureSet> | null = null;
-
-/**
- * The band's figures alone, without the rest of the venue: for a portrait of one band member
- * outside the stage (the Online tab's player). Loaded once.
- */
-export function loadBandSet(): Promise<FigureSet> {
-  bandCache ??= (async () => {
-    const base = `${import.meta.env.BASE_URL}stage/aurora/`;
-    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
-    const loader = new GLTFLoader().setDRACOLoader(draco);
-    const load = async (path: string): Promise<FigureSet> => {
-      const r = await fetch(`${base}${path}.json`);
-      if (!r.ok) throw new Error(`${path}.json: ${r.status}`);
-      const data = (await r.json()) as FigureData;
-      const [gltf, anim] = await Promise.all([
-        loader.loadAsync(`${base}${path}.glb`),
-        fetch(`${base}${path}.bin`).then((x) => x.arrayBuffer()),
-      ]);
-      return { scene: gltf.scene, data, anim: new Uint16Array(anim) };
-    };
-    return load('local/band').catch(() => load('band'));
-  })();
-  bandCache.catch(() => (bandCache = null));
-  return bandCache;
 }

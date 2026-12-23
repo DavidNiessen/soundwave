@@ -66,7 +66,8 @@ jobs:
           node scripts/set-version.mjs "${{ steps.v.outputs.version }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "chore(release): v${{ steps.v.outputs.version }} [skip ci]"
+          # --allow-empty: main may have been raised to this version already (then ask for it exactly).
+          git commit --allow-empty -am "chore(release): v${{ steps.v.outputs.version }} [skip ci]"
           git tag "v${{ steps.v.outputs.version }}"
           git push origin "v${{ steps.v.outputs.version }}"
       - id: draft

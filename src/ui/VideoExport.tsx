@@ -1,179 +1,21 @@
-import { ArrowLeft, CircleDot, Clapperboard, Film, X } from 'lucide-react';
+import { ArrowLeft, CircleDot, Clapperboard, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getEngine } from '../audio/engine';
 import type { Chart } from '../chart/types';
 import { PlayController, REPLAY_START } from '../game/PlayController';
+import { VIDEO_GRAPHICS } from '../game/graphics';
 import type { ReplayInputs } from '../game/replay';
 import type { Settings } from '../game/settings';
 import { videoBitrate, VideoRecorder, videoSize, type VideoExportSettings } from '../game/videoExport';
 import { composeVideoFrame, videoHudFrame } from '../render/videoHud';
-import { planVideo, songSamples, startFrameEncoder, type FrameEncoder, type VideoPlan } from '../game/videoRender';
+import { songSamples, startFrameEncoder, type FrameEncoder, type VideoPlan } from '../game/videoRender';
 import type { SaveTarget } from '../storage/share';
 import type { ReplayMeta } from '../storage/replays';
 import { backInput } from '../input/pads';
 import { Hint, useActions, useHints } from './actions';
-import { Dialog } from './Dialog';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL } from './icons';
 import { hudRefs, PlayHud } from './PlayHud';
 import { clock } from './ReplayScreen';
-
-/** One choice of the export settings: its options, side by side. */
-interface Choice<T> {
-  id: keyof VideoExportSettings;
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  set(v: T): void;
-  disabled?: boolean;
-}
-
-function ChoiceRow<T extends string | number | boolean>({ choice }: { choice: Choice<T> }) {
-  return (
-    <div className="export-row" role="radiogroup" aria-label={choice.label}>
-      <span className="export-label">{choice.label}</span>
-      <div className="export-options">
-        {choice.options.map((o) => (
-          <button
-            key={String(o.value)}
-            type="button"
-            role="radio"
-            aria-checked={choice.value === o.value}
-            className={`export-option ${choice.value === o.value ? 'on' : ''}`}
-            disabled={choice.disabled}
-            onClick={() => choice.set(o.value)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-interface DialogProps {
-  replay: ReplayMeta;
-  /** The song is no longer in the library: the video can have no music. */
-  silent: boolean;
-  settings: VideoExportSettings;
-  onChange(s: VideoExportSettings): void;
-  /** Starts the export; called straight from the press, so the save dialog may open. */
-  onStart(s: VideoExportSettings, plan: VideoPlan): void;
-  onClose(): void;
-}
-
-/**
- * How the video of a replay should look, before it is recorded: with or without the HUD, the stage
- * and the music, wide or upright, its size and frame rate. The choices are remembered.
- */
-export function ExportVideoDialog({ replay, silent, settings: s, onChange, onStart, onClose }: DialogProps) {
-  const music = s.music && !silent;
-  // How this browser can make it: frame by frame where it can encode, else recorded as it plays.
-  const [plan, setPlan] = useState<VideoPlan | null | undefined>(undefined);
-  const key = `${music}|${s.quality}|${s.fps}|${s.layout}`;
-  useEffect(() => {
-    let live = true;
-    setPlan(undefined);
-    void planVideo(s, music).then((p) => live && setPlan(p));
-    return () => {
-      live = false;
-    };
-    // oxlint-disable-next-line react/exhaustive-deps -- `key` holds what the plan depends on
-  }, [key]);
-  const format = plan ? (plan.kind === 'live' ? plan.format : null) : null;
-  const set = (patch: Partial<VideoExportSettings>) => onChange({ ...s, ...patch });
-  const onOff = (on: string, off: string) => [
-    { value: true, label: on },
-    { value: false, label: off },
-  ];
-  const choices: Choice<string | number | boolean>[] = [
-    { id: 'hud', label: 'HUD', value: s.hud, options: onOff('Show', 'Hide'), set: (v) => set({ hud: v as boolean }) },
-    { id: 'stage', label: 'Stage', value: s.stage, options: onOff('Show', 'Hide'), set: (v) => set({ stage: v as boolean }) },
-    {
-      id: 'music',
-      label: 'Music',
-      value: music,
-      options: onOff('On', 'Off'),
-      set: (v) => set({ music: v as boolean }),
-      disabled: silent,
-    },
-    {
-      id: 'layout',
-      label: 'Shape',
-      value: s.layout,
-      options: [
-        { value: 'landscape', label: 'Wide 16:9' },
-        { value: 'portrait', label: 'Upright 9:16' },
-      ],
-      set: (v) => set({ layout: v as VideoExportSettings['layout'] }),
-    },
-    {
-      id: 'quality',
-      label: 'Quality',
-      value: s.quality,
-      options: [
-        { value: '720p', label: '720p' },
-        { value: '1080p', label: '1080p' },
-        { value: '1440p', label: '1440p' },
-      ],
-      set: (v) => set({ quality: v as VideoExportSettings['quality'] }),
-    },
-    {
-      id: 'fps',
-      label: 'Frame rate',
-      value: s.fps,
-      options: [
-        { value: 30, label: '30 fps' },
-        { value: 60, label: '60 fps' },
-      ],
-      set: (v) => set({ fps: v as 30 | 60 }),
-    },
-  ];
-  return (
-    <Dialog title="Export video" variant="card" className="wide-card" closeLabel="Cancel" onClose={onClose}>
-      {(close) => (
-        <div className="pause-card export-card">
-          <h2 className="display">Export video</h2>
-          <p className="pause-song">
-            {replay.title} · {PART_LABEL[replay.part]} · {DIFFICULTY_LABEL[replay.difficulty]}
-          </p>
-          <div className="export-rows" data-nav-group="export">
-            {choices.map((c) => (
-              <ChoiceRow key={c.id} choice={c} />
-            ))}
-          </div>
-          {plan === undefined ? (
-            <p className="hint export-summary">Checking what this device can encode…</p>
-          ) : plan ? (
-            // Only what is out of the ordinary is said: how the video is usually made needs no words.
-            (plan.kind === 'live' || silent) && (
-              <p className="hint export-summary">
-                {plan.kind === 'live' &&
-                  `This browser records the video as the replay plays, so it takes ${clock(replay.duration + 4)}. Keep the game in front until it is done.`}
-                {format?.ext === 'webm' && ' It cannot write MP4: the video is saved as WebM.'}
-                {silent && `${plan.kind === 'live' ? ' ' : ''}The song is no longer in your library, so the video has no music.`}
-              </p>
-            )
-          ) : (
-            <p className="error">This browser cannot export video. The desktop app, Chrome, Edge and Safari can.</p>
-          )}
-          <button
-            type="button"
-            className="btn primary wide"
-            data-autofocus
-            disabled={!plan}
-            onClick={() => plan && onStart({ ...s, music }, plan)}
-          >
-            <Film strokeWidth={ICON_STROKE} aria-hidden />
-            Export video
-          </button>
-          <button type="button" className="btn quiet wide" data-sfx="back" onClick={close}>
-            Cancel
-          </button>
-        </div>
-      )}
-    </Dialog>
-  );
-}
 
 interface ScreenProps {
   replay: ReplayMeta;
@@ -230,7 +72,8 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
       buffer,
       chart,
       // The video keeps the player's track speed; nothing of the song may rumble or wait on an offset.
-      { ...settingsRef.current, offsetMs: 0 },
+      // Made frame by frame, the stage is drawn at its best; recorded live, it has to keep up.
+      { ...settingsRef.current, offsetMs: 0, ...(frames ? { graphics: VIDEO_GRAPHICS } : {}) },
       hwRef.current!,
       hudRefs(hudRef.current!),
       video.stage ? stageRef.current! : undefined,
@@ -239,7 +82,7 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
     );
     const out = outRef.current!;
     const g = out.getContext('2d', { alpha: false })!;
-    const scoreLabel = `${PART_LABEL[chart.part]} score`;
+    const part = `${PART_LABEL[chart.part]}, ${DIFFICULTY_LABEL[chart.difficulty]}`;
     const length = Math.max(chart.duration, buffer.duration);
     let shownSecond = -1;
 
@@ -257,12 +100,12 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
             now,
             duration: chart.duration,
             title: replay.title,
-            artist: replay.artist,
-            scoreLabel,
+            part,
+            art: null,
             session: ctrl.session,
             feedback: ctrl.lastFeedback,
             // During an interlude the highway leaves (see breaks.highwayAway), and the deck's dial with it.
-            deck: layout && ctrl.away < 0.5 ? { x: layout.x * k, y: layout.y * k, foot: layout.foot * k, width: layout.width * k } : null,
+            deck: layout && ctrl.away < 0.5 ? { x: layout.x * k, y: layout.y * k, width: layout.width * k } : null,
           })
         : null;
       composeVideoFrame(g, width, height, video.stage ? stageFrame : null, highway, hud, 1 - ctrl.away);
@@ -276,12 +119,11 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
     };
 
     let finished = false;
-    /** Writes the finished file where the player chose. */
-    const save = async (file: () => Promise<Blob>) => {
+    /** Finishes the file where the player chose. */
+    const save = async (file: () => Promise<void>) => {
       setStage('saving');
       try {
-        const blob = await file();
-        await target.write(blob);
+        await file();
         await target.close();
         if (live) setStage('saved');
       } catch (e) {
@@ -315,10 +157,16 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
       let encoder: FrameEncoder | null = null;
       cancelWork = () => void encoder?.cancel().catch(() => {});
       void (async () => {
-        await document.fonts?.load(`italic 900 32px "Archivo Variable"`).catch(() => undefined);
+        await document.fonts?.load(`700 32px "Bai Jamjuree"`).catch(() => undefined);
         await ctrl.ready;
         if (!live || finished) return;
-        encoder = await startFrameEncoder(out, plan, video, video.music ? { ...songSamples(buffer), leadIn: -REPLAY_START } : null);
+        encoder = await startFrameEncoder(
+          out,
+          plan,
+          video,
+          video.music ? { ...songSamples(buffer), leadIn: -REPLAY_START } : null,
+          (at, data) => target.writeAt(at, data.slice()),
+        );
         if (!live || finished) return void encoder.cancel();
         const clock0 = performance.now();
         const step = 1000 / video.fps;
@@ -386,7 +234,7 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
         if (endAt && performance.now() >= endAt && !finished) {
           finished = true;
           ctrl.onFrame = null;
-          void save(() => recorder.stop());
+          void save(async () => target.write(await recorder.stop()));
         }
       };
       ctrl.onPhase = (p) => {
@@ -415,7 +263,7 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
       };
       void (async () => {
         // The HUD's face must be loaded before the first frame is drawn with it.
-        await document.fonts?.load(`italic 900 32px "Archivo Variable"`).catch(() => undefined);
+        await document.fonts?.load(`700 32px "Bai Jamjuree"`).catch(() => undefined);
         await ctrl.ready;
         if (!live || finished) return;
         recorder.start();
@@ -460,7 +308,7 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
           <div ref={stageRef} className="layer stage-host" />
           <canvas ref={hwRef} className="layer highway" />
           <div ref={hudRef} className="hud">
-            <PlayHud title={replay.title} artist={replay.artist} position={1} total={1} chart={chart} settings={settings} replay />
+            <PlayHud title={replay.title} position={1} total={1} chart={chart} settings={settings} replay />
           </div>
         </div>
       </div>

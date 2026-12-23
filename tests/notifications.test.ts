@@ -32,6 +32,12 @@ describe('notifications', () => {
     expect(live().map((n) => n.tone)).toEqual(['error', 'success', 'info']);
   });
 
+  it('keeps the place on a board it was raised with, and tells two places apart', () => {
+    notify.success('Your new best on the board', '2nd');
+    notify.success('Your new best on the board', '4th');
+    expect(live().map((n) => n.mark)).toEqual(['2nd', '4th']);
+  });
+
   it('counts the same message again instead of stacking a copy, and starts its time over', () => {
     notify.warning('The setlist is full.');
     vi.advanceTimersByTime(5000);

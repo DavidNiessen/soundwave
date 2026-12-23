@@ -140,7 +140,7 @@ export class AnalysisManager {
 
   snapshot = () => this.status;
 
-  private set(id: string, s: AnalysisStatus) {
+  private set(id: string, s: AnalysisStatus, together = false) {
     // Progress within a step is told in whole per cent: every change redraws the menus, and the
     // separation reports far more often than a bar can show.
     const was = this.status[id];
@@ -170,7 +170,21 @@ export class AnalysisManager {
         ...(thin.length >= PARTS.length ? { noNotes: true } : {}),
       },
     };
+    if (together) this.tellSoon();
+    else this.tell();
+  }
+
+  private telling: ReturnType<typeof setTimeout> | undefined;
+
+  private tell() {
+    clearTimeout(this.telling);
+    this.telling = undefined;
     for (const l of this.listeners) l();
+  }
+
+  /** Songs found analyzed come one after the other as the library is read: the menus redraw for many at once. */
+  private tellSoon() {
+    this.telling ??= setTimeout(() => this.tell(), 50);
   }
 
   /** The parts the song hardly has, less those the player wrote a chart for. */
@@ -188,15 +202,36 @@ export class AnalysisManager {
   /** The analysis each entry of `thin` was worked out from: a new analysis is measured again. */
   private thinFor = new Map<string, AnalysisResult>();
 
-  /** Loads a cached analysis if there is one; otherwise queues the song when `autoQueue` is set. */
-  async check(id: string, autoQueue: boolean) {
+  /** The checks still reading the storage: asking again for a song joins the one under way. */
+  private checking = new Map<string, Promise<void>>();
+
+  /**
+   * Loads a cached analysis if there is one; otherwise queues the song when `autoQueue` is set. The
+   * app asks for every song without a status each time one changes, so a song being read is not read
+   * again: with a whole library that would be hundreds of reads, and the page would answer to nothing
+   * until they were through.
+   */
+  check(id: string, autoQueue: boolean): Promise<void> {
+    const under = this.checking.get(id);
+    if (under) return under;
+    const check = this.readStatus(id, autoQueue).finally(() => {
+      if (this.checking.get(id) === check) this.checking.delete(id);
+    });
+    this.checking.set(id, check);
+    return check;
+  }
+
+  private async readStatus(id: string, autoQueue: boolean) {
     if (this.status[id]?.state === 'analyzing' || this.status[id]?.state === 'queued') return;
     if (this.died) autoQueue = false;
+    const gen = this.generation.get(id) ?? 0;
     const [cached, edits] = await Promise.all([this.loadCached(id), this.editsOf(id)]);
+    // Removed while the storage was read: what was found belongs to a song that is gone.
+    if ((this.generation.get(id) ?? 0) !== gen) return;
     // It may have been queued while the storage was read.
     const now = this.status[id]?.state as AnalysisStatus['state'] | undefined;
     if (now === 'analyzing' || now === 'queued') return;
-    if (cached) return this.set(id, { state: 'ready' });
+    if (cached) return this.set(id, { state: 'ready' }, true);
     if (standsAlone(edits)) {
       // A song with a grid of its own is playable as it is. One the game analyzed before (and the
       // player then gave a grid of their own) is analyzed again when the game now charts
@@ -277,6 +312,7 @@ export class AnalysisManager {
   forget(id: string) {
     this.generation.set(id, (this.generation.get(id) ?? 0) + 1);
     this.queue = this.queue.filter((q) => q !== id);
+    this.checking.delete(id);
     this.results.delete(id);
     this.edits.delete(id);
     this.thin.delete(id);
@@ -285,7 +321,7 @@ export class AnalysisManager {
     if (this.current?.id === id) this.current.abort.abort();
     const { [id]: _, ...rest } = this.status;
     this.status = rest;
-    for (const l of this.listeners) l();
+    this.tell();
   }
 
   private async pump() {

@@ -40,8 +40,8 @@ _Docker Compose_ resource from this repository): it keeps everything in the name
 `soundwave-data`, checks the server's health at `GET /health`, and takes the domain Coolify gives the
 service as the server's public address.
 
-The first start prints a **set-up code**. Join with it (in the game: the Online tab, connect, type
-your name and put the code in the invite field) and that account becomes the server's admin (role
+The first start prints a **set-up code**. Join with it (in the game: the Online tab, **I know the
+address**, your name, then the code where it asks for an invite) and that account becomes the server's admin (role
 `owner`). It works once, and is printed on every start until the server has an admin.
 
 ## Settings
@@ -125,8 +125,9 @@ An invite is a link to the server's own join page, `https://play.example.com/joi
 works with nothing hosted anywhere else. The page offers to open the desktop app (it follows
 `soundwave://join?…` links), to play in the browser (the web game, with the invite filled in), or to
 paste the link into the game by hand. The game takes the whole link wherever it asks for a server's
-address, and its join form takes it in the invite field. A recovery link (`/join?recover=…`) opens
-the same way.
+address, and on its Online tab under **I was invited**. A recovery link (`/join?recover=…`) opens the
+same way, and goes under **I've been here before**. The page shows the server's name and description,
+and carries its picture and typeface in itself, so a proxy needs to pass on nothing but `/join`.
 
 On an invite-only server every player can make invites (Online tab → **Invite**), each for one
 account and a week. The owner and moderators make them in any mode (Admin → **Invites**), for one
@@ -140,12 +141,13 @@ game's own judging (it runs `src/game/` as it is, so a score is checked by exact
 played by) and takes the score only if it comes out exactly the same: there is no tolerance for a
 cheat to use. Boards are per song, chart (a hash of its notes), part and difficulty, all time and
 this week. Any run on a board can be watched, and players can share runs to the server's replay
-list. The owner and moderators remove cheated runs.
+list. A game set to share by itself (the default) marks each run it sends with `share`: the server
+lists it if it beats what that player shares on that board, in place of the last one listed this way. The owner and moderators remove cheated runs.
 
 ## Profiles
 
-A player's look on the stage is three colours (`GET` and `PUT /me/profile`, body
-`{ avatar: { top, bottom, finish } }`, `null` for none). Their party sees it at once.
+A player's look on the stage is a character and up to three colours (`GET` and `PUT /me/profile`, body
+`{ avatar: { character, top, bottom, finish } }`, each of them optional but at least one given, `null` for none). Their party sees it at once.
 
 ## Showdown
 
@@ -175,9 +177,12 @@ show the cover of the song they play. Only covers, never audio.
 
 The owner and moderators keep the server's own library (Admin → **Server library**), whatever players
 may share: songs they add keep their audio and count against no quota. Every song has its own id on
-the server (`uid`) and the SHA-256 of the file the server keeps (`hash`). Renaming a song writes its
-file anew, so its hash changes, and every game that downloaded it takes the new details over the
-next time it signs in: the server is the single point of truth for its songs.
+the server (`uid`) and the SHA-256 of the file the server keeps (`hash`). Changing a song's title,
+artist, album or cover writes its file anew, so its hash changes, and every game that downloaded it takes the new details over the
+next time it signs in: the server is the single point of truth for its songs. **Sync my details** on
+that page compares the admin's own library with the server's (the song list says each song's `album`
+and the SHA-256 of its cover, `coverHash`) and overwrites what differs, for the songs ticked. A
+change to what a song says already is no change: its file and hash stay.
 
 **Duplicates.** The same song shared twice in other files (an MP3 and a FLAC of it) has other
 bytes, so another id. The server also compares songs by their loudness from moment to moment (from
@@ -234,7 +239,8 @@ whole /64 to pick addresses from. nginx needs the WebSocket headers: see
 ## Moderation
 
 The owner names more admins (role `owner`: each can do all the first one can) and moderators;
-admins and moderators remove players from the server, ban them (for a time or for good)
+admins and moderators sign players out, ban them (for a time or for good); admins also remove
+players for good, with their runs,
 and read the log of every moderation action, which records who did what to whom, when and why. In
 the game this is all on the **Admin** page (`M` on the Online tab): the players list, invites, the
 server library, the Showdown rotation, the moderation log and reported songs. The API takes a
@@ -244,6 +250,8 @@ signed-in owner's or moderator's access token:
 | ---------------------------- | ----------------------------------------------------------------------- |
 | `GET /mod/users`             | Every account, with its role, bans and whether it is online             |
 | `POST /mod/kick`             | `{ name, reason? }`                                                     |
+| `POST /mod/played` (owner)   | `{ name }`: answers `{ runs, seconds }`, what removing them would delete |
+| `POST /mod/remove` (owner)   | `{ name, reason?, confirm? }`: deletes the account and its runs         |
 | `POST /mod/ban`              | `{ name, hours?, reason? }` (no hours: for good)                        |
 | `POST /mod/unban`            | `{ name, reason? }`                                                     |
 | `POST /mod/role` (owner)     | `{ name, role: "owner" \| "moderator" \| "player" }`                    |
@@ -252,6 +260,11 @@ signed-in owner's or moderator's access token:
 | `GET /mod/reports`           | Reported songs                                                          |
 | `GET /mod/duplicates`        | Songs that may be the same song twice, most alike first                 |
 | `POST /mod/duplicates/ok`    | `{ a, b }`: these two differ; the pair is not listed again              |
+
+A kick only signs a player out: they can sign in again. `/mod/remove` deletes the account and
+everything with it except songs they shared, and needs `confirm: "DELETE"` for a player with more
+than a minute of playing. A ban goes with the account, so ban, not remove, to keep someone out.
+The log keeps a removed player's name.
 
 Moderators can only act on players, and admins on anyone but admins. An admin steps down only
 themselves (`/mod/role` with their own name), and never as the server's last admin; the last admin's
@@ -288,10 +301,10 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `POST /me/name`                                     | Rename yourself: `{ name }`                                                         |
 | `GET /me`, `DELETE /me`                             | The signed-in account; delete it and everything with it                             |
 | `GET /me/export`                                    | Everything held about the player: a zip with a README (`application/zip`)           |
-| `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { top, bottom, finish } \| null }`                  |
+| `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { character?, top?, bottom?, finish? } \| null }`    |
 | `GET /presence`                                     | Who is online and what they are doing                                               |
 | `POST /invites`                                     | Make an invite link: `{ uses?, hours? }`                                            |
-| `POST /scores`                                      | A finished run, judged again before it is taken                                     |
+| `POST /scores`                                      | A finished run, judged again before it is taken; `share` lists it if it is the best |
 | `GET /boards/top`                                   | The week's top players                                                              |
 | `GET /boards/:songId`                               | The charts of a song that have boards                                               |
 | `GET /boards/:songId/:chartId/:part/:difficulty`    | A board (`?week=1` for this week's)                                                 |
@@ -301,7 +314,8 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `GET /replays?song=…`                               | The replays players shared                                                          |
 | `GET /showdown/rotation`, `POST /showdown/rotation` | The Showdown rotation; set it (owner and moderators): `{ songs }`                   |
 | `GET /songs?q=…`, `POST /songs`                     | Shared songs; share one (the `.soundwave` file as the body)                         |
-| `POST /songs/:id/edit`                              | Rename a song (owner, moderators): its file and hash change, copies follow          |
+| `POST /songs/:id/edit`                              | Change a song (owner, moderators): `{ title, artist, album }`; copies follow        |
+| `PUT /songs/:id/cover`                              | Its cover, a picture of at most 4 MB as the body; an empty body takes it away       |
 | `GET /songs/:id/file`, `GET /songs/:id/charts`      | A shared song's file (`?quality=medium\|low` for a smaller copy), or its charts     |
 | `PUT /songs/:id/copies/:quality`                    | Send a smaller copy for streaming (its sharer, the owner, moderators)               |
 | `POST /songs/:id/report`, `DELETE /songs/:id`       | Report a song; remove it (its uploader, the owner, moderators)                      |
@@ -319,6 +333,15 @@ A connection's first message is its `hello`, at most 4 KB, within ten seconds; a
 it closes the connection. One address may hold 40 connections. Each connection sends at most 60
 messages a second on average, and of those that change something for others (everything but
 `progress` and `ping`) 5 a second; the rest of those are dropped.
+
+**Heartbeat and reconnecting.** Every 5 seconds the server pings each connection (a WebSocket ping,
+which browsers answer by themselves) and cuts one that nothing came over for two checks in a row; the
+game does the same with `ping` and `pong`. A player whose connection went shows as not `connected` and
+keeps their place for 30 seconds, or during a song until it is over and 30 seconds more. The results
+do not wait for a player gone that long once everyone else is done; in Versus their score still goes
+into them when it comes. When the host's place runs out, the connected player who joined first hosts
+the party from then on; it ends only with nobody left in it, or when its host leaves on purpose. A game's `hello` says the last `start` it got (`started`): one that comes
+back in the middle of a song it knows nothing of is sent the `start` again.
 
 **Live updates.** Every game online hears, over its WebSocket, what changed on the server: a
 `changed` message names the topics (`songs`, `rotation`, `replays`, `boards`, `presence`, and for the

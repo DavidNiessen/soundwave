@@ -14,12 +14,11 @@ import type { Peaks } from './peaks';
 
 export const LANE_HEX = ['#3ddc5a', '#ff3b4e', '#ffd23d', '#3a8bff', '#ff8a1f'];
 
-const INK = '#f6f3ff';
-const LIT = '#efeaff';
-const MINT = '#5df2d6';
-const PINK = '#ff4d9d';
-const ICE = '#bfe6ff';
-const FONT = "'Archivo Variable', 'Archivo', system-ui, sans-serif";
+const INK = '#ffffff';
+const LIT = '#ffffff';
+const FOCUS = '#b9a3ff';
+const ACT = '#ab90ff';
+const FONT = "'Bai Jamjuree', system-ui, sans-serif";
 
 /** A mark in the guide strip: something the game heard in this part. */
 export interface GuideMark {
@@ -97,7 +96,7 @@ const mix = (hex: string, with_: string, k: number) => {
   return `rgb(${ch(16)} ${ch(8)} ${ch(0)})`;
 };
 const LANE_RIM = LANE_HEX.map((c) => mix(c, '#ffffff', 0.55));
-const LANE_DARK = LANE_HEX.map((c) => mix(c, '#0e0828', 0.45));
+const LANE_LOW = LANE_HEX.map((c) => mix(c, '#1b1433', 0.27));
 
 /** A colour of the highway's tiles (see tilePalette), as red, green and blue 0..255. */
 type Rgb = [number, number, number];
@@ -159,11 +158,11 @@ export class EditorView {
     const guideW = guide ? u * (narrow ? 1.9 : wide ? 4.4 : 3.2) : 0;
     const gap = u * 0.45;
     const room = w - labelW - waveW - guideW - gap * (guide ? 2 : 1) - 4;
-    const laneW = Math.max(u * 1.6, Math.min(u * 6.6, room / lanes));
+    const laneW = Math.max(u * 1.6, Math.min(u * 11, room / lanes));
     const deckW = laneW * lanes;
     const total = labelW + waveW + gap + deckW + (guide ? gap + guideW : 0);
     const x0 = Math.max(2, (w - total) / 2);
-    const noteH = Math.max(11, Math.min(u * 1.05, laneW * 0.34));
+    const noteH = Math.max(13, Math.min(u * 1.5, laneW * 0.34));
     this.lay = {
       w,
       h,
@@ -179,7 +178,7 @@ export class EditorView {
       guideW,
       nowY: Math.round(h * 0.72),
       noteH,
-      noteW: laneW * 0.76,
+      noteW: laneW * 0.82,
     };
   }
 
@@ -257,18 +256,11 @@ export class EditorView {
 
     this.drawSides(s, songTop, songBottom);
 
-    // The deck: one column per lane, a breath apart in tone, with lit rails.
+    // The deck: one column per lane, each with a breath of its own colour over the violet.
     for (let l = 0; l < this.lanes; l++) {
-      g.fillStyle = l % 2 ? 'rgb(44 28 136 / 0.94)' : 'rgb(37 23 118 / 0.94)';
+      g.fillStyle = `${LANE_HEX[l]}1c`;
       g.fillRect(L.deckX + l * L.laneW, 0, L.laneW, L.h);
     }
-    // Violet glass: a little lighter toward both rails, darkest down the middle.
-    const glass = g.createLinearGradient(L.deckX, 0, L.deckX + L.deckW, 0);
-    glass.addColorStop(0, 'rgb(150 128 255 / 0.16)');
-    glass.addColorStop(0.5, 'rgb(8 5 26 / 0.14)');
-    glass.addColorStop(1, 'rgb(150 128 255 / 0.16)');
-    g.fillStyle = glass;
-    g.fillRect(L.deckX, 0, L.deckW, L.h);
     // The lane the cursor is in is a touch lighter all the way up, so it reads from across a room.
     if (s.lane !== null && !s.recording) {
       g.fillStyle = 'rgb(239 234 255 / 0.07)';
@@ -297,7 +289,7 @@ export class EditorView {
       }
       g.stroke();
     }
-    g.font = `italic 900 ${Math.round(L.u * 0.8)}px ${FONT}`;
+    g.font = `700 ${Math.round(L.u * 0.8)}px ${FONT}`;
     g.textAlign = 'right';
     g.textBaseline = 'middle';
     let barNo = -1;
@@ -310,12 +302,12 @@ export class EditorView {
       if (yy < songTop - 1 || yy > songBottom + 1) continue;
       if (!bar && beatNumbers) {
         // The beats of the bar, counted quietly beside the lanes.
-        g.font = `italic 800 ${Math.round(L.u * 0.62)}px ${FONT}`;
-        g.fillStyle = 'rgb(171 161 230 / 0.55)';
+        g.font = `600 ${Math.round(L.u * 0.62)}px ${FONT}`;
+        g.fillStyle = 'rgb(196 191 210 / 0.7)';
         g.fillText(String(beatNo), L.labelX + L.labelW - L.u * 0.4, yy);
-        g.font = `italic 900 ${Math.round(L.u * 0.8)}px ${FONT}`;
+        g.font = `700 ${Math.round(L.u * 0.8)}px ${FONT}`;
       }
-      g.strokeStyle = bar ? 'rgb(246 243 255 / 0.5)' : 'rgb(210 201 250 / 0.2)';
+      g.strokeStyle = bar ? 'rgb(200 175 255 / 0.8)' : 'rgb(200 175 255 / 0.34)';
       g.lineWidth = bar ? 2 : 1;
       g.beginPath();
       g.moveTo(L.deckX, yy);
@@ -328,7 +320,7 @@ export class EditorView {
         const barPx = s.grid.barLength(b) * s.pxPerBeat;
         const every = barPx >= L.u * 1.5 ? 1 : barPx >= L.u * 0.75 ? 2 : 4;
         if (barNo % every === 0 || barNo === 1) {
-          g.fillStyle = 'rgb(210 201 250 / 0.85)';
+          g.fillStyle = '#fff';
           g.fillText(String(barNo), L.labelX + L.labelW - L.u * 0.4, yy);
         }
       }
@@ -337,23 +329,26 @@ export class EditorView {
     g.strokeStyle = 'rgb(196 180 255 / 0.16)';
     g.lineWidth = 1;
     g.beginPath();
-    for (let l = 1; l < this.lanes; l++) {
+    for (let l = 0; l <= this.lanes; l++) {
       const x = Math.round(L.deckX + l * L.laneW) + 0.5;
       g.moveTo(x, 0);
       g.lineTo(x, L.h);
     }
     g.stroke();
 
-    // Overdrive phrases: a wash of ice over the deck with a bar of it along both rails.
+    // Overdrive phrases: a pale wash over the deck with a white bar down its left side, and its name.
     for (const p of s.doc.phrases()) {
       if (p.to < bottom || p.from > top) continue;
       const y0 = y(p.to) - L.noteH * 0.8;
       const y1 = y(p.from) + L.noteH * 0.8;
-      g.fillStyle = 'rgb(191 230 255 / 0.1)';
+      g.fillStyle = 'rgb(255 255 255 / 0.12)';
       g.fillRect(L.deckX, y0, L.deckW, y1 - y0);
-      g.fillStyle = ICE;
-      g.fillRect(L.deckX - 4, y0, 4, y1 - y0);
-      g.fillRect(L.deckX + L.deckW, y0, 4, y1 - y0);
+      g.fillStyle = INK;
+      g.fillRect(L.deckX, y0, 4, y1 - y0);
+      if (y1 - y0 > L.u * 3 && L.deckW > L.u * 20) {
+        g.font = `700 ${Math.round(L.u * 0.85)}px ${FONT}`;
+        g.fillText('Overdrive phrase', L.deckX + L.deckW - L.u * 0.5, y0 + L.u * 0.95);
+      }
     }
 
     // A marked stretch: the selection's lavender, laid over the lanes.
@@ -363,7 +358,7 @@ export class EditorView {
       g.fillStyle = 'rgb(239 234 255 / 0.17)';
       g.fillRect(L.deckX, y0, L.deckW, y1 - y0);
       // Looped, its ends are pink: this is what is sounding, round and round.
-      g.fillStyle = s.loop ? PINK : LIT;
+      g.fillStyle = s.loop ? ACT : LIT;
       const edge = s.loop ? 3 : 2;
       g.fillRect(L.deckX, Math.round(y0) - edge / 2, L.deckW, edge);
       g.fillRect(L.deckX, Math.round(y1) - edge / 2, L.deckW, edge);
@@ -374,11 +369,6 @@ export class EditorView {
       g.fillStyle = 'rgb(8 5 26 / 0.26)';
       g.fillRect(L.deckX, L.nowY, L.deckW, L.h - L.nowY);
     }
-
-    // Rails.
-    g.fillStyle = 'rgb(150 128 255 / 0.95)';
-    g.fillRect(L.deckX - 2, 0, 2, L.h);
-    g.fillRect(L.deckX + L.deckW, 0, 2, L.h);
 
     this.drawNow(s);
 
@@ -434,31 +424,24 @@ export class EditorView {
     }
   }
 
-  /** The now line with a target in every lane, and the cursor's ring on its lane. */
+  /** The now line across the waveform and the lanes, and the cursor's ring on its lane. */
   private drawNow(s: Scene) {
     const { g } = this;
     const L = this.lay;
-    const colour = s.recording ? PINK : INK;
+    const colour = s.recording ? ACT : INK;
     g.fillStyle = colour;
-    g.globalAlpha = 0.92;
-    g.fillRect(L.deckX - L.u * 0.5, L.nowY - 1.5, L.deckW + L.u, 3);
-    g.globalAlpha = 1;
-    for (let l = 0; l < this.lanes; l++) {
-      const t = this.target(l);
-      this.pill(t.x, t.y, L.noteW, L.noteH);
-      g.fillStyle = 'rgb(12 7 40 / 0.86)';
-      g.fill();
-      g.strokeStyle = LANE_HEX[l];
-      g.lineWidth = 2;
-      g.stroke();
-    }
+    g.shadowColor = colour;
+    g.shadowBlur = L.u * 0.85;
+    g.beginPath();
+    g.roundRect(L.waveX - L.u * 0.2, L.nowY - 2, L.waveW + L.deckW + L.u * 1.1, 4, 2);
+    g.fill();
+    g.shadowBlur = 0;
     if (s.lane !== null && !s.recording) {
       const t = this.target(s.lane);
-      g.shadowColor = 'rgb(93 242 214 / 0.55)';
-      g.shadowBlur = L.u * 0.9;
-      g.shadowOffsetY = L.u * 0.3;
+      g.shadowColor = 'rgb(11 10 15 / 0.7)';
+      g.shadowBlur = L.u * 0.6;
       this.pill(t.x, t.y, L.noteW + 12, L.noteH + 12);
-      g.strokeStyle = MINT;
+      g.strokeStyle = FOCUS;
       g.lineWidth = 3;
       g.stroke();
       g.shadowBlur = 0;
@@ -469,11 +452,11 @@ export class EditorView {
   private pill(cx: number, cy: number, w: number, h: number) {
     const { g } = this;
     g.beginPath();
-    g.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+    g.roundRect(cx - w / 2, cy - h / 2, w, h, h * 0.42);
   }
 
   /**
-   * A hold, as on the highway: a rod lit along both sides, glowing a little; or, for a hold that
+   * A hold: a block of its lane's colour as long as it is held; or, for a hold that
    * must be let go on time, a neck: a wide channel of tinted glass framed in pale glass, chevrons
    * inside it pointing to the pale crystal tip it ends in where it is let go. `time` (seconds) moves
    * the chevrons toward the tip, as they run on the highway.
@@ -484,25 +467,26 @@ export class EditorView {
     const cx = L.deckX + (n.lane + 0.5) * L.laneW;
     if (len <= 0) return;
     if (!n.release) {
-      const w = Math.max(4, L.noteW * 0.13);
-      const hi = scale(tile(n, 'rodHi'), 1.2);
-      const lo = tile(n, 'rodLo');
-      const across = g.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
-      across.addColorStop(0, css(scale(lo, 0.8)));
-      across.addColorStop(0.25, css(hi));
-      across.addColorStop(0.5, css(scale(lo, 1.2)));
-      across.addColorStop(0.75, css(hi));
-      across.addColorStop(1, css(scale(lo, 0.8)));
-      g.shadowColor = css(tile(n, 'halo'), n.phrase >= 0 ? 0.8 : 0.6);
-      g.shadowBlur = w * 1.6;
-      g.fillStyle = across;
-      g.fillRect(cx - w / 2, yEnd, w, yHead - yEnd);
-      g.shadowBlur = 0;
+      // A block as wide as the note, in its lane's colour (white in an overdrive phrase).
+      const w = L.noteW;
+      const face = n.phrase >= 0 ? '#e4ecfb' : LANE_HEX[n.lane];
+      const fill = g.createLinearGradient(0, yEnd, 0, yHead);
+      fill.addColorStop(0, face);
+      fill.addColorStop(1, `${face}bb`);
+      g.beginPath();
+      g.roundRect(cx - w / 2, yEnd - L.noteH / 2, w, yHead - yEnd + L.noteH, L.noteH * 0.42);
+      g.globalAlpha = 0.8;
+      g.fillStyle = fill;
+      g.fill();
+      g.globalAlpha = 1;
+      g.strokeStyle = 'rgb(255 255 255 / 0.45)';
+      g.lineWidth = 2;
+      g.stroke();
       if (selected) {
         g.strokeStyle = LIT;
-        g.lineWidth = 2;
+        g.lineWidth = 3;
         g.beginPath();
-        g.roundRect(cx - w / 2 - 3, yEnd - 3, w + 6, yHead - yEnd + 3, [3, 3, 0, 0]);
+        g.roundRect(cx - w / 2 - 4, yEnd - L.noteH / 2 - 4, w + 8, yHead - yEnd + L.noteH + 8, L.noteH * 0.5);
         g.stroke();
       }
       return;
@@ -599,20 +583,18 @@ export class EditorView {
     const L = this.lay;
     const cx = L.deckX + (n.lane + 0.5) * L.laneW;
     const phrase = n.phrase >= 0;
-    // The tile: a dark rim under a face in the lane's colour, with a short gloss line.
-    this.pill(cx, cy + 1.5, L.noteW, L.noteH);
-    g.fillStyle = LANE_DARK[n.lane];
-    g.fill();
-    this.pill(cx, cy, L.noteW, L.noteH);
-    // The tile of a hold that must be let go on time is lighter glass with pale edges, as on the highway.
+    // The tile of a hold that must be let go on time is lighter glass, as on the highway.
     const glass = n.release && n.len > 0 && !phrase;
-    g.fillStyle = phrase ? '#eef8ff' : glass ? css(blend(tile(n, 'up'), scale(tile(n, 'base'), 0.72), 0.3)) : LANE_HEX[n.lane];
+    const face = g.createLinearGradient(0, cy - L.noteH / 2, 0, cy + L.noteH / 2);
+    face.addColorStop(0, phrase ? '#ffffff' : glass ? css(blend(tile(n, 'up'), WHITE, 0.25)) : LANE_HEX[n.lane]);
+    face.addColorStop(1, phrase ? '#c9d6f2' : glass ? css(tile(n, 'up')) : LANE_LOW[n.lane]);
+    this.pill(cx, cy, L.noteW, L.noteH);
+    g.fillStyle = face;
     g.fill();
-    g.strokeStyle = phrase ? LANE_HEX[n.lane] : glass ? css(blend(tile(n, 'base'), WHITE, 0.2)) : LANE_RIM[n.lane];
-    g.lineWidth = phrase || glass ? 2.5 : 1.5;
+    // In a phrase every tile is white, so its rim says which lane it is.
+    g.strokeStyle = phrase ? LANE_HEX[n.lane] : 'rgb(255 255 255 / 0.5)';
+    g.lineWidth = 2;
     g.stroke();
-    g.fillStyle = phrase ? 'rgb(255 255 255 / 0.9)' : 'rgb(255 255 255 / 0.55)';
-    g.fillRect(cx - L.noteW * 0.26, cy - L.noteH * 0.24, L.noteW * 0.52, Math.max(1.5, L.noteH * 0.12));
     if (selected) {
       g.shadowColor = 'rgb(0 0 0 / 0.6)';
       g.shadowBlur = 8;
@@ -630,41 +612,34 @@ export class EditorView {
   private drawSides(s: Scene, songTop: number, songBottom: number) {
     const { g } = this;
     const L = this.lay;
-    const r = L.u * 0.45;
-    g.fillStyle = 'rgb(46 30 132 / 0.42)';
-    g.beginPath();
-    g.roundRect(L.waveX, 0, L.waveW, L.h, r);
-    g.fill();
-    if (L.guideW) {
-      g.beginPath();
-      g.roundRect(L.guideX, 0, L.guideW, L.h, r);
-      g.fill();
-    }
     const p = s.peaks;
     if (p) {
       const mid = L.waveX + L.waveW / 2;
       const half = L.waveW / 2 - 3;
       const y0 = Math.max(0, Math.floor(songTop));
       const y1 = Math.min(L.h, Math.ceil(songBottom));
-      // What has been played is pink, as everywhere audio has a position; what is ahead is pale.
-      for (let pass = 0; pass < 2; pass++) {
-        g.fillStyle = pass ? PINK : 'rgb(210 201 250 / 0.6)';
-        const a = pass ? Math.max(y0, L.nowY) : y0;
-        const b = pass ? y1 : Math.min(y1, L.nowY);
-        let tPrev = s.grid.time(this.posAt(a - 1, s));
-        for (let yy = a; yy < b; yy++) {
-          const t = s.grid.time(this.posAt(yy, s));
-          let i0 = Math.floor(Math.min(t, tPrev) * p.perSec);
-          const i1 = Math.floor(Math.max(t, tPrev) * p.perSec);
-          tPrev = t;
-          if (i1 < 0 || i0 >= p.max.length) continue;
-          i0 = Math.max(0, i0);
-          const step = Math.max(1, Math.floor((i1 - i0) / 6));
-          let amp = 0;
-          for (let i = i0; i <= i1 && i < p.max.length; i += step) amp = Math.max(amp, p.max[i], -p.min[i]);
-          const w = Math.max(1, amp * half);
-          g.fillRect(mid - w, yy, w * 2, 1);
-        }
+      // A stack of bars, moving with the song: what has been played is the deeper violet.
+      const thick = Math.max(3, Math.round(L.u * 0.3));
+      const every = thick * 1.8;
+      // Bars stand at fixed places in the song (not on the screen), so they do not change shape as it scrolls.
+      const perBar = every / s.pxPerBeat;
+      const lo = Math.floor(this.posAt(y1, s) / perBar);
+      const hi = Math.ceil(this.posAt(y0, s) / perBar);
+      for (let k = lo; k <= hi; k++) {
+        const yy = this.y(k * perBar, s);
+        if (yy < y0 || yy > y1) continue;
+        const t0 = s.grid.time(k * perBar - perBar / 2);
+        const t1 = s.grid.time(k * perBar + perBar / 2);
+        const i0 = Math.max(0, Math.floor(t0 * p.perSec));
+        const i1 = Math.floor(t1 * p.perSec);
+        const step = Math.max(1, Math.floor((i1 - i0) / 24));
+        let amp = 0;
+        for (let i = i0; i <= i1 && i < p.max.length; i += step) amp = Math.max(amp, p.max[i], -p.min[i]);
+        const w = Math.max(thick / 2, Math.min(1, amp) * half);
+        g.fillStyle = yy > L.nowY ? '#7b4dff' : '#a78bff';
+        g.beginPath();
+        g.roundRect(mid - w, yy - thick / 2, w * 2, thick, thick / 2);
+        g.fill();
       }
     }
     if (s.sounds?.length) {
@@ -703,10 +678,6 @@ export class EditorView {
         g.fill();
       }
     }
-    // The now line runs through the strips as a hairline.
-    g.fillStyle = 'rgb(246 243 255 / 0.5)';
-    g.fillRect(L.waveX, L.nowY - 0.5, L.waveW, 1);
-    if (L.guideW) g.fillRect(L.guideX, L.nowY - 0.5, L.guideW, 1);
   }
 }
 
@@ -728,30 +699,35 @@ export function drawOverview(canvas: HTMLCanvasElement, s: Scene, visibleBeats: 
   const nowX = x(s.viewPos);
   const p = s.peaks;
   if (p) {
-    // The waveform, in a column per pixel: pink up to now, pale beyond it.
-    const mid = h / 2;
-    for (let px = 0; px < w; px++) {
-      const i0 = Math.floor((px / w) * d * p.perSec);
-      const i1 = Math.min(p.max.length - 1, Math.floor(((px + 1) / w) * d * p.perSec));
-      const step = Math.max(1, Math.floor((i1 - i0) / 8));
+    // The song's loudness as a row of bars: violet up to now, dim beyond it.
+    const wide = 7;
+    const every = 10;
+    const n = Math.max(1, Math.floor((w - 8) / every));
+    for (let k = 0; k < n; k++) {
+      const x0 = 5 + k * every;
+      const i0 = Math.floor((x0 / w) * d * p.perSec);
+      const i1 = Math.min(p.max.length - 1, Math.floor(((x0 + every) / w) * d * p.perSec));
+      const step = Math.max(1, Math.floor((i1 - i0) / 24));
       let amp = 0;
       for (let i = i0; i <= i1; i += step) amp = Math.max(amp, p.max[i] ?? 0, -(p.min[i] ?? 0));
-      const hh = Math.max(1, amp * (h / 2 - 3));
-      g.fillStyle = px < nowX ? PINK : 'rgb(210 201 250 / 0.45)';
-      g.fillRect(px, mid - hh, 1, hh * 2);
+      const hh = Math.max(4, Math.min(1, amp) * (h - 18));
+      g.fillStyle = x0 < nowX ? '#a78bff' : '#55497a';
+      g.beginPath();
+      g.roundRect(x0, h - 8 - hh, wide, hh, 2);
+      g.fill();
     }
   }
-  // Notes as a row of ticks along the foot, phrases in ice above them.
+  // Notes as a row of fine ticks along the foot, phrases in white along the top.
   const notes = s.doc.notes;
-  g.fillStyle = INK;
+  g.fillStyle = 'rgb(255 255 255 / 0.55)';
   let lastPx = -1;
   for (const n of notes) {
     const px = Math.floor(x(n.pos));
     if (px === lastPx) continue;
     lastPx = px;
-    g.fillRect(px, h - 4, 1, 4);
+    g.fillRect(px, h - 4, 1, 3);
   }
-  g.fillStyle = ICE;
+  g.fillStyle = INK;
   for (const ph of s.doc.phrases()) g.fillRect(x(ph.from), 0, Math.max(2, x(ph.to) - x(ph.from)), 3);
   if (s.range) {
     g.fillStyle = 'rgb(239 234 255 / 0.3)';
@@ -760,11 +736,11 @@ export function drawOverview(canvas: HTMLCanvasElement, s: Scene, visibleBeats: 
   // What the lanes show right now, and the now line itself.
   const a = x(s.viewPos - visibleBeats * 0.28);
   const b = x(s.viewPos + visibleBeats * 0.72);
-  g.strokeStyle = 'rgb(246 243 255 / 0.75)';
+  g.strokeStyle = 'rgb(255 255 255 / 0.4)';
   g.lineWidth = 1.5;
   g.beginPath();
   g.roundRect(Math.min(a, w - 4) + 0.75, 0.75, Math.max(3, b - a) - 1.5, h - 1.5, 3);
   g.stroke();
   g.fillStyle = INK;
-  g.fillRect(Math.round(nowX) - 1, 0, 2, h);
+  g.fillRect(Math.round(nowX) - 2, 0, 4, h);
 }

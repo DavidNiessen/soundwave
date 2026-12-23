@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { LEVEL_SHARE } from '../../game/graphics';
 import { loadVenue } from '../aurora/assets';
 import { CROWD_RECT, buildCrowdMap } from '../aurora/crowdMap';
-import { makeBand, makeCrowd } from '../aurora/figures';
+import { makeCrowd } from '../aurora/figures';
+import { makeBand } from '../players/players';
 import { applyVenueMaterials } from '../aurora/materials';
 import { shared } from '../aurora/shared';
 import { buildSky } from '../aurora/sky';
@@ -72,7 +73,7 @@ export async function buildMoonrise(ctx: VenueContext): Promise<Venue> {
   // The ground needs to know where they stand, to shade it under them.
   const crowdMap = buildCrowdMap(audience, share);
   owned.push(crowdMap);
-  const players = makeBand(data, assets.band.data.band ?? {}, ctx.focus);
+  const players = makeBand(data.band, ctx.focus);
   // Each podium and what stands on it moves as one (the model dresses them itself).
   const podiums = new Podiums(venue, data.podiums, data.band, players, false);
   /** What makes way for a Showdown's ring: the band's island, its steps and podiums. */
@@ -155,6 +156,7 @@ export async function buildMoonrise(ctx: VenueContext): Promise<Venue> {
   return {
     root,
     shots: buildShots(data.cameras, data.band, ctx.part),
+    shotsFor: (part) => buildShots(data.cameras, data.band, part),
     band: data.band,
     audience,
     players,

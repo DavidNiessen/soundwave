@@ -1,4 +1,5 @@
 import { applyPreset, DEFAULT_GRAPHICS, type GraphicsPreset } from '../game/graphics';
+import { isCharacter, type Avatar } from '../net/protocol';
 import { Stage } from '../render/stage/Stage';
 import { DEFAULT_VENUE, isVenueId } from '../render/venues/catalog';
 
@@ -6,7 +7,8 @@ import { DEFAULT_VENUE, isVenueId } from '../render/venues/catalog';
  * Dev-only: the 3D stage full screen with a simulated song, for checking looks and performance
  * without playing. Open /#stage?preset=high&bpm=126&shot=hero&level=0.9&mode=play (shot pins one
  * camera, level pins how busy the music is, od = seconds until overdrive, venue = a venue's id, ring = a
- * Showdown ring of that many players, with a Strike every few seconds).
+ * Showdown ring of that many players, with a Strike every few seconds, who = characters for lead, bass,
+ * drums and vocals, as in who=gus,blaze).
  */
 export async function runStagePreview(root: HTMLElement) {
   const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -21,13 +23,15 @@ export async function runStagePreview(root: HTMLElement) {
   const venue = isVenueId(choice) ? choice : DEFAULT_VENUE;
   const seats = Number(q.get('ring') ?? 0);
   const parts = ['lead', 'bass', 'drums', 'vocals'] as const;
-  const looks = [
+  const who = (q.get('who') ?? '').split(',').map((c) => (isCharacter(c) ? { character: c } : undefined));
+  const avatars = Object.fromEntries(parts.map((p, i) => [p, who[i]]));
+  const looks: (Avatar | undefined)[] = [
     undefined,
     { top: '#ff4fa3', bottom: '#1b1a2e', finish: '#45d6ff' },
     { top: '#ffc94a', bottom: '#3a2a6e', finish: '#ffffff' },
   ];
-  const ring = Array.from({ length: seats }, (_, i) => ({ id: `p${i}`, part: parts[i % 4], avatar: looks[i % 3], me: i === 0 }));
-  const stage = await Stage.create(canvas, g, { mode: q.get('mode') === 'menu' ? 'menu' : 'play', part: 'lead', venue, ring });
+  const ring = Array.from({ length: seats }, (_, i) => ({ id: `p${i}`, part: parts[i % 4], avatar: who[i] ?? looks[i % 3], me: i === 0 }));
+  const stage = await Stage.create(canvas, g, { mode: q.get('mode') === 'menu' ? 'menu' : 'play', part: 'lead', venue, ring, avatars });
   if (seats) {
     stage.setPlaces(ring.map((p, i) => ({ id: p.id, place: i + 1, hit: i === 2 })));
     let n = 0;

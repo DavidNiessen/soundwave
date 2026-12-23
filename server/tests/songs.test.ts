@@ -74,6 +74,61 @@ describe('shared songs', () => {
     expect((await readSoundwave(new Blob([file.body]))).meta).toMatchObject({ title: 'Renamed', artist: 'New Band' });
   });
 
+  it('take the album and another cover from the owner, in every file kept, and leave a song alone that says so already', async () => {
+    await start({ songSharing: 'songs' });
+    const owner = await signUp('Owner', { invite: server.accounts.ownerCode });
+    const ana = await signUp('Ana');
+    const f = await songFile(7);
+    const added = (await api<SharedSong>('POST', '/songs', f.bytes, owner.access)).body;
+    const sha = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
+    expect(added).toMatchObject({ album: '', coverHash: sha(new Uint8Array([255, 216, 255, 1, 2, 3])) });
+    const sendCover = async (bytes: Uint8Array<ArrayBuffer>, type: string, token: string) => {
+      const res = await fetch(`${server.url}/songs/${f.id}/cover`, {
+        method: 'PUT',
+        headers: { 'Content-Type': type, Authorization: `Bearer ${token}` },
+        body: bytes,
+      });
+      return { status: res.status, body: (await res.json()) as SharedSong };
+    };
+    const fileNow = async () => {
+      const { body } = await api<Uint8Array<ArrayBuffer>>('GET', `/songs/${f.id}/file`, undefined, ana.access);
+      return { hash: sha(body), size: body.length, ...(await readSoundwave(new Blob([body]))) };
+    };
+
+    const named = (await api<SharedSong>('POST', `/songs/${f.id}/edit`, { album: 'First' }, owner.access)).body;
+    expect(named).toMatchObject({ title: 'Song 7', artist: 'Band', album: 'First' });
+    expect((await fileNow()).meta.album).toBe('First');
+
+    // Only the owner and moderators, and only pictures.
+    const picture = new Uint8Array([137, 80, 78, 71, 9, 9, 9, 9]);
+    expect((await sendCover(picture, 'image/png', ana.access)).status).toBe(403);
+    expect((await sendCover(picture, 'image/svg+xml', owner.access)).status).toBe(400);
+
+    const covered = await sendCover(picture, 'image/png', owner.access);
+    expect(covered.body).toMatchObject({ album: 'First', cover: true, coverHash: sha(picture) });
+    let file = await fileNow();
+    expect(covered.body).toMatchObject({ hash: file.hash, size: file.size });
+    expect(file.meta.album).toBe('First');
+    expect(new Uint8Array(await file.cover!.arrayBuffer())).toEqual(picture);
+    expect(file.audio.size).toBe(4000);
+
+    // The same again changes nothing, so no downloaded copy is fetched anew.
+    expect((await sendCover(picture, 'image/png', owner.access)).body.hash).toBe(file.hash);
+    expect((await api<SharedSong>('POST', `/songs/${f.id}/edit`, { album: 'First' }, owner.access)).body.hash).toBe(file.hash);
+
+    // Details and a cover changed at the same moment both arrive.
+    await Promise.all([
+      api('POST', `/songs/${f.id}/edit`, { title: 'Both' }, owner.access),
+      sendCover(new Uint8Array(), 'application/octet-stream', owner.access),
+    ]);
+    file = await fileNow();
+    expect(file.meta.title).toBe('Both');
+    expect(file.cover).toBeUndefined();
+    const listed = (await api<SharedSong[]>('GET', '/songs', undefined, ana.access)).body[0];
+    expect(listed).toMatchObject({ title: 'Both', cover: false, coverHash: '', hash: file.hash });
+    expect((await api('GET', `/covers/${f.id}`, undefined, ana.access)).status).toBe(404);
+  });
+
   it('are off until the owner turns them on', async () => {
     await start();
     const a = await signUp('Ana');

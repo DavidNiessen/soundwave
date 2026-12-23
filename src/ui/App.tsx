@@ -8,7 +8,7 @@ import {
   showScene,
   type JoinRequest,
 } from '../app/discord';
-import { findStage } from '../game/stages';
+import { findStage, stageVenue } from '../game/stages';
 import { setActiveStage } from '../render/stage/showStage';
 import { analysisHold } from '../analysis/hold';
 import { analysisManager, canPlay } from '../analysis/manager';
@@ -44,6 +44,7 @@ import {
   pruneSetlist,
   savePick,
   saveSetlist,
+  bestAccuracies,
   SET_MAX,
   songParts,
   toggleSong,
@@ -77,24 +78,27 @@ import { getMedia } from '../storage/stageMedia';
 import { cleanChart, newReplayId, type ReplayData, type ReplayMeta, type ReplayMode } from '../storage/replays';
 import { soundwaveFileName, isSoundwaveFile } from '../storage/soundwaveFile';
 import { chooseSaveTarget, saveSongFile, watchOpenedFiles, type SaveTarget } from '../storage/share';
-import { videoFileName, type VideoExportSettings } from '../game/videoExport';
+import { videoFileName, type VideoClip, type VideoExportSettings } from '../game/videoExport';
 import { songSamples, type VideoPlan } from '../game/videoRender';
-import { resolveGraphics } from '../game/graphics';
+import { resolveGraphics, VIDEO_GRAPHICS } from '../game/graphics';
 import { videoExports } from '../video/exports';
 import type { VideoJob } from '../video/protocol';
 import { stageLook, type StageDef } from '../game/stages';
-import { ExportVideoDialog, VideoExportScreen } from './VideoExport';
+import { ExportVideoDialog } from './ExportVideo';
+import { VideoExportScreen } from './VideoExport';
 import { readSongPackage, songFile, storeNewSong, storeSongPackage, updateSongMeta } from '../storage/songFile';
-import { ActionBar, useActions } from './actions';
+import { ActionBar, EnterHint, EscHint, useActions, InputHints, useHints } from './actions';
 import { Dialog } from './Dialog';
 import type { PickedSong } from './TrackPicker';
 import { EditorScreen } from './EditorScreen';
 import { FocusRing } from './FocusRing';
-import { HomeScreen, showOnlineTab } from './HomeScreen';
+import { HomeScreen, showOnlineTab, showReplaysTab } from './HomeScreen';
 import { DIFFICULTY_LABEL, PART_LABEL } from './icons';
+import { forgetPlace } from './listPlace';
 import { LibraryScreen, type SongStatus } from './LibraryScreen';
 import { LobbyScreen } from './LobbyScreen';
-import { watchStageLoading } from '../render/stage/StageView';
+import { warmSongStage } from '../render/stage/songStage';
+import { AddSongs, type Adding } from './AddSongs';
 import { bootDone, bootStep } from './boot';
 import { MenuBackground } from './MenuBackground';
 import { onBackdrop } from './windowDrag';
@@ -108,7 +112,9 @@ import { StageBackdrop } from './StageBackdrop';
 import type { SongActions } from './SongMenu';
 import { SongSheet } from './SongSheet';
 import { MetadataSheet } from './MetadataSheet';
-import { PartyBoard, PartyScreen, type LastRun } from './PartyScreen';
+import { ordinal } from './ordinal';
+import { PartyBoard, PartyScreen } from './PartyScreen';
+import type { LastRun } from './ShowdownBetween';
 import { setMenuAvatars, setMenuRing } from '../render/aurora/menuStage';
 import type { Avatars } from '../render/stage/Stage';
 import type { RingSeat } from '../render/aurora/ring';
@@ -121,6 +127,7 @@ import { partySongs } from '../net/partySongs';
 import { serverSongs, sharedMeta } from '../net/serverSongs';
 import { identity } from '../net/identity';
 import { IdentityDialog } from './IdentityDialog';
+import { RejoinDialog } from './Reconnect';
 import { PARTY_MAX, type SharedSong, type WireChart } from '../net/protocol';
 import { notify } from './notify';
 import { Notifications } from './Notifications';
@@ -157,6 +164,8 @@ interface OutsideLink {
   open(): void;
 }
 
+/** A party's start this far in the past is a song under way, not one about to begin, ms. */
+const LATE_START_MS = 1500;
 /** A server's address as the player knows it: its host name, without the scheme. */
 const hostOf = (server: string) => server.replace(/^https?:\/\//, '');
 
@@ -471,6 +480,7 @@ export function App() {
     if (was !== model.state && model.state === 'error' && model.error) notify.error(model.error);
   }, [model]);
 
+  const hints = useHints(settings);
   const analysisStatus = useSyncExternalStore(analysisManager.subscribe, analysisManager.snapshot);
   const status: Record<string, SongStatus> = analysisStatus;
 
@@ -481,25 +491,22 @@ export function App() {
     for (const s of songs) if (!analysisStatus[s.id]) void analysisManager.check(s.id, true);
   }, [songs, analysisStatus, device]);
 
-  // The loading screen stays until everything is there: the library, the scores, which songs have
-  // charts, and the stage behind the menus, built and drawn. Then the game opens in a quiet moment,
-  // so the entrance plays smoothly. Nothing holds it for ever: what has not come after a long wait
-  // is opened without.
-  const [patience, setPatience] = useState(0);
+  // The loading screen stays until the menus have all they show: the library, the scores and which
+  // songs have charts. Then the game opens in a quiet moment, so the entrance plays smoothly. The
+  // stage is not waited for: it is built in its worker and fades in behind the menus. Nothing holds
+  // the loading screen for ever: what has not come after a long wait is opened without.
+  const [patience, setPatience] = useState(false);
   useEffect(() => {
-    const a = window.setTimeout(() => setPatience(1), 8000);
-    const b = window.setTimeout(() => setPatience(2), 30000);
-    return () => (clearTimeout(a), clearTimeout(b));
+    const a = window.setTimeout(() => setPatience(true), 8000);
+    return () => clearTimeout(a);
   }, []);
   const libraryKnown = loaded.songs && loaded.scores && !!device && songs.every((s) => analysisStatus[s.id]);
-  const libraryReady = libraryKnown || patience >= 1;
-  const known = libraryReady && (stageReady || patience >= 2);
+  const known = libraryKnown || patience;
   useEffect(() => {
     if (booted) return bootDone();
-    if (!libraryReady) return bootStep(0.2, 'Opening your library');
-    if (!known) return watchStageLoading((share) => bootStep(0.35 + share * 0.5, share < 1 ? 'Loading the stage' : 'Building the stage'));
+    if (!known) return bootStep(loaded.songs ? 0.7 : 0.35, loaded.songs ? 'Reading your charts' : 'Opening your library');
     bootStep(1, 'Ready');
-  }, [booted, libraryReady, known]);
+  }, [booted, loaded.songs, known]);
   useEffect(() => {
     if (booted) return;
     if (!known) return;
@@ -566,10 +573,37 @@ export function App() {
   const setlistRef = useRef(setlist);
   setlistRef.current = setlist;
   const played = useMemo(() => new Set(scores.map((s) => s.songId)), [scores]);
+  /** The best accuracy on each song, over every part and difficulty. */
+  const bestAccuracy = useMemo(() => bestAccuracies(scores), [scores]);
+
+  /** The files added last, for the page that shows how far each one is. */
+  const [adding, setAdding] = useState<Adding[]>([]);
+  const [addPage, setAddPage] = useState(false);
+  const addPageRef = useRef(addPage);
+  addPageRef.current = addPage;
+  const addingKey = useRef(0);
+  const unfinished = (a: Adding) => {
+    const state = a.song && analysisManager.snapshot()[a.song.id]?.state;
+    return !a.problem && (!state || state === 'queued' || state === 'analyzing');
+  };
+  // Songs that become ready after the page was closed say so, once, in the menus.
+  const told = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { song, had } of adding) {
+      if (!song || had || told.current.has(song.id)) continue;
+      const s = analysisStatus[song.id];
+      if (s?.state !== 'ready' && s?.state !== 'error') continue;
+      told.current.add(song.id);
+      if (addPageRef.current || ['play', 'replay', 'export', 'editor'].includes(viewRef.current.name)) continue;
+      if (s.state === 'error') notify.error(`"${song.title}" could not be analyzed: ${s.error ?? 'something went wrong.'}`);
+      else if (s.noNotes) notify.warning(`No notes were found in "${song.title}", so it cannot be played.`);
+      else notify.success(`"${song.title}" is ready to play.`);
+    }
+  }, [adding, analysisStatus]);
 
   /** Adds audio files and .soundwave song files to the library. Resolves to the songs they hold. */
   const importFiles = useCallback(
-    async (files: File[]): Promise<SongMeta[]> => {
+    async (files: File[], onPage = false): Promise<SongMeta[]> => {
       const usable = files.filter((f) => isSoundwaveFile(f) || isAudioFile(f));
       const skipped = files.length - usable.length;
       if (skipped === 1)
@@ -577,13 +611,30 @@ export function App() {
       else if (skipped > 1) notify.warning(`Skipped ${skipped} files that are not audio files or Soundwave songs.`);
       setImporting((n) => n + usable.length);
       const got: SongMeta[] = [];
-      for (const f of usable) {
+      // On the page for it, each file has a row that says how it went, in place of notifications.
+      const rows = onPage ? usable.map((f) => ({ key: addingKey.current++, name: f.name })) : [];
+      if (rows.length) {
+        setAdding((list) => [...(addPageRef.current ? list : list.filter(unfinished)), ...rows]);
+        setAddPage(true);
+      }
+      const row = (i: number, patch: Partial<Adding>) => {
+        if (!onPage) return;
+        const { key } = rows[i];
+        // A song picked twice keeps one row.
+        setAdding((list) =>
+          list
+            .filter((a) => a.key === key || !patch.song || a.song?.id !== patch.song.id)
+            .map((a) => (a.key === key ? { ...a, ...patch } : a)),
+        );
+      };
+      for (const [i, f] of usable.entries()) {
         try {
           const song = isSoundwaveFile(f) ? await readSongPackage(f, f.name) : await readSongFile(f);
           const { meta } = song;
           const had = await getSong(meta.id);
           if (had) {
-            notify.info(`"${had.title}" is already in your library.`);
+            if (onPage) row(i, { song: had, had: true });
+            else notify.info(`"${had.title}" is already in your library.`);
             got.push(had);
             continue;
           }
@@ -594,8 +645,12 @@ export function App() {
           else await storeNewSong(meta, new Blob([song.bytes], { type: meta.mime }));
           playSfx('add');
           got.push(meta);
+          row(i, { song: meta });
+          // The songs before it are analyzed while the rest are still being read.
+          if (onPage) await refresh();
         } catch (e) {
-          notify.error(`Could not import ${f.name}: ${(e as Error).message}`);
+          if (onPage) row(i, { problem: (e as Error).message });
+          else notify.error(`Could not import ${f.name}: ${(e as Error).message}`);
         } finally {
           setImporting((n) => n - 1);
         }
@@ -757,6 +812,14 @@ export function App() {
   // Files dropped anywhere on a menu are imported.
   const [dragging, setDragging] = useState(false);
   const inMenus = view.name !== 'play' && view.name !== 'replay' && view.name !== 'export';
+  // The stage of the next song is built here, while the player is still choosing: once the menus have
+  // theirs and a moment has passed, so neither the entrance nor a change of settings pays for it.
+  const choosing = booted && stageReady && inMenus && view.name !== 'editor' && view.name !== 'settings';
+  useEffect(() => {
+    if (!choosing) return;
+    const later = window.setTimeout(() => warmSongStage(resolveGraphics(settings.graphics), stageVenue(settings.stage)), 1200);
+    return () => clearTimeout(later);
+  }, [choosing, settings.graphics, settings.stage]);
   const takesDrops = inMenus && view.name !== 'editor';
   useEffect(() => {
     if (!takesDrops) return;
@@ -777,7 +840,7 @@ export function App() {
       depth = 0;
       setDragging(false);
       const files = Array.from(e.dataTransfer?.files ?? []);
-      if (files.length) void importFiles(files);
+      if (files.length) void importFiles(files, viewRef.current.name === 'home' || viewRef.current.name === 'library');
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
@@ -832,7 +895,7 @@ export function App() {
 
   /* Playing a set ------------------------------------------------------------------------- */
 
-  // A stage-light wipe covers the moment a song loads: it closes over the menu, the play screen
+  // An iris covers the moment a song loads: it closes over the menu, the play screen
   // mounts behind it, and it opens again.
   const [launch, setLaunch] = useState<'in' | 'out' | null>(null);
   const launchRef = useRef(launch);
@@ -848,7 +911,7 @@ export function App() {
       const next = await load();
       await minWipe;
       setView(next);
-      // The sheets part once the play screen has had a moment to build its highway behind them,
+      // The iris opens once the play screen has had a moment to build its highway behind them,
       // so the way out is as smooth as the way in.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 140));
@@ -906,6 +969,13 @@ export function App() {
   const watchedRuns = useRef(new Map<string, ReplayData>());
   /** The replay whose video is being set up (the export dialog is open). */
   const [exportAsk, setExportAsk] = useState<ReplayMeta | null>(null);
+  /** What a replay's video is made from, but for the song: enough to show it before it is made. */
+  const loadRun = useCallback(async (meta: ReplayMeta) => {
+    const data = watchedRuns.current.get(meta.id) ?? (await getReplayData(meta.id));
+    if (!data) throw new Error('This replay is no longer saved.');
+    const stage = settingsRef.current.stage;
+    return { chart: data.chart, inputs: data.inputs, backdrop: await videoBackdrop(findStage(stage, stage.active)) };
+  }, []);
   /** Loads a replay with its song, or silence where the song has left the library. */
   const loadReplay = async (meta: ReplayMeta) => {
     // A run watched from a server's board is not saved here: it is the one fetched to watch it.
@@ -919,21 +989,21 @@ export function App() {
    * Makes a replay's video. The save dialog comes first (a browser shows it only straight after a
    * press). Where videos can be made in the background, it joins the queue and the player carries on
    * where they were; elsewhere the replay is loaded behind the wipe and recorded in the foreground.
+   * Resolves once it is queued, or given up.
    */
-  const recordVideo = (meta: ReplayMeta, video: VideoExportSettings, plan: VideoPlan) => {
+  const recordVideo = (meta: ReplayMeta, video: VideoExportSettings, plan: VideoPlan, clip?: VideoClip): Promise<void> => {
     const fileName = videoFileName(
       meta.title,
       meta.artist,
-      `${PART_LABEL[meta.part]} ${DIFFICULTY_LABEL[meta.difficulty]}`,
+      `${PART_LABEL[meta.part]} ${DIFFICULTY_LABEL[meta.difficulty]}${clip ? ' clip' : ''}`,
       meta.date,
       plan.ext,
     );
     // Back to where the export was asked for: a replay starts over, the list stays as it was.
     const from = view;
-    void chooseSaveTarget(fileName, plan.ext === 'mp4' ? 'video-mp4' : 'video-webm')
+    return chooseSaveTarget(fileName, plan.ext === 'mp4' ? 'video-mp4' : 'video-webm')
       .then(async (target) => {
         if (!target) return;
-        setExportAsk(null);
         if (plan.kind === 'frames' && (await videoExports.available())) {
           try {
             const { data, buffer, silent } = await loadReplay(meta);
@@ -943,16 +1013,18 @@ export function App() {
               {
                 id,
                 title: meta.title,
-                artist: meta.artist,
+                cover: byId.get(meta.songId)?.cover,
                 chart: data.chart,
                 inputs: data.inputs,
                 // Copies, handed over to the worker: the song's own stay cached for playing.
                 song: { channels: songSamples(buffer).channels.map((c) => c.slice()), sampleRate: buffer.sampleRate },
                 music: video.music && !silent,
                 trackSpeed: settings.trackSpeed,
-                graphics: resolveGraphics(settings.graphics),
+                graphics: VIDEO_GRAPHICS,
+                uiScale: settings.uiScale,
                 backdrop: await videoBackdrop(findStage(settings.stage, settings.stage.active)),
                 video,
+                clip,
                 plan,
               },
               target,
@@ -964,6 +1036,7 @@ export function App() {
           }
           return;
         }
+        setExportAsk(null);
         menuPulse('launch');
         void wipeTo(async () => {
           const { data, buffer } = await loadReplay(meta);
@@ -971,7 +1044,7 @@ export function App() {
           return { name: 'export', meta, data, buffer, video, plan, target, fileName, back, key: Date.now() };
         });
       })
-      .catch((e) => notify.error(`The video could not be saved: ${(e as Error).message}`));
+      .catch((e) => void notify.error(`The video could not be saved: ${(e as Error).message}`));
   };
   const replayActions = {
     watch: watchReplay,
@@ -1154,6 +1227,7 @@ export function App() {
         artist: song.artist,
         chart: run.charts[run.index],
         ...encodeRun(inputs),
+        share: settingsRef.current.shareRuns,
         result: {
           score: results.score,
           stars: results.stars,
@@ -1162,7 +1236,13 @@ export function App() {
           fullCombo: results.fullCombo,
         },
       });
-      if (r.best && r.rank) notify.success(`Number ${r.rank} on ${online.snapshot().info?.name ?? 'the server'}’s board for this chart.`);
+      if (r.best && r.rank) {
+        const { part, difficulty } = run.charts[run.index];
+        notify.success(
+          `${r.rank === 1 ? 'You lead the board' : 'Your new best on the board'}: ${song.title}, ${PART_LABEL[part]} ${DIFFICULTY_LABEL[difficulty]}, on ${online.snapshot().info?.name ?? 'the server'}`,
+          ordinal(r.rank),
+        );
+      }
     } catch (e) {
       notify.error(`Your score did not reach the server: ${(e as Error).message}`);
     }
@@ -1279,10 +1359,19 @@ export function App() {
   // The party starts a song: every player with a chart goes into it, timed to start together.
   const viewRef = useRef(view);
   viewRef.current = view;
-  const partyStartRef = useRef<(s: PartyStart) => void>(() => {});
-  partyStartRef.current = (start) => {
+  const partyStartRef = useRef<(s: PartyStart, back?: boolean) => void>(() => {});
+  /**
+   * A song under way that this game knew nothing of: it was closed or cut off, and is back. The
+   * player is asked first: the browser plays no sound before a press, and the song may have to come.
+   */
+  const [rejoin, setRejoin] = useState<PartyStart | null>(null);
+  partyStartRef.current = (start, back = false) => {
     const song = online.snapshot().party?.set[start.songIndex];
     if (!start.chart || !song) return;
+    if (!back && start.at < performance.now() - LATE_START_MS) {
+      setRejoin(start);
+      return void serverSongs.ensure(byId.has(song.id) ? [] : [song.id]);
+    }
     const meta = byId.get(song.id) ?? partySongs.songs()[song.id]?.meta ?? serverSongs.snapshot().held[song.id];
     const chart = cleanChart(start.chart);
     // A party song still open from before (the party moved on without this player) gives way to the new one.
@@ -1335,6 +1424,13 @@ export function App() {
     if (party && party.phase === 'playing' && party.songIndex === playingParty.songIndex) return;
     leaveStale.current();
   }, [partyAt, playingParty, onlineState.status]);
+  // Coming back into a song is offered while the party still plays it.
+  useEffect(() => {
+    const party = online.snapshot().party;
+    if (rejoin && (party?.phase !== 'playing' || party.songIndex !== rejoin.songIndex)) setRejoin(null);
+  }, [partyAt, rejoin]);
+  const rejoinSong =
+    rejoin && !['play', 'replay', 'export', 'editor'].includes(view.name) ? onlineState.party?.set[rejoin.songIndex] : undefined;
   // The party's next song is loaded ahead, so it starts on time.
   const partyNext = onlineState.party ? onlineState.party.set[onlineState.party.songIndex + 1]?.id : undefined;
   useEffect(() => {
@@ -1554,23 +1650,31 @@ export function App() {
     showOnlineTab();
     setView({ name: 'home' });
   }, []);
+  /** Where the songs of a run were picked: a run that ends, or is left, goes back there. */
+  const backToPicking = (run: Run) => setView(run.lobby.from === 'library' ? { name: 'library' } : { name: 'home' });
   const advance = (run: Run) => {
     if (run.index + 1 < run.songs.length) void playAt(run, run.index + 1);
     else if (run.songs.length > 1) setView({ name: 'summary', run: filled(run) });
-    else setView(run.lobby.from === 'library' ? { name: 'library' } : { name: 'home' });
+    else backToPicking(run);
   };
 
   // A song previews by itself (unless that is switched off): the one whose page is open, else the one
   // highlighted in a list.
   const sheetOpen = !!sheet && inMenus && view.name !== 'editor';
+  /** Whether the open song page's preview plays, once the player has said so there (null: as the settings say). */
+  const [sheetPreview, setSheetPreview] = useState<boolean | null>(null);
+  const sheetId = sheet?.id;
+  useEffect(() => setSheetPreview(null), [sheetId]);
   // A server song previews once its audio is here (it comes while the player rests on it).
   const audible = (id: string | null) => !!id && (byId.has(id) || !!server.held[id] || !!partySongs.songs()[id]);
   const previewId =
-    launch !== null || !settings.songPreviews
+    launch !== null
       ? null
       : sheetOpen
-        ? sheet.id
-        : (view.name === 'library' || view.name === 'home') && audible(highlight)
+        ? (sheetPreview ?? settings.songPreviews)
+          ? sheet.id
+          : null
+        : settings.songPreviews && (view.name === 'library' || view.name === 'home') && audible(highlight)
           ? highlight
           : null;
   useEffect(() => previewSong(previewId), [previewId]);
@@ -1637,6 +1741,12 @@ export function App() {
     };
   }, [sceneKey, view.name, booted]);
 
+  // The library opens where it was left coming back from the editor, the lobby or a song; back on the
+  // menu or in the party the visit is over, and it starts at its top next time.
+  useEffect(() => {
+    if (view.name === 'home' || view.name === 'party') forgetPlace('library');
+  }, [view.name]);
+
   // The settings over a song close with it: a party's song plays on under them and can end there,
   // and the next song must not start under settings left open.
   useEffect(() => {
@@ -1659,7 +1769,7 @@ export function App() {
   }, [songSettings]);
 
   const subtitle = (run: Run, index = run.index) =>
-    `${PART_LABEL[run.charts[index]?.part ?? run.pick.part]} · ${DIFFICULTY_LABEL[run.pick.difficulty]}`;
+    `${PART_LABEL[run.charts[index]?.part ?? run.pick.part]}, ${DIFFICULTY_LABEL[run.pick.difficulty]}`;
 
   /** Between songs: the next song is to be played on another part. Its chart for that part is fetched first. */
   const setNextPart = async (run: Run, part: Part) => {
@@ -1697,29 +1807,46 @@ export function App() {
     // Discord refuses a status whose party id is its join secret: the id only names the party.
     setDiscordJoin({ secret, id: partyId(onlineState.server, partyCode), size: partySize, max: PARTY_MAX });
   }, [joinable, partyCode, partySize, onlineState.server]);
+  /** A friend's party on a server, from Discord or an invite pasted in: asks first where it means leaving another. */
+  const joinInvitedRef = useRef<(server: string, code: string) => void>(() => {});
+  joinInvitedRef.current = (server, code) =>
+    takeLinkRef.current({
+      kind: 'discord',
+      server,
+      open: () => {
+        // The party screen opens once the party is there (signing in to its server may come first).
+        joiningRef.current = code;
+        online.joinFrom(server, code);
+        if (!online.snapshot().account && !['play', 'replay', 'export', 'editor'].includes(viewRef.current.name))
+          setView({ name: 'party' });
+      },
+    });
   // A friend's party, joined from their Discord status: Play together opens, signed in or to sign in.
   useEffect(
     () =>
       onDiscordJoin((secret) => {
         const party = parseJoinSecret(secret);
         if (!party) return notify.error('Discord sent a party this game cannot read. Update Soundwave, or join with the party’s code.');
-        takeLinkRef.current({
-          kind: 'discord',
-          server: party.server,
-          open: () => {
-            // The party screen opens once the party is there (signing in to its server may come first).
-            joiningRef.current = party.code;
-            online.joinFrom(party.server, party.code);
-            if (!online.snapshot().account && !['play', 'replay', 'export', 'editor'].includes(viewRef.current.name))
-              setView({ name: 'party' });
-          },
-        });
+        joinInvitedRef.current(party.server, party.code);
       }),
     [],
   );
-  // What the server says went wrong shows on the party screen; anywhere else (the library, picking
-  // the party's songs) it comes as a notification, so it is not first seen later, out of date.
-  useEffect(() => online.onServerError((message) => viewRef.current.name !== 'party' && notify.error(message)), []);
+  // What the server says went wrong comes as a notification, whatever screen is open.
+  useEffect(() => online.onServerError((message) => notify.error(message)), []);
+  // The party has another host (the last one was gone too long): the player is told, above all when it is them.
+  const hostRef = useRef<{ code: string; host: string } | null>(null);
+  useEffect(() => {
+    const party = onlineState.party;
+    const was = hostRef.current;
+    hostRef.current = party && { code: party.code, host: party.host };
+    if (!party || !was || was.code !== party.code || was.host === party.host) return;
+    const name = party.members.find((m) => m.id === party.host)?.name;
+    notify.info(
+      party.host === onlineState.account?.id
+        ? 'The host lost their connection, so you host the party now.'
+        : `The host lost their connection, so ${name ?? 'another player'} hosts the party now.`,
+    );
+  }, [onlineState.party, onlineState.account]);
   // A party joined from Discord: its lobby opens as soon as the server has let this player in.
   const joiningRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1845,6 +1972,7 @@ export function App() {
     content = (
       <ReplayScreen
         key={view.key}
+        cover={byId.get(view.meta.songId)?.cover}
         replay={view.meta}
         chart={view.data.chart}
         inputs={view.data.inputs}
@@ -1864,7 +1992,7 @@ export function App() {
       <PlayScreen
         key={view.key}
         title={song.title}
-        artist={song.artist}
+        cover={song.cover}
         position={partyRun ? partyRun.songIndex + 1 : run.index + 1}
         total={partyRun ? (onlineState.party?.set.length ?? 1) : run.songs.length}
         buffer={view.buffer}
@@ -1876,7 +2004,10 @@ export function App() {
         onQuit={() => {
           setSongSettings(false);
           if (partyRun) online.quit(partyRun.songIndex);
-          setView(partyRun ? { name: 'party' } : run.test ? run.test.back : run.lobby);
+          if (partyRun) setView({ name: 'party' });
+          else if (run.test) setView(run.test.back);
+          // To the songs, not to the screen that would start this one again.
+          else backToPicking(run);
         }}
         onSkip={more ? () => void playAt(withResult(run, { song, results: null }), run.index + 1) : undefined}
         // A test play keeps no score: it goes back to the editor with how it went.
@@ -1927,6 +2058,7 @@ export function App() {
           onChange={updateSettings}
           onBack={() => setView(view.back)}
           onReplaysDeleted={() => void refreshReplays()}
+          onOnline={goOnline}
         />
       );
     } else if (view.name === 'library') {
@@ -1984,6 +2116,7 @@ export function App() {
           onPick={setPick}
           onStart={() => void start(view)}
           onBack={() => (view.from === 'library' ? setView({ name: 'library' }) : goHome())}
+          onSettings={() => setView({ name: 'settings', back: view })}
         />
       );
     } else if (view.name === 'party') {
@@ -1997,8 +2130,9 @@ export function App() {
           onPick={setPick}
           onStartSong={(i) => void startPartySong(i)}
           settings={settings}
-          onBack={goHome}
+          onBack={goOnline}
           onLeft={goOnline}
+          onPartyInvite={(server, code) => joinInvitedRef.current(server, code)}
           lastRun={lastRun}
           partsOf={(id) => songParts(id, thin)}
           onPickSongs={() => setView({ name: 'library', from: 'party' })}
@@ -2028,10 +2162,12 @@ export function App() {
           song={r.song}
           subtitle={subtitle(run)}
           results={r.results!}
+          part={run.charts[run.index].part}
           best={r.best}
           position={run.index + 1}
           total={run.songs.length}
           next={run.songs[run.index + 1]}
+          nextBest={bestAccuracy.get(run.songs[run.index + 1]?.id ?? '')}
           nextPart={run.charts[run.index + 1]?.part}
           nextParts={run.parts?.[run.index + 1]}
           onNextPart={(p: Part) => void setNextPart(run, p)}
@@ -2044,7 +2180,17 @@ export function App() {
     } else if (view.name === 'summary') {
       const { run } = view;
       screen = (
-        <SummaryScreen set={run.results} subtitle={subtitle(run)} onAgain={() => void playAt({ ...run, results: [] }, 0)} onDone={goHome} />
+        <SummaryScreen
+          set={run.results}
+          settings={settings}
+          onAgain={() => void playAt({ ...run, results: [] }, 0)}
+          onLibrary={() => setView({ name: 'library' })}
+          onReplays={() => {
+            showReplaysTab();
+            goHome();
+          }}
+          onDone={goHome}
+        />
       );
     } else {
       screen = (
@@ -2053,6 +2199,7 @@ export function App() {
           status={status}
           setlist={setSongs_}
           played={played}
+          best={bestAccuracy}
           seed={seed}
           importing={importing}
           empty={songs.length === 0}
@@ -2060,6 +2207,7 @@ export function App() {
           onSet={(ids) => setView({ name: 'lobby', ids, from: 'home' })}
           online={{
             onParty: () => setView({ name: 'party' }),
+            onPartyInvite: (server, code) => joinInvitedRef.current(server, code),
             onBoards: () => setView({ name: 'boards' }),
             onAdmin: () => setView({ name: 'admin' }),
             part: pick.part,
@@ -2104,235 +2252,285 @@ export function App() {
   }
 
   return (
-    <div className="app">
-      {content}
-      {sheet && sheetOpen && (
-        <SongSheet
-          song={byId.get(sheet.id) ?? sheet}
-          status={status[sheet.id] ?? { state: 'idle' }}
-          scores={scores}
-          slot={setlist.indexOf(sheet.id)}
-          setFull={setlist.length >= SET_MAX}
-          previewing={heard === sheet.id}
-          onToggle={() => toggle(sheet)}
-          onAnalyze={() => songActions.analyze([sheet])}
-          onExport={() => songActions.exportSong(sheet)}
-          onEdit={() => songActions.edit(sheet)}
-          onDelete={() => void songActions.remove([sheet])}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {askBackup && (
-        <Dialog title="Back up your identity" variant="card" closeLabel="Later" onClose={() => setAskBackup(false)}>
-          {(close) => (
-            <div className="pause-card">
-              <h2 className="display">Back up your identity?</h2>
-              <p className="hint">
-                It signs you in to {onlineState.info?.name ?? 'this server'} and every server you join, with no password. If this device is
-                lost or the game’s data cleared, a backup is the way back to your accounts. You can do it any time under Settings → Online.
-              </p>
-              <button type="button" className="btn wide" data-sfx="back" onClick={close}>
-                Later
-              </button>
-              <button type="button" className="btn primary wide" data-autofocus onClick={() => (close(), setBackingUp(true))}>
-                Back it up now
-              </button>
-            </div>
-          )}
-        </Dialog>
-      )}
-      {linkAsk && (
-        <Dialog title="Open this link?" variant="card" closeLabel="Not now" outsideCloses={false} onClose={() => setLinkAsk(null)}>
-          {(close) => {
-            const there = hostOf(linkAsk.server);
-            const here = onlineState.account && onlineState.server !== linkAsk.server ? hostOf(onlineState.server!) : null;
-            return (
-              <div className="pause-card">
-                <h2 className="display">{linkAsk.kind === 'recover' ? 'Use this recovery link?' : `Go to ${there}?`}</h2>
-                <p className="hint">
-                  {linkAsk.kind === 'recover'
-                    ? `It is for an account on ${there}: that account signs in with this game’s identity from now on. Open it only if an admin of ${there} sent it to you.`
-                    : linkAsk.kind === 'discord'
-                      ? `The party you joined from Discord plays on ${there}.`
-                      : `The invite you opened is for ${there}.`}
-                  {here && ` You are signed out of ${here}; your account there stays, to go back to any time.`}
-                </p>
-                <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                  Not now
-                </button>
-                <button
-                  type="button"
-                  className="btn primary wide"
-                  onClick={() => {
-                    const link = linkAsk;
-                    close();
-                    takeLinkRef.current(link, true);
-                  }}
-                >
-                  {linkAsk.kind === 'recover' ? 'Use it' : 'Go there'}
-                </button>
-              </div>
-            );
-          }}
-        </Dialog>
-      )}
-      {backingUp && <IdentityDialog kind="export" onClose={() => setBackingUp(false)} onDone={(m) => notify.success(m)} />}
-      {metaSong && (
-        <MetadataSheet
-          song={byId.get(metaSong.id) ?? metaSong}
-          onSave={async (change) => {
-            await updateSongMeta(metaSong.id, change);
-            await refresh();
-          }}
-          onClose={() => setMetaSong(null)}
-        />
-      )}
-      {songSettings && view.name === 'play' && (
-        <div className="menu settings-over" data-modal>
-          <div className="veil" aria-hidden />
-          <div className="scene fwd">
-            <SettingsScreen
-              settings={settings}
-              model={model}
-              device={device}
-              onChange={updateSettings}
-              onBack={() => setSongSettings(false)}
-              onReplaysDeleted={() => void refreshReplays()}
-              inSong
-            />
-          </div>
-        </div>
-      )}
-      {exportAsk && (
-        <ExportVideoDialog
-          replay={exportAsk}
-          silent={!byId.has(exportAsk.songId)}
-          settings={settings.videoExport}
-          onChange={(v) => updateSettings({ ...settings, videoExport: v })}
-          onStart={(v, plan) => recordVideo(exportAsk, v, plan)}
-          onClose={() => setExportAsk(null)}
-        />
-      )}
-      {/* Once per server that takes songs: whether to share the player's own (Settings → Online changes it).
-          It waits for the identity's backup question, so one question is asked at a time. */}
-      {serverSharing &&
-        !askBackup &&
-        !backingUp &&
-        !settings.shareLibrary &&
-        onlineState.server &&
-        !settings.shareAsked.includes(onlineState.server) &&
-        ['home', 'library', 'party'].includes(view.name) &&
-        launch === null && (
-          <Dialog
-            title="Share your songs?"
-            variant="card"
-            closeLabel="Not now"
-            onClose={() => updateSettings({ ...settingsRef.current, shareAsked: [...settingsRef.current.shareAsked, onlineState.server!] })}
-          >
+    <InputHints.Provider value={hints}>
+      <div className="app">
+        {content}
+        {sheet && sheetOpen && (
+          <SongSheet
+            song={byId.get(sheet.id) ?? sheet}
+            status={status[sheet.id] ?? { state: 'idle' }}
+            scores={scores}
+            slot={setlist.indexOf(sheet.id)}
+            setFull={setlist.length >= SET_MAX}
+            previewing={heard === sheet.id}
+            settings={settings}
+            backText={view.name === 'library' ? 'Music library' : 'Back'}
+            onToggle={() => toggle(sheet)}
+            onPreview={() => setSheetPreview(heard !== sheet.id)}
+            onMeta={() => songActions.editMeta(sheet)}
+            onAnalyze={() => songActions.analyze([sheet])}
+            onExport={() => songActions.exportSong(sheet)}
+            onEdit={() => songActions.edit(sheet)}
+            onDelete={() => void songActions.remove([sheet])}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {addPage && (
+          <AddSongs
+            items={adding}
+            status={status}
+            settings={settings}
+            othersReady={songs.some((s) => canPlay(analysisStatus[s.id]))}
+            onAdd={addSongs}
+            onClose={() => setAddPage(false)}
+            onLibrary={() => {
+              setAddPage(false);
+              setView({ name: 'library' });
+            }}
+          />
+        )}
+        {askBackup && (
+          <Dialog title="Back up your identity" variant="card" closeLabel="Later" onClose={() => setAskBackup(false)}>
             {(close) => (
               <div className="pause-card">
-                <h2 className="display">Share your songs?</h2>
+                <h2 className="display">Back up your identity?</h2>
                 <p className="hint">
-                  {onlineState.info?.name ?? 'This server'} takes songs. Shared, yours show up in the library of everyone on it, to stream
-                  or download, and theirs in yours either way. You can change it any time in the library or in Settings → Online.
+                  It signs you in to {onlineState.info?.name ?? 'this server'} and every server you join, with no password. If this device
+                  is lost or the game’s data cleared, a backup is the way back to your accounts. You can do it any time under Settings →
+                  Online.
                 </p>
-                <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                  Not now
+                <button type="button" className="btn primary big" data-autofocus onClick={() => (close(), setBackingUp(true))}>
+                  Back it up now
+                  <EnterHint />
                 </button>
-                <button
-                  type="button"
-                  className="btn primary wide"
-                  onClick={() =>
-                    updateSettings({
-                      ...settingsRef.current,
-                      shareLibrary: true,
-                      shareAsked: [...settingsRef.current.shareAsked, onlineState.server!],
-                    })
-                  }
-                >
-                  Share my songs
+                <button type="button" className="btn wide" data-sfx="back" onClick={close}>
+                  Later
+                  <EscHint />
                 </button>
               </div>
             )}
           </Dialog>
         )}
-      {exitAsk && (
-        <Dialog title="Close the game" variant="card" closeLabel="Stay" onClose={() => setExitAsk(false)}>
-          {(close) => (
-            <div className="pause-card">
-              <h2 className="display">Close the game?</h2>
-              <p className="hint">Your library, scores and settings are saved.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                Stay
-              </button>
-              <button type="button" className="btn primary wide" onClick={() => void exitApp()}>
-                Close the game
-              </button>
+        {linkAsk && (
+          <Dialog title="Open this link?" variant="card" closeLabel="Not now" outsideCloses={false} onClose={() => setLinkAsk(null)}>
+            {(close) => {
+              const there = hostOf(linkAsk.server);
+              const here = onlineState.account && onlineState.server !== linkAsk.server ? hostOf(onlineState.server!) : null;
+              return (
+                <div className="pause-card">
+                  <h2 className="display">{linkAsk.kind === 'recover' ? 'Use this recovery link?' : `Go to ${there}?`}</h2>
+                  <p className="hint">
+                    {linkAsk.kind === 'recover'
+                      ? `It is for an account on ${there}: that account signs in with this game’s identity from now on. Open it only if an admin of ${there} sent it to you.`
+                      : linkAsk.kind === 'discord'
+                        ? `The party you are joining plays on ${there}.`
+                        : `The invite you opened is for ${there}.`}
+                    {here && ` You are signed out of ${here}; your account there stays, to go back to any time.`}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn primary big"
+                    onClick={() => {
+                      const link = linkAsk;
+                      close();
+                      takeLinkRef.current(link, true);
+                    }}
+                  >
+                    {linkAsk.kind === 'recover' ? 'Use it' : 'Go there'}
+                  </button>
+                  <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+                    Not now
+                    <EscHint />
+                  </button>
+                </div>
+              );
+            }}
+          </Dialog>
+        )}
+        {backingUp && <IdentityDialog kind="export" onClose={() => setBackingUp(false)} onDone={(m) => notify.success(m)} />}
+        {metaSong && (
+          <MetadataSheet
+            settings={settings}
+            song={byId.get(metaSong.id) ?? metaSong}
+            onSave={async (change) => {
+              await updateSongMeta(metaSong.id, change);
+              await refresh();
+            }}
+            onClose={() => setMetaSong(null)}
+          />
+        )}
+        {songSettings && view.name === 'play' && (
+          <div className="menu settings-over" data-modal>
+            <div className="veil" aria-hidden />
+            <div className="scene fwd">
+              <SettingsScreen
+                settings={settings}
+                model={model}
+                device={device}
+                onChange={updateSettings}
+                onBack={() => setSongSettings(false)}
+                onReplaysDeleted={() => void refreshReplays()}
+                inSong
+              />
             </div>
+          </div>
+        )}
+        {exportAsk && (
+          <ExportVideoDialog
+            replay={exportAsk}
+            cover={byId.get(exportAsk.songId)?.cover}
+            venue={findStage(settings.stage, settings.stage.active).backdrop.kind === 'venue' ? stageVenue(settings.stage) : null}
+            player={settings}
+            silent={!byId.has(exportAsk.songId)}
+            settings={settings.videoExport}
+            onChange={(v) => updateSettings({ ...settings, videoExport: v })}
+            load={loadRun}
+            onStart={(v, plan, clip) => recordVideo(exportAsk, v, plan, clip)}
+            onClose={() => setExportAsk(null)}
+          />
+        )}
+        {/* Once per server that takes songs: whether to share the player's own (Settings → Online changes it).
+          It waits for the identity's backup question, so one question is asked at a time. */}
+        {serverSharing &&
+          !askBackup &&
+          !backingUp &&
+          !settings.shareLibrary &&
+          onlineState.server &&
+          !settings.shareAsked.includes(onlineState.server) &&
+          ['home', 'library', 'party'].includes(view.name) &&
+          launch === null && (
+            <Dialog
+              title="Share your songs?"
+              variant="card"
+              closeLabel="Not now"
+              onClose={() =>
+                updateSettings({ ...settingsRef.current, shareAsked: [...settingsRef.current.shareAsked, onlineState.server!] })
+              }
+            >
+              {(close) => (
+                <div className="pause-card">
+                  <h2 className="display">Share your songs?</h2>
+                  <p className="hint">
+                    {onlineState.info?.name ?? 'This server'} takes songs. Shared, yours show up in the library of everyone on it, to stream
+                    or download, and theirs in yours either way. You can change it any time in the library or in Settings → Online.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn primary big"
+                    onClick={() =>
+                      updateSettings({
+                        ...settingsRef.current,
+                        shareLibrary: true,
+                        shareAsked: [...settingsRef.current.shareAsked, onlineState.server!],
+                      })
+                    }
+                  >
+                    Share my songs
+                  </button>
+                  <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+                    Not now
+                    <EscHint />
+                  </button>
+                </div>
+              )}
+            </Dialog>
           )}
-        </Dialog>
-      )}
-      {joinAsk && !exitAsk && (
-        <Dialog
-          key={joinAsk.id}
-          title="Asks to join"
-          variant="card"
-          closeLabel="Not now"
-          outsideCloses={false}
-          onClose={() => answerAsk(joinAsk, false)}
-        >
-          {() => (
-            <div className="pause-card">
-              <h2 className="display">{joinAsk.name} asks to join</h2>
-              <p className="hint">They asked on Discord to join your party. Let them in, and their game joins it.</p>
-              <button type="button" className="btn wide" data-sfx="back" onClick={() => answerAsk(joinAsk, false)}>
-                Not now
-              </button>
-              <button type="button" className="btn primary wide" data-autofocus onClick={() => answerAsk(joinAsk, true)}>
-                Let them in
-              </button>
-            </div>
-          )}
-        </Dialog>
-      )}
-      {appCard === 'update' && <UpdateCard settings={settings} onClose={() => setAppCard(null)} />}
-      {appCard === 'install' && <InstallAppCard settings={settings} onClose={() => setAppCard(null)} />}
-      {typing && <VirtualKeyboard target={typing} settings={settings} onClose={() => setTyping(null)} />}
-      {/* The desktop window has no title bar: in Window mode this strip along the top moves it. */}
-      {inDesktopApp() && settings.displayMode === 'windowed' && <div className="drag-strip" data-tauri-drag-region aria-hidden />}
-      <ActionBar settings={settings} />
-      <FocusRing />
-      {dragging && (
-        <div className="drop-overlay" aria-hidden>
-          <span>Drop songs or Soundwave song files to add them</span>
-        </div>
-      )}
-      {launch && (
-        <div className={`launch-wipe ${launch}`} aria-hidden data-nav-off>
-          <Busy />
-          <span />
-          <span />
-          <span />
-        </div>
-      )}
-      <Notifications
-        settings={settings}
-        place={songOnScreen ? 'top' : 'bar'}
-        quiet={songOnScreen}
-        shortcut={!songOnScreen && view.name !== 'editor'}
-      />
-      <input
-        ref={fileInput}
-        type="file"
-        accept={ACCEPTED}
-        multiple
-        hidden
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          e.target.value = '';
-          if (files.length) void importFiles(files);
-        }}
-      />
-    </div>
+        {exitAsk && (
+          <Dialog title="Close the game" variant="card" closeLabel="Stay" onClose={() => setExitAsk(false)}>
+            {(close) => (
+              <div className="pause-card">
+                <h2 className="display">Close the game?</h2>
+                <p className="hint">Your library, scores and settings are saved.</p>
+                <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
+                  Stay
+                  <EscHint />
+                </button>
+                <button type="button" className="btn wide" onClick={() => void exitApp()}>
+                  Close the game
+                </button>
+              </div>
+            )}
+          </Dialog>
+        )}
+        {rejoin && rejoinSong && !exitAsk && (
+          <RejoinDialog
+            title={rejoinSong.title}
+            here={partyLibrary.has(rejoinSong.id)}
+            songId={rejoinSong.id}
+            onBack={() => {
+              setRejoin(null);
+              partyStartRef.current(rejoin, true);
+            }}
+            onSkip={() => {
+              setRejoin(null);
+              online.quit(rejoin.songIndex);
+              setView({ name: 'party' });
+            }}
+          />
+        )}
+        {joinAsk && !exitAsk && !rejoin && (
+          <Dialog
+            key={joinAsk.id}
+            title="Asks to join"
+            variant="card"
+            closeLabel="Not now"
+            outsideCloses={false}
+            onClose={() => answerAsk(joinAsk, false)}
+          >
+            {() => (
+              <div className="pause-card">
+                <h2 className="display">{joinAsk.name} asks to join</h2>
+                <p className="hint">They asked on Discord to join your party. Let them in, and their game joins it.</p>
+                <button type="button" className="btn primary big" data-autofocus onClick={() => answerAsk(joinAsk, true)}>
+                  Let them in
+                  <EnterHint />
+                </button>
+                <button type="button" className="btn wide" data-sfx="back" onClick={() => answerAsk(joinAsk, false)}>
+                  Not now
+                  <EscHint />
+                </button>
+              </div>
+            )}
+          </Dialog>
+        )}
+        {appCard === 'update' && <UpdateCard settings={settings} onClose={() => setAppCard(null)} />}
+        {appCard === 'install' && <InstallAppCard settings={settings} onClose={() => setAppCard(null)} />}
+        {typing && <VirtualKeyboard target={typing} settings={settings} onClose={() => setTyping(null)} />}
+        {/* The desktop window has no title bar: in Window mode this strip along the top moves it. */}
+        {inDesktopApp() && settings.displayMode === 'windowed' && <div className="drag-strip" data-tauri-drag-region aria-hidden />}
+        <ActionBar settings={settings} />
+        <FocusRing />
+        {dragging && (
+          <div className="drop-overlay" aria-hidden>
+            <span>Drop songs or Soundwave song files to add them</span>
+          </div>
+        )}
+        {launch && (
+          <div className={`launch-wipe ${launch}`} aria-hidden data-nav-off>
+            <Busy />
+            <span className="iris" />
+            <span className="record" />
+          </div>
+        )}
+        <Notifications
+          settings={settings}
+          place={songOnScreen ? 'song' : 'menu'}
+          quiet={songOnScreen}
+          shortcut={!songOnScreen && view.name !== 'editor'}
+        />
+        <input
+          ref={fileInput}
+          type="file"
+          accept={ACCEPTED}
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            if (files.length) void importFiles(files, true);
+          }}
+        />
+      </div>
+    </InputHints.Provider>
   );
 }

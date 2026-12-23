@@ -1,5 +1,5 @@
 import { Circle, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { getInputMode, usesFocus } from '../input/inputMode';
 import { focusables } from '../input/menuNav';
 import { CONFIRM_HINT, useActions } from './actions';
@@ -21,9 +21,11 @@ interface Props {
   /** The heading over the items, and the menu's name for screen readers. */
   title: string;
   label: string;
-  /** Where it opens: the pointer, or beside the item for keys and controllers. */
-  at: { x: number; y: number };
+  /** Where it opens: at the pointer, or (null, for keys, controllers and buttons) as a card in the middle of the screen. */
+  at: { x: number; y: number } | null;
   items: MenuItem[];
+  /** What it is about, over the items of a card, in place of the title. */
+  head?: ReactNode;
   onClose(): void;
 }
 
@@ -31,7 +33,7 @@ interface Props {
  * A menu of actions at hand (right-click, a long press, the Options key or button), placed at the
  * pointer and kept on screen. Keys and controllers move through it; Esc or a press outside closes it.
  */
-export function ContextMenu({ title, label, at, items, onClose }: Props) {
+export function ContextMenu({ title, label, at, items, head, onClose }: Props) {
   const [leaving, close] = useExit(onClose);
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
@@ -54,7 +56,7 @@ export function ContextMenu({ title, label, at, items, onClose }: Props) {
   // Placed at the pointer, kept on screen (measured before it is first painted).
   useLayoutEffect(() => {
     const menu = ref.current?.querySelector<HTMLElement>('.ctx-menu');
-    if (!menu) return;
+    if (!menu || !at) return;
     const r = menu.getBoundingClientRect();
     const margin = 8;
     // Above the action bar, which stays over everything at the bottom.
@@ -64,7 +66,7 @@ export function ContextMenu({ title, label, at, items, onClose }: Props) {
       left: Math.max(margin, Math.min(at.x, innerWidth - r.width - margin)),
       top: Math.max(margin, Math.min(at.y, bottom - r.height - margin)),
     });
-  }, [at.x, at.y]);
+  }, [at]);
 
   // Focus moves in (the first item for keys and controllers), stays in, and goes back where it was.
   useEffect(() => {
@@ -90,6 +92,33 @@ export function ContextMenu({ title, label, at, items, onClose }: Props) {
     };
   }, []);
 
+  if (!at)
+    return (
+      <div
+        ref={ref}
+        className={`overlay card ${leaving ? 'leaving' : ''}`}
+        data-modal
+        onPointerDown={(e) => e.target === e.currentTarget && close()}
+      >
+        <div className="dialog" data-ring="none">
+          <div className="ctx-menu pause-card menu-card" role="menu" aria-label={label} tabIndex={-1} data-ring="none">
+            {head ?? <p className="pane-title">{title}</p>}
+            {items.map((i, k) => (
+              <button
+                key={i.id}
+                type="button"
+                role="menuitem"
+                className={`btn wide ${i.danger ? 'danger' : k === 0 ? 'primary' : ''}`}
+                disabled={i.disabled}
+                onClick={() => run(i)}
+              >
+                {i.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   return (
     <div
       ref={ref}

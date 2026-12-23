@@ -16,6 +16,7 @@ import {
   type Board,
   type Difficulty,
   type Part,
+  type Played,
   type RankLine,
   type Run,
   type ScoreSubmission,
@@ -86,6 +87,9 @@ interface ScoreRow {
   ops: Uint8Array;
   times: Uint8Array;
 }
+
+/** What `shared` holds for a run that shared itself (see autoShare); 1 is one its player shared by hand, 0 is not shared. */
+const SHARED_ITSELF = 2;
 
 /** What a board's line needs of a run: not its inputs, which are most of its size. */
 const LINE_COLUMNS = 's.id, s.user, s.score, s.stars, s.accuracy, s.full_combo, s.at, s.shared, u.name AS name';
@@ -219,6 +223,7 @@ export class Scores {
         ops,
         new Uint8Array(timeBytes),
       );
+    if (body.share === true) this.autoShare(id, judged.score, user.id, body.songId, chartId, chart.part, chart.difficulty);
     // Only a player's best few runs on a board are kept (those they shared too, this one, which
     // they may share next, and their best of the week, for the week's board and top): the others
     // can never show, and would only fill the database.
@@ -233,6 +238,21 @@ export class Scores {
       .run(...key, id, ...key, RUNS_KEPT, ...key, this.now() - WEEK_MS);
     const board = this.board(user, body.songId, chartId, chart.part, chart.difficulty, false);
     return { id, rank: board.me?.rank ?? 0, best: before === undefined || judged.score > before };
+  }
+
+  /**
+   * Shares a new run by itself when it beats what its player shares on that board already. It takes
+   * the place of the one shared this way before, so playing a song often fills neither the list nor
+   * the database; runs shared by hand stay.
+   */
+  private autoShare(id: string, score: number, ...board: [user: string, song: string, chart: string, part: string, difficulty: string]) {
+    const ofBoard = 'user = ? AND song_id = ? AND chart_id = ? AND part = ? AND difficulty = ?';
+    const top = this.store.db.prepare(`SELECT MAX(score) AS s FROM scores WHERE ${ofBoard} AND shared != 0`).get(...board) as {
+      s: number | null;
+    };
+    if (top.s !== null && score <= top.s) return;
+    this.store.db.prepare(`UPDATE scores SET shared = 0 WHERE ${ofBoard} AND shared = ?`).run(...board, SHARED_ITSELF);
+    this.store.db.prepare('UPDATE scores SET shared = ? WHERE id = ?').run(SHARED_ITSELF, id);
   }
 
   private bestOf(user: string, song: string, chart: string, part: string, difficulty: string): number | undefined {
@@ -332,6 +352,16 @@ export class Scores {
     return { score: r.score, stars: r.stars, accuracy: r.accuracy, bestStreak: r.best_streak, fullCombo: !!r.full_combo };
   }
 
+  /** How much of a player's playing is held here: what goes when their account does. */
+  playedBy(user: string): Played {
+    return this.store.db
+      .prepare(
+        `SELECT COUNT(*) AS runs, COALESCE(SUM(json_extract(c.json, '$.duration')), 0) AS seconds
+         FROM scores s JOIN charts c ON c.id = s.chart_id WHERE s.user = ?`,
+      )
+      .get(user) as unknown as Played;
+  }
+
   /** A player shares one of their runs to the server's list of replays (or takes it back). */
   share(user: UserRow, id: string, shared: boolean) {
     const r = this.store.db.prepare('SELECT user FROM scores WHERE id = ?').get(id) as { user: string } | undefined;
@@ -344,7 +374,7 @@ export class Scores {
     const rows = this.store.db
       .prepare(
         `SELECT ${LINE_COLUMNS}, s.song_id, s.title, s.artist, s.part, s.difficulty FROM scores s JOIN users u ON u.id = s.user
-         WHERE s.shared = 1 ${song ? 'AND s.song_id = ?' : ''} ORDER BY s.at DESC LIMIT 100`,
+         WHERE s.shared != 0 ${song ? 'AND s.song_id = ?' : ''} ORDER BY s.at DESC LIMIT 100`,
       )
       .all(...(song ? [song] : [])) as unknown as (LineRow & Pick<ScoreRow, 'song_id' | 'title' | 'artist' | 'part' | 'difficulty'>)[];
     return rows.map((r, i) => ({

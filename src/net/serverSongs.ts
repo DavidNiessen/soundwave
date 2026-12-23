@@ -125,6 +125,7 @@ class ServerSongs {
       id: song.id,
       title: song.title,
       artist: song.artist,
+      album: song.album || undefined,
       fileName: `${song.title}.soundwave`,
       mime: '',
       size: song.size,

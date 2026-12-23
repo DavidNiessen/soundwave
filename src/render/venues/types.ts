@@ -2,8 +2,9 @@ import type * as THREE from 'three';
 import type { Part } from '../../chart/types';
 import type { GraphicsSettings } from '../../game/graphics';
 import type { Cast, FireworkSpec, Fixture } from '../aurora/assets';
-import type { Figures, Person } from '../aurora/figures';
+import type { Person } from '../aurora/figures';
 import type { DeckInfo } from '../aurora/materials';
+import type { Player, Players } from '../players/players';
 import type { Shot, Vec3 } from '../stage/Director';
 import type { Rgb, ShowState } from '../stage/LightShow';
 
@@ -53,7 +54,7 @@ export interface VenueFrame {
   camera: THREE.PerspectiveCamera;
   /** Height of the picture in pixels (for things drawn a pixel wide). */
   height: number;
-  band: Figures;
+  band: Players;
   /** The shot on screen. */
   shot: string;
 }
@@ -76,10 +77,12 @@ export interface Venue {
   /** The static scene: buildings, rig, screens. Added to the stage's scene as it is. */
   root: THREE.Object3D;
   shots: Shot[];
+  /** The shots for a song played on `part`: its band member gets the close-ups. */
+  shotsFor(part?: Part): Shot[];
   /** Where each player stands (band keys), for the shaders that light them. */
   band: Record<string, Vec3>;
   audience: Person[];
-  players: Person[];
+  players: Player[];
   fixtures: Fixture[];
   fireworks: FireworkSpec[];
   co2: Vec3[];

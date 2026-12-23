@@ -80,7 +80,8 @@ export class Beams {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.renderOrder = 5;
     for (let i = 0; i < n; i++) this.mesh.setColorAt(i, new THREE.Color(0, 0, 0));
-    this.mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    // None at all with the beams switched off.
+    this.mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
 
     const pos = new Float32Array(n * 3);
     fixtures.forEach((f, i) => pos.set(f.pos, i * 3));

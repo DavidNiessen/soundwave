@@ -1,18 +1,23 @@
-import { Clapperboard, Ellipsis, Film, Pin, PinOff, Play, Settings as SettingsIcon, Trash2 } from 'lucide-react';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { Ellipsis, Film, Pin, PinOff, Play, Search, Trash2, X } from 'lucide-react';
+import { Fragment, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import type { Settings } from '../game/settings';
 import { getInputMode, usesFocus } from '../input/inputMode';
 import { focusEl, focusStart } from '../input/menuNav';
 import type { SongMeta } from '../storage/db';
 import { MODE_LABEL, type ReplayMeta } from '../storage/replays';
-import { Hint, useHints } from './actions';
+import { EscHint, Hint, useHints } from './actions';
 import { Cover } from './Cover';
 import { exportOf, exportShort, exportStatus, useExports } from './ExportProgress';
 import { videoExports } from '../video/exports';
 import { Dialog } from './Dialog';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
-import { clock, replayDate } from './ReplayScreen';
+import { isGold } from '../game/scoring';
+import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL, Stars } from './icons';
+import { FitTitle } from './FitTitle';
+import { posterTitle } from './posterTitle';
+import { replayDate } from './ReplayScreen';
 import { keysOf } from '../input/bindings';
+import { confirmInput } from '../input/pads';
+import { EmptyPoster, Figure, Grooves, tintStyle, useTint } from './MatchArt';
 
 /** What can be done with saved replays. */
 export interface ReplayActions {
@@ -45,10 +50,40 @@ interface Props {
 /** The replay highlighted last, for as long as the game is open: back from one lands on it. */
 let lastWatched: string | null = null;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** The day a replay was played, as the list's headings say it. */
+function dayOf(ms: number, now = new Date()): string {
+  const d = new Date(ms);
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(d)) / 864e5);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return d.toLocaleDateString('en', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
+const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+/** Everything the search looks through: what a replay's row and its poster say about it. */
+const wordsOf = (r: ReplayMeta) =>
+  [
+    r.title,
+    r.artist,
+    PART_LABEL[r.part],
+    DIFFICULTY_LABEL[r.difficulty],
+    r.mode ? MODE_LABEL[r.mode] : '',
+    r.kept ? 'kept' : '',
+    r.results.fullCombo ? 'full combo' : '',
+    r.best ? 'new best' : '',
+    dayOf(r.date),
+  ]
+    .join(' ')
+    .toLowerCase();
 
 /**
- * The Replays tab: every saved run, newest first, and the highlighted one's result beside the list.
+ * The Replays tab: every saved run by day, newest first, and the highlighted one's result beside the list.
  * A press on a replay plays it; its options keep it (it is then never removed to make room) or
  * delete it.
  */
@@ -61,7 +96,13 @@ export function ReplaysPanel({ replays, songs, settings, actions, onSettings, co
   const [menu, setMenu] = useState<ReplayMeta | null>(null);
   const [asking, setAsking] = useState<ReplayMeta | null>(null);
   const list = useRef<HTMLUListElement>(null);
-  const current = replays.find((r) => r.id === currentId) ?? replays[0] ?? null;
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const shown = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return words.length ? replays.filter((r) => words.every((w) => wordsOf(r).includes(w))) : replays;
+  }, [replays, query]);
+  const current = shown.find((r) => r.id === currentId) ?? shown[0] ?? null;
   const startId = (lastWatched && replays.some((r) => r.id === lastWatched) ? lastWatched : replays[0]?.id) ?? null;
   const kept = replays.filter((r) => r.kept).length;
 
@@ -78,7 +119,7 @@ export function ReplaysPanel({ replays, songs, settings, actions, onSettings, co
     setCurrentId(next?.id ?? null);
     requestAnimationFrame(() => {
       if (!usesFocus(getInputMode())) return;
-      const row = next && list.current?.querySelector<HTMLElement>(`[data-replay="${next.id}"] .song-row`);
+      const row = next && list.current?.querySelector<HTMLElement>(`[data-replay="${next.id}"] .pick-row`);
       if (row) focusEl(row, false);
       else focusStart(list.current?.closest('.home-body') ?? undefined);
     });
@@ -108,121 +149,159 @@ export function ReplaysPanel({ replays, songs, settings, actions, onSettings, co
     if (currentId && !replays.some((r) => r.id === currentId)) setCurrentId(null);
   }, [replays, currentId]);
 
+  const none = replays.length === 0;
+  // Esc in the search empties it, then goes back to the list. Caught here, before the menu's own back.
+  useEffect(() => {
+    const el = search.current;
+    if (!el) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      if (el.value) setQuery('');
+      else document.querySelector<HTMLElement>('.track-picker .pick-row')?.focus();
+    };
+    el.addEventListener('keydown', key);
+    return () => el.removeEventListener('keydown', key);
+  }, [none]);
+
   const limit = settings.replayLimit;
   const caption = !settings.replays
-    ? 'Recording is off: songs you finish are not saved as replays'
-    : `The newest ${limit} are saved${kept ? `, and ${kept === 1 ? 'the one' : `the ${kept}`} you keep` : ''}`;
+    ? 'Recording is off: songs you finish are not saved as replays.'
+    : `Your newest ${limit} replays are saved. ${kept ? `The ${kept === 1 ? 'one' : kept} you keep never ${kept === 1 ? 'goes' : 'go'}.` : 'Ones you keep never go.'}`;
 
   return (
     <div className="track-picker replays-panel">
-      <div className="edit-head">
-        <h2 className="page-title">Watch a replay</h2>
-        <p className="head-count">{replays.length ? `${plural(replays.length, 'replay')} · ${caption}` : caption}</p>
-      </div>
-      <div className="library-body">
-        <div className="track-column">
-          <ul className="song-list" data-nav-group="replays" aria-label="Replays" ref={list}>
-            {replays.map((r, i) => {
-              const song = byId.get(r.songId);
-              const Icon = PART_ICON[r.part];
-              const making = exportOf(exports, r.id);
-              return (
-                <li
-                  key={r.id}
-                  data-replay={r.id}
-                  className={`song-item replay-item ${current?.id === r.id ? 'current' : ''}`}
-                  style={{ ['--i' as string]: Math.min(i, 12) }}
+      <h2 className="sr-only">Watch a replay</h2>
+      <div className="panes">
+        <section className="pick-column" aria-label="Replays">
+          {replays.length === 0 && (
+            <div className="replays-none">
+              <EmptyPoster who="vocals" title="No replays yet">
+                {settings.replays
+                  ? 'Finish a song and its replay is here: watch your run again, slow down the hard parts, or turn it into a video.'
+                  : 'Recording is switched off in the settings.'}
+                {!settings.replays && (
+                  <button type="button" className="btn" data-autofocus onClick={onSettings}>
+                    Open the settings
+                  </button>
+                )}
+              </EmptyPoster>
+            </div>
+          )}
+          {replays.length > 0 && (
+            <label className="find" data-ring-box data-nav-group="toolbar">
+              {hints.mode === 'keyboard' || hints.mode === 'mouse' ? (
+                <Hint kbd={keysOf('home.search').kbd} {...hints} />
+              ) : (
+                <Search strokeWidth={ICON_STROKE} aria-hidden />
+              )}
+              <input
+                ref={search}
+                type="search"
+                placeholder="Song, part, kept or full combo"
+                aria-label="Search your replays by song, artist, part, difficulty or day, or for kept ones and full combos"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                spellCheck={false}
+                enterKeyHint="search"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="icon-btn small"
+                  aria-label="Clear search"
+                  data-nav-skip
+                  onClick={() => (setQuery(''), search.current?.focus())}
                 >
-                  <button
-                    type="button"
-                    className="song-row"
-                    data-autofocus={r.id === startId ? '' : undefined}
-                    aria-label={`${r.title} by ${r.artist}, ${PART_LABEL[r.part]} on ${DIFFICULTY_LABEL[r.difficulty]}, played ${replayDate(r.date)}. Score ${r.results.score}, ${Math.round(r.results.accuracy * 100)} percent.${r.kept ? ' Kept.' : ''}${making ? ` ${exportStatus(making)}.` : ''} Plays the replay.`}
-                    onFocus={() => setCurrentId(r.id)}
-                    onPointerEnter={(e) => e.pointerType === 'mouse' && setCurrentId(r.id)}
-                    onClick={() => (setCurrentId(r.id), watch(r))}
-                  >
-                    <Cover blob={song?.cover} title={r.title} />
-                    <span className="song-text">
-                      <span className="song-title">{r.title}</span>
-                      <span className="song-artist replay-row-sub">
-                        <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                        {r.mode && <span className={`mode-tag ${r.mode}`}>{MODE_LABEL[r.mode]}</span>}
-                        {PART_LABEL[r.part]} · {DIFFICULTY_LABEL[r.difficulty]} · {replayDate(r.date)}
+                  <X strokeWidth={ICON_STROKE} aria-hidden />
+                </button>
+              )}
+            </label>
+          )}
+          <ul className="pick-list" data-nav-group="replays" aria-label="Replays" ref={list}>
+            {shown.map((r, i) => {
+              const day = dayOf(r.date);
+              const song = byId.get(r.songId);
+              const making = exportOf(exports, r.id);
+              const accuracy = `${Math.round(r.results.accuracy * 100)}%`;
+              return (
+                <Fragment key={r.id}>
+                  {(i === 0 || dayOf(shown[i - 1].date) !== day) && <li className="pick-day">{day}</li>}
+                  <li data-replay={r.id} className="replay-item">
+                    <button
+                      type="button"
+                      className={`pick-row ${current?.id === r.id ? 'on' : ''}`}
+                      data-autofocus={r.id === startId ? '' : undefined}
+                      aria-label={`${r.title} by ${r.artist}, ${PART_LABEL[r.part]} on ${DIFFICULTY_LABEL[r.difficulty]}, played ${replayDate(r.date)}. Score ${r.results.score}, ${accuracy}.${r.kept ? ' Kept.' : ''}${making ? ` ${exportStatus(making)}.` : ''} Plays the replay.`}
+                      onFocus={() => setCurrentId(r.id)}
+                      onPointerEnter={(e) => e.pointerType === 'mouse' && setCurrentId(r.id)}
+                      onClick={() => (setCurrentId(r.id), watch(r))}
+                    >
+                      <Cover blob={song?.cover} title={r.title} />
+                      <span className="two">
+                        <span className="two-title">{posterTitle(r.title, r.artist)}</span>
+                        <span className="two-sub">
+                          {PART_LABEL[r.part]}, {DIFFICULTY_LABEL[r.difficulty]}. {timeOf(r.date)}
+                          {r.mode && r.mode !== 'solo' ? `. ${MODE_LABEL[r.mode]}` : ''}
+                        </span>
                       </span>
-                    </span>
-                    <span className="song-side">
                       {making && <span className="song-busy">{exportShort(making)}</span>}
                       {r.kept && (
                         <span className="replay-kept" role="img" aria-label="Kept">
                           <Pin strokeWidth={ICON_STROKE} aria-hidden />
                         </span>
                       )}
-                      {r.best && <span className="pill lit replay-best">Best</span>}
-                      <Stars n={r.results.stars} />
-                      <span className="replay-row-score">{r.results.score.toLocaleString()}</span>
-                    </span>
-                    {making && (
-                      <span className="meter row-meter" aria-hidden>
-                        <span style={{ width: `${Math.round(making.progress * 100)}%` }} />
+                      <span className="pick-end">
+                        {accuracy}
+                        <small>{num(r.results.score)}</small>
                       </span>
+                      {making && (
+                        <span className="meter row-meter" aria-hidden>
+                          <span style={{ width: `${Math.round(making.progress * 100)}%` }} />
+                        </span>
+                      )}
+                    </button>
+                    {/* A finger has no key for the options. */}
+                    {hints.mode === 'touch' && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        data-nav-skip
+                        aria-label={`Options for the replay of ${r.title}`}
+                        onClick={() => (setCurrentId(r.id), setMenu(r))}
+                      >
+                        <Ellipsis strokeWidth={ICON_STROKE} aria-hidden />
+                      </button>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn row-info"
-                    data-nav-skip
-                    aria-label={`Options for the replay of ${r.title}`}
-                    onClick={() => (setCurrentId(r.id), setMenu(r))}
-                  >
-                    <Ellipsis strokeWidth={ICON_STROKE} aria-hidden />
-                  </button>
-                </li>
+                  </li>
+                </Fragment>
               );
             })}
-            {replays.length === 0 && (
-              <li className="empty-note replays-none">
-                <Clapperboard strokeWidth={ICON_STROKE} aria-hidden />
-                <p>
-                  {settings.replays
-                    ? 'No replays yet. Finish a song and its replay is here.'
-                    : 'No replays yet. Recording is switched off in the settings.'}
-                </p>
-                {!settings.replays && (
-                  <button type="button" className="btn" data-autofocus onClick={onSettings}>
-                    <SettingsIcon strokeWidth={ICON_STROKE} aria-hidden />
-                    Open the settings
-                  </button>
-                )}
+            {shown.length === 0 && query && (
+              <li className="empty-note">
+                <p>No replay matches “{query.trim()}”.</p>
+                <button type="button" className="btn" onClick={() => setQuery('')}>
+                  Clear the search
+                </button>
               </li>
             )}
           </ul>
-        </div>
-        <aside className="side" aria-label="Highlighted replay">
-          {!current && (
-            <section className="now hub-intro">
-              <div className="now-text">
-                <h2 className="now-title">Your runs, again</h2>
-                <p className="now-artist">
-                  {settings.replays
-                    ? 'Every song you finish is saved here as a replay, with the notes as you played them. Watch your runs again, pause on any moment, slow down the hard parts, and turn the best ones into a video.'
-                    : 'Recording replays is switched off. Turn it on under Gameplay in the settings, and every song you finish is saved here.'}
-                </p>
-              </div>
-            </section>
-          )}
-          {current && (
-            <ReplayCard
-              replay={current}
-              song={byId.get(current.songId)}
-              hints={hints}
-              onWatch={() => watch(current)}
-              onExport={() => actions.exportVideo(current)}
-              onKeep={() => toggleKeep(current)}
-              onDelete={() => setAsking(current)}
-            />
-          )}
-        </aside>
+          <p className="pick-note">{caption}</p>
+        </section>
+        {current && (
+          <ReplayCard
+            replay={current}
+            song={byId.get(current.songId)}
+            others={replays.filter(
+              (r) => r.id !== current.id && r.songId === current.songId && r.part === current.part && r.difficulty === current.difficulty,
+            )}
+            hints={hints}
+            onWatch={() => watch(current)}
+            onExport={() => actions.exportVideo(current)}
+            onKeep={() => toggleKeep(current)}
+            onDelete={() => setAsking(current)}
+          />
+        )}
       </div>
 
       {menu && (
@@ -287,6 +366,7 @@ export function ReplaysPanel({ replays, songs, settings, actions, onSettings, co
               </button>
               <button type="button" className="btn quiet wide" data-sfx="back" onClick={close}>
                 Close
+                <EscHint />
               </button>
             </div>
           )}
@@ -300,8 +380,9 @@ export function ReplaysPanel({ replays, songs, settings, actions, onSettings, co
               <p className="hint">
                 The replay of {asking.title} from {replayDate(asking.date)} is gone for good. The song and its best score stay.
               </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Keep it
+                <EscHint />
               </button>
               <button
                 type="button"
@@ -326,6 +407,8 @@ export function ReplaysPanel({ replays, songs, settings, actions, onSettings, co
 interface CardProps {
   replay: ReplayMeta;
   song: SongMeta | undefined;
+  /** The other saved runs on the same song, part and difficulty. */
+  others: ReplayMeta[];
   hints: ReturnType<typeof useHints>;
   onWatch(): void;
   onExport(): void;
@@ -333,79 +416,91 @@ interface CardProps {
   onDelete(): void;
 }
 
-/** The highlighted replay: how the run went, note by note, and what can be done with it. */
-function ReplayCard({ replay: r, song, hints, onWatch, onExport, onKeep, onDelete }: CardProps) {
+/** The hits of a run, best first, as they stand in its bar. */
+const HITS = [
+  ['perfect', 'Perfect'],
+  ['great', 'Great'],
+  ['good', 'Good'],
+  ['miss', 'Missed'],
+] as const;
+const num = (n: number) => n.toLocaleString('en');
+
+/**
+ * The highlighted replay on a poster in its song's colours: how the run went, and what can be done
+ * with it. The buttons keep their place along its foot, however long the song's name is.
+ */
+function ReplayCard({ replay: r, song, others, hints, onWatch, onExport, onKeep, onDelete }: CardProps) {
   const res = r.results;
-  const Icon = PART_ICON[r.part];
+  const tint = useTint(song ?? { title: r.title });
+  const hits = HITS.reduce((t, [k]) => t + res.counts[k], 0);
+  const top = Math.max(0, ...others.map((o) => o.results.score));
   return (
-    <section className="now hub-card replay-card" aria-live="off">
-      <Cover blob={song?.cover} title={r.title} />
-      <div className="now-text">
-        <h2 className="now-title">{r.title}</h2>
-        <p className="now-artist">{r.artist}</p>
-        <p className="now-status replay-card-what">
-          <Icon strokeWidth={ICON_STROKE} aria-hidden />
-          {PART_LABEL[r.part]}
-          <Pips difficulty={r.difficulty} />
-          {DIFFICULTY_LABEL[r.difficulty]}
-        </p>
-        <p className="replay-card-date">
-          {replayDate(r.date)}
-          {r.duration > 0 && ` · ${clock(r.duration)}`}
+    <section className="run-poster" aria-label="Highlighted replay" aria-live="off" style={tintStyle(tint)}>
+      <Grooves />
+      <Figure who={r.part} key={r.part} />
+      <span className="run-tag">
+        {PART_LABEL[r.part]}, {DIFFICULTY_LABEL[r.difficulty]}
+        {r.best && <b>New best</b>}
+        {isGold(res.stars) && <b className="gold">Gold stars</b>}
+        {res.fullCombo && <b className="gold">Full combo</b>}
+      </span>
+      <div className="run-words">
+        <FitTitle className="run-title" title={r.title} artist={r.artist} />
+        <p className="run-by">
+          {[r.artist, r.mode && r.mode !== 'solo' ? `Played in a ${MODE_LABEL[r.mode]}` : ''].filter(Boolean).join('. ')}
         </p>
       </div>
-      <div className="replay-card-score">
+      <div className="run-total">
+        <span className="run-score">{num(res.score)}</span>
         <Stars n={res.stars} />
-        <span className="num">{res.score.toLocaleString()}</span>
-        {r.best && <span className="pill lit">New best then</span>}
-        {res.fullCombo && <span className="pill ready">Full combo</span>}
       </div>
-      <dl className="replay-stats">
+      {others.length > 0 && (
+        <p className="run-rank">
+          {res.score >= top
+            ? `The best of your ${others.length + 1} saved runs on this chart`
+            : `${num(top - res.score)} behind your best saved run on this chart`}
+        </p>
+      )}
+      <div className="run-hits">
+        <span className="run-bar" aria-hidden>
+          {HITS.map(([k]) => res.counts[k] > 0 && <i key={k} data-hit={k} style={{ flexGrow: res.counts[k] / (hits || 1) }} />)}
+        </span>
+        <dl>
+          {HITS.map(([k, label]) => (
+            <div key={k} data-hit={k}>
+              <dt>{label}</dt>
+              <dd>{num(res.counts[k])}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <dl className="run-facts">
         <div>
           <dt>Accuracy</dt>
           <dd>{Math.round(res.accuracy * 100)}%</dd>
         </div>
         <div>
-          <dt>Best streak</dt>
-          <dd>{res.bestStreak}</dd>
-        </div>
-        <div>
-          <dt>Perfect</dt>
-          <dd>{res.counts.perfect}</dd>
-        </div>
-        <div>
-          <dt>Great</dt>
-          <dd>{res.counts.great}</dd>
-        </div>
-        <div>
-          <dt>Good</dt>
-          <dd>{res.counts.good}</dd>
-        </div>
-        <div>
-          <dt>Missed</dt>
-          <dd>{res.counts.miss}</dd>
+          <dt>Longest streak</dt>
+          <dd>{num(res.bestStreak)}</dd>
         </div>
       </dl>
-      {!song && <p className="replay-card-note">The song is no longer in your library: the replay plays without its music.</p>}
-      <div className="replay-card-actions" data-nav-group="replay-card">
+      {!song && <p className="run-note">The song is no longer in your library: the replay plays without its music.</p>}
+      <div className="run-actions" data-nav-group="replay-card">
         <button type="button" className="btn primary" onClick={onWatch}>
-          <Play strokeWidth={ICON_STROKE} aria-hidden />
           Watch
+          <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />
         </button>
         <button type="button" className="btn" data-action="replay-export" onClick={onExport}>
+          Export video
           <Hint {...keysOf('home.replayExport')} {...hints} />
-          <Film strokeWidth={ICON_STROKE} aria-hidden />
-          Video
         </button>
         <button type="button" className="btn" data-action="replay-keep" aria-pressed={r.kept} onClick={onKeep}>
-          <Hint kbd={keysOf('home.replayKeep').kbd} {...hints} />
-          <Pin strokeWidth={ICON_STROKE} aria-hidden />
           {r.kept ? 'Kept' : 'Keep'}
+          <Hint {...keysOf('home.replayKeep')} {...hints} />
         </button>
         <button type="button" className="btn" data-action="replay-delete" aria-label="Delete this replay" onClick={onDelete}>
-          <Hint kbd={keysOf('lists.delete').kbd} {...hints} />
-          <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
           Delete
+          <Hint {...keysOf('lists.delete')} {...hints} />
         </button>
       </div>
     </section>

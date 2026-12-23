@@ -1,6 +1,6 @@
 /**
- * Interface sound effects: short orchestral recordings in public/audio/sfx, rendered by
- * tools/audio/sfx.py in the key of the menu theme. They share the game's AudioContext but have
+ * Interface sound effects: short recordings in public/audio/sfx, rendered by tools/audio (ui.py for
+ * the everyday ones, sfx.py for the grand ones) in the key of the menu theme. They share the game's AudioContext but have
  * their own volume and go straight to the master output, so they neither follow the music volume
  * nor drive the visualizer.
  */

@@ -163,16 +163,17 @@ and enter this set-up code as the invite before you press Join. It works once.
   Set-up code: 7c1fQ2-…
 ```
 
-1. In Soundwave, open the **Online** tab and type your server's address (`play.example.com`), then
-   press **Connect**.
-2. Type the name you want on your server, and enter the **set-up code** in the invite field.
+1. In Soundwave, open the **Online** tab, choose **I know the address**, type your server's address
+   (`play.example.com`) and press **Next**.
+2. Type the name you want on your server. An invite-only server asks for the **set-up code** next;
+   on any other, press **I have an invite or set-up code** and enter it there.
 3. Press **Join**. You are signed in as the server's **admin** (its owner). The code is spent:
    nobody else can use it.
 
 There is no password. Your game signs you in with its **identity**, a key it keeps on your device
 (in Windows Credential Manager or the macOS keychain in the app, in the browser's storage in the
-web game). The game asks you once to back it up: do it (Settings → Online → Your identity → Back
-up), and keep the file and its passphrase apart from this computer. It is the way back to your
+web game). The game asks you once to back it up: do it (Settings → Online → Back up my
+sign-in), and keep the file and its passphrase apart from this computer. It is the way back to your
 accounts on a new device, and the way back in to your server if this device is lost. Without it, see
 [step 7](#7-lost-your-admin-identity).
 
@@ -255,8 +256,9 @@ copy `soundwave.db` together with its `-wal` and `-shm` files.
 
 **Moderation.** On the **Admin** page:
 
-- **Players**: find anyone, remove them, ban them (an hour, a day, a week or for good), lift a ban.
-  An admin can also set anyone's role (Player, Moderator or Admin), and make a **recovery link** for
+- **Players**: find anyone, sign them out, ban them (an hour, a day, a week or for good), lift a ban.
+  An admin can also remove a player for good, with their scores (you type DELETE if they have played
+  for more than a minute; to keep someone out, ban them instead), set anyone's role (Player, Moderator or Admin), and make a **recovery link** for
   a player who lost their identity (a new device with no backup, cleared browser data). The link
   works once, for a week: send it to that player only. Opened in their game, it gives them their
   account back with that game's identity, and signs out the old one everywhere. Admins are not
@@ -269,7 +271,9 @@ copy `soundwave.db` together with its `-wal` and `-shm` files.
   to keep one or mark them as different. A song that is the same recording as one already on the
   server is not taken twice in the first place, unless you add it anyway.
 - **Server library** and **Showdown rotation**: the songs everyone can play, and the set a
-  Showdown plays when its host picks the server's.
+  Showdown plays when its host picks the server's. Tick songs in the library to remove several at
+  once. **Sync my details** puts the titles, artists, albums and covers from your own library on the
+  server, for the songs you have under other details there: it shows what would change first.
 
 **Health.** `GET /health` answers `{ "ok": true, … }` with the number of players and parties while
 the server and its database work. Docker and Coolify use it to know when the server is up, and
@@ -277,7 +281,7 @@ show it as unhealthy when it stops answering.
 
 ## 7. Lost your admin identity?
 
-Your backup brings it back (Settings → Online → Your identity → Bring back). Without one, another
+Your backup brings it back (Settings → Online → Use a backup). Without one, another
 admin can make you a recovery link when you are the server's only admin; otherwise, and when there is
 nobody else, the server makes one itself. Having the server's files is the right to it, so it needs
 no account. Run the server's command line where the server runs:
@@ -291,7 +295,7 @@ node server/src/cli.ts recover "Your name"                           # Node, fro
 In Coolify, open the service's **Terminal** and run `node server/src/cli.ts recover "Your name"`.
 With Node, give the command the same `SOUNDWAVE_DATA` and `SOUNDWAVE_PUBLIC_URL` the server runs
 with. It prints a link that works once, for a week. Open it on the device whose game should have the
-account (or paste it into the Online tab's address field): the account takes that game's identity.
+account (or paste it into the Online tab, under **I've been here before**): the account takes that game's identity.
 Back that one up this time.
 
 Forgot your exact name? `node server/src/cli.ts admins` lists the server's admins.

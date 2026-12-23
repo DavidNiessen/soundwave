@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Check,
   CopyCheck,
-  ChevronRight,
   Copy,
   Flag,
   Gavel,
@@ -31,14 +30,27 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { online } from '../net/client';
-import type { DuplicatePair, Invite, Role, SetSong, SharedSong, Topic, UserEntry } from '../net/protocol';
+import {
+  REMOVE_FREELY_S,
+  REMOVE_WORD,
+  type DuplicatePair,
+  type Invite,
+  type Played,
+  type Role,
+  type SetSong,
+  type SharedSong,
+  type Topic,
+  type UserEntry,
+} from '../net/protocol';
 import type { SongMeta } from '../storage/db';
-import { Hint, useActions, useHints, type Action } from './actions';
-import { Cover } from './Cover';
+import { EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Dialog } from './Dialog';
 import { notify } from './notify';
-import { ServerCover, ServerLibrary } from './ServerLibrary';
+import { PageHead } from './PageHead';
+import { ServerCover, SongCover } from './ServerCover';
+import { ServerLibrary } from './ServerLibrary';
 import { ICON_STROKE } from './icons';
+import { Grooves } from './MatchArt';
 
 /** Saves text as a file the player keeps (their data from the server). */
 export function download(name: string, data: string | Blob, type = 'application/json') {
@@ -54,74 +66,84 @@ export function download(name: string, data: string | Blob, type = 'application/
  * Copies a link for the player to send, and says whether it worked: a browser can refuse the
  * clipboard (no permission, a page not in front), and a silent failure leaves them pasting nothing.
  */
-export function copyLink(link: string, what = 'The link'): Promise<boolean> {
+export function copyLink(link: string, what = 'The link', done = `${what} is copied.`): Promise<boolean> {
   if (!navigator.clipboard) {
     notify.error(`${what} could not be copied here. Select it and copy it yourself.`);
     return Promise.resolve(false);
   }
   return navigator.clipboard.writeText(link).then(
-    () => (notify.success(`${what} is copied.`), true),
+    () => (notify.success(done), true),
     () => (notify.error(`${what} could not be copied. Select it and copy it yourself.`), false),
   );
 }
 
 /**
- * An invite to this server: a link that opens the game (the server's own join page). A player on an
- * invite-only server makes single-use invites for a week; the owner and moderators choose how many
- * uses and how long, or no limit (a link to post for a whole community).
+ * An invite to this server: a link that opens the game (the server's own join page), good for one
+ * account and a week. The owner and moderators can also make one for a whole group; every other
+ * kind is on the admin page, under Invites.
  */
-export function InvitePanel({ mod }: { mod: boolean }) {
+export function InviteCard({
+  server,
+  mod,
+  hints,
+  onClose,
+}: {
+  server: string;
+  mod: boolean;
+  hints: ReturnType<typeof useHints>;
+  onClose(): void;
+}) {
   const [invite, setInvite] = useState<Invite | null>(null);
-  const [uses, setUses] = useState('1');
-  const [days, setDays] = useState('7');
   const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const make = () => {
-    const n = uses.trim() ? Number(uses) : null;
-    const d = days.trim() ? Number(days) : null;
-    void online.makeInvite(mod ? n : 1, mod ? (d === null ? null : d * 24) : 24 * 7).then(
-      (i) => (setInvite(i), setCopied(false)),
+  const make = (uses: number | null) =>
+    void online.makeInvite(uses, 24 * 7).then(
+      async (i) => {
+        setInvite(i);
+        setProblem(null);
+        setCopied(await copyLink(i.link, 'The invite link'));
+      },
       (e) => setProblem((e as Error).message),
     );
-  };
-  const copy = () => void copyLink(invite!.link, 'The invite link').then(setCopied);
+  const group = invite?.uses === null;
   return (
-    <section className="ready-panel">
-      <h2 className="label">
-        <UserPlus strokeWidth={ICON_STROKE} aria-hidden /> Invite friends
-      </h2>
-      {mod && (
-        <div className="party-row">
-          <label className="meta-field">
-            <span className="dim">Uses (empty: no limit)</span>
-            <input value={uses} onChange={(e) => setUses(e.target.value.replace(/\D/g, ''))} inputMode="numeric" />
-          </label>
-          <label className="meta-field">
-            <span className="dim">Days it works (empty: always)</span>
-            <input value={days} onChange={(e) => setDays(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" />
-          </label>
+    <Dialog title="Invite friends" variant="card" onClose={onClose}>
+      {(close) => (
+        <div className="pause-card">
+          <h2 className="display">Invite friends</h2>
+          <p className="hint">
+            {group
+              ? `Everyone who opens the link can make an account on ${server}. It works for a week.`
+              : `Whoever opens the link can make one account on ${server}. It works for a week.`}
+          </p>
+          {invite && <code className="invite-link">{invite.link.replace(/^https?:\/\//, '')}</code>}
+          {problem && <p className="party-error">{problem}</p>}
+          <button
+            type="button"
+            className="btn primary big"
+            data-autofocus
+            onClick={() => (invite ? void copyLink(invite.link, 'The invite link').then(setCopied) : make(1))}
+          >
+            {!invite ? 'Copy a new link' : copied ? 'Copied' : 'Copy the link'}
+            <Hint kbd="Enter" {...hints} />
+          </button>
+          {invite && !group && (
+            <button type="button" className="btn" onClick={() => make(1)}>
+              Make another one
+            </button>
+          )}
+          {mod && !group && (
+            <button type="button" className="btn" onClick={() => make(null)}>
+              Make one for a group
+            </button>
+          )}
+          <button type="button" className="btn" data-sfx="back" onClick={close}>
+            Done
+            <Hint kbd="Escape" {...hints} />
+          </button>
         </div>
       )}
-      {invite && (
-        <>
-          <p className="hint">
-            Send this link. It opens Soundwave on this server, ready to make an account
-            {invite.uses === null ? '' : invite.uses === 1 ? ', once' : `, ${invite.uses} times`}
-            {invite.expires === null ? '' : `, until ${new Date(invite.expires).toLocaleDateString()}`}.
-          </p>
-          <code className="party-invite">{invite.link}</code>
-          <button type="button" className="btn small" onClick={copy}>
-            <Copy strokeWidth={ICON_STROKE} aria-hidden />
-            {copied ? 'Copied' : 'Copy the link'}
-          </button>
-        </>
-      )}
-      <button type="button" className="btn wide" data-action="party-invite" onClick={make}>
-        <UserPlus strokeWidth={ICON_STROKE} aria-hidden />
-        {invite ? 'Make another invite' : 'Make an invite link'}
-      </button>
-      {problem && <p className="party-error">{problem}</p>}
-    </section>
+    </Dialog>
   );
 }
 
@@ -135,7 +157,7 @@ const SECTIONS: { id: Section; binding: string; label: string; icon: LucideIcon;
     binding: 'admin.library',
     label: 'Server library',
     icon: Library,
-    about: 'Songs everyone here can stream or download. Renaming one updates every copy players downloaded.',
+    about: 'Songs everyone here can stream or download. A change to one reaches every copy players downloaded.',
   },
   {
     id: 'players',
@@ -265,7 +287,18 @@ export function AdminScreen({
   }));
   const back = () => (section === 'overview' ? onBack() : go('overview'));
   useActions(
-    [{ id: 'back', label: section === 'overview' ? 'Back' : 'Overview', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: back }, ...nav],
+    [
+      {
+        id: 'back',
+        label: section === 'overview' ? 'Back' : 'Overview',
+        icon: ArrowLeft,
+        kbd: 'Escape',
+        sfx: 'back',
+        bar: false,
+        run: back,
+      },
+      ...nav,
+    ],
     {
       passive: section === 'library',
     },
@@ -274,9 +307,7 @@ export function AdminScreen({
   if (!mod)
     return (
       <div className="page admin-page">
-        <header className="page-head">
-          <h1 className="page-title">Admin</h1>
-        </header>
+        <PageHead title="Run the server" hints={hints} onBack={onBack} />
         <p className="hint">Only the server’s admin and its moderators run the server.</p>
       </div>
     );
@@ -295,15 +326,20 @@ export function AdminScreen({
 
   return (
     <div className="page admin-page">
-      <header className="page-head">
-        <h1 className="page-title">Admin</h1>
-        <p className="head-count">
-          {s.info?.name ?? 'Soundwave server'} · {owner ? 'Admin' : 'Moderator'}
-        </p>
-      </header>
+      <PageHead
+        title={s.info?.name ?? 'Soundwave server'}
+        hints={hints}
+        onBack={back}
+        backLabel={section === 'overview' ? 'Back' : 'Overview'}
+      >
+        <span className="party-tag">
+          <span className="num-tag">{owner ? 'Admin' : 'Moderator'}</span>
+          {owner ? 'You run this server' : 'You help run this server'}
+        </span>
+      </PageHead>
       <div className="admin-shell">
         <nav className="admin-nav" aria-label="Admin" data-nav-group="admin-nav">
-          {SECTIONS.map(({ id, binding, label, icon: Icon }) => (
+          {SECTIONS.map(({ id, binding, label }) => (
             <button
               key={id}
               type="button"
@@ -313,7 +349,6 @@ export function AdminScreen({
               data-autofocus={section === id ? '' : undefined}
               onClick={() => go(id)}
             >
-              <Icon strokeWidth={ICON_STROKE} aria-hidden />
               <span className="admin-nav-label">{label}</span>
               {!!count[id] && <span className="admin-count">{count[id]}</span>}
               <Hint {...keysOf(binding)} {...hints} />
@@ -322,44 +357,47 @@ export function AdminScreen({
         </nav>
 
         <main className="admin-main" key={section}>
-          <header className="admin-main-head">
-            <h2 className="admin-main-title">{current.label}</h2>
-            <p className="hint">{current.about}</p>
-          </header>
-          {section === 'overview' && (
-            <Overview songs={songs} users={users} rotation={rotation} log={log} reports={reports} duplicates={duplicates} onGo={go} />
-          )}
-          {section === 'library' &&
-            (failed(songs) ? (
-              <Failed reason={songs.failed} />
-            ) : (
-              <ServerLibrary
-                library={library}
-                list={songList ?? []}
-                settings={settings}
-                onChange={load}
-                onBack={() => go('overview')}
-                extra={nav}
-              />
-            ))}
-          {section === 'players' &&
-            (failed(users) ? (
-              <Failed reason={users.failed} />
-            ) : (
-              <Players users={userList} owner={owner} me={s.account!.name} onChange={load} />
-            ))}
-          {section === 'invites' && <AdminInvites />}
-          {section === 'rotation' &&
-            (failed(rotation) ? (
-              <Failed reason={rotation.failed} />
-            ) : (
-              <Rotation rotation={ready(rotation)} setlist={setlist} onChange={setRotation} />
-            ))}
-          {section === 'log' && (failed(log) ? <Failed reason={log.failed} /> : <ModLog log={ready(log)} />)}
-          {section === 'reports' &&
-            (failed(reports) ? <Failed reason={reports.failed} /> : <ReportedSongs reports={reportList} onChange={load} />)}
-          {section === 'duplicates' &&
-            (failed(duplicates) ? <Failed reason={duplicates.failed} /> : <Duplicates pairs={ready(duplicates)} onChange={load} />)}
+          {section === 'overview' && <Numbers songs={songList} users={userList} onGo={go} />}
+          <div className="pane admin-pane">
+            <header className="admin-main-head">
+              <h2 className="pane-title">{current.label}</h2>
+              <p className="pane-note">{current.about}</p>
+            </header>
+            {section === 'overview' && (
+              <Overview songs={songs} users={users} rotation={rotation} log={log} reports={reports} duplicates={duplicates} onGo={go} />
+            )}
+            {section === 'library' &&
+              (failed(songs) ? (
+                <Failed reason={songs.failed} />
+              ) : (
+                <ServerLibrary
+                  library={library}
+                  list={songList ?? []}
+                  settings={settings}
+                  onChange={load}
+                  onBack={() => go('overview')}
+                  extra={nav}
+                />
+              ))}
+            {section === 'players' &&
+              (failed(users) ? (
+                <Failed reason={users.failed} />
+              ) : (
+                <Players users={userList} owner={owner} me={s.account!.name} onChange={load} />
+              ))}
+            {section === 'invites' && <AdminInvites />}
+            {section === 'rotation' &&
+              (failed(rotation) ? (
+                <Failed reason={rotation.failed} />
+              ) : (
+                <Rotation rotation={ready(rotation)} setlist={setlist} onChange={setRotation} />
+              ))}
+            {section === 'log' && (failed(log) ? <Failed reason={log.failed} /> : <ModLog log={ready(log)} />)}
+            {section === 'reports' &&
+              (failed(reports) ? <Failed reason={reports.failed} /> : <ReportedSongs reports={reportList} onChange={load} />)}
+            {section === 'duplicates' &&
+              (failed(duplicates) ? <Failed reason={duplicates.failed} /> : <Duplicates pairs={ready(duplicates)} onChange={load} />)}
+          </div>
         </main>
       </div>
     </div>
@@ -376,7 +414,27 @@ function Failed({ reason }: { reason: string }) {
   );
 }
 
-/** The server at a glance: its numbers, the newest songs, who is online and what was done lately. */
+/** The server in three numbers, large on the violet; each leads to where it comes from. */
+function Numbers({ songs, users, onGo }: { songs: SharedSong[] | null; users: UserEntry[] | null; onGo(s: Section): void }) {
+  const list: [string, number | undefined, Section][] = [
+    ['Players', users?.length, 'players'],
+    ['Songs', songs?.length, 'library'],
+    ['Online now', users?.filter((u) => u.online).length, 'players'],
+  ];
+  return (
+    <div className="admin-numbers">
+      <Grooves />
+      {list.map(([label, n, to]) => (
+        <button key={label} type="button" onClick={() => onGo(to)}>
+          <span className="admin-number">{n?.toLocaleString() ?? '–'}</span>
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What there is to know and to do on the server, a line each, with the way to it. */
 function Overview({
   songs,
   users,
@@ -394,159 +452,56 @@ function Overview({
   duplicates: Loaded<DuplicatePair[]>;
   onGo(s: Section): void;
 }) {
+  const say = <T,>(x: Loaded<T[]>, none: string, some: (list: T[]) => string) =>
+    failed(x) ? x.failed : x === null ? 'Loading…' : x.length ? some(x) : none;
+  const names = (list: UserEntry[]) => {
+    const on = list.filter((u) => u.online).map((u) => u.name);
+    return !on.length ? 'Nobody right now' : on.length > 3 ? `${on.slice(0, 3).join(', ')} and ${on.length - 3} more` : on.join(', ');
+  };
+  const newest = (list: SharedSong[]) => {
+    const x = [...list].sort((a, b) => b.created - a.created)[0];
+    return `${x.title}, from ${x.by ?? 'a removed account'}, ${timeAgo(x.created)}`;
+  };
   const twins = ready(duplicates)?.length ?? 0;
-  const songList = ready(songs);
-  const userList = ready(users);
-  const reportList = ready(reports);
-  const rot = ready(rotation);
-  const onlineNow = userList?.filter((u) => u.online) ?? [];
-  const banned = userList?.filter((u) => u.bannedUntil !== null).length ?? 0;
-  const value = <T,>(x: Loaded<T>, v: (t: T) => string) => (failed(x) ? '–' : x === null ? '…' : v(x));
-  const stats: { id: Section; icon: LucideIcon; label: string; value: string; sub: string; alert?: boolean }[] = [
-    {
-      // With songs that may be there twice, the tile leads to them.
-      id: twins ? 'duplicates' : 'library',
-      icon: Library,
-      label: 'Songs',
-      value: value(songs, (l) => String(l.length)),
-      sub: twins
-        ? `${twins} possible duplicate${twins === 1 ? '' : 's'}`
-        : songList
-          ? minutes(songList.reduce((n, x) => n + x.duration, 0)) + ' of music'
-          : '',
-      alert: twins > 0,
-    },
-    {
-      id: 'players',
-      icon: Users,
-      label: 'Players',
-      value: value(users, (l) => String(l.length)),
-      sub: userList ? `${onlineNow.length} online${banned ? ` · ${banned} banned` : ''}` : failed(users) ? 'Update the server' : '',
-    },
-    {
-      id: 'reports',
-      icon: Flag,
-      label: 'Reports',
-      value: value(reports, (l) => String(l.length)),
-      sub: reportList ? (reportList.length ? 'To look at' : 'All clear') : '',
-      alert: !!reportList?.length,
-    },
-    {
-      id: 'rotation',
-      icon: Swords,
-      label: 'Rotation',
-      value: value(rotation, (l) => String(l.length)),
-      sub: rot ? (rot.length ? 'Showdown songs' : 'Not set yet') : '',
-    },
+  const asked = ready(reports)?.length ?? 0;
+  const rows: [string, string, string, Section][] = [
+    ['Online now', say(users, 'Nobody right now', names), 'See them', 'players'],
+    ['Newest song', say(songs, 'No songs yet. Add some to the server library.', newest), 'Open', 'library'],
+    [
+      'Last thing done',
+      say(log, 'Nothing yet', (l) => `${l[0].actor}: ${l[0].action}, ${l[0].target}, ${timeAgo(l[0].at)}`),
+      'See the log',
+      'log',
+    ],
+    ['Showdown rotation', say(rotation, 'Not set yet', (l) => l.map((x) => x.title).join(', ')), 'Change it', 'rotation'],
+    [
+      'Waiting for you',
+      asked || twins
+        ? [
+            asked && `${asked} reported ${asked === 1 ? 'song' : 'songs'}`,
+            twins && `${twins} possible ${twins === 1 ? 'duplicate' : 'duplicates'}`,
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : say(reports, 'Nothing', () => ''),
+      'Look at it',
+      asked || !twins ? 'reports' : 'duplicates',
+    ],
   ];
   return (
-    <div className="admin-overview">
-      <div className="admin-stats" data-nav-group="admin-stats">
-        {stats.map(({ id, icon: Icon, label, value: v, sub, alert }) => (
-          <button key={id} type="button" className={`admin-stat ${alert ? 'alert' : ''}`} onClick={() => onGo(id)}>
-            <span className="admin-stat-top">
-              <Icon strokeWidth={ICON_STROKE} aria-hidden />
-              {label}
-            </span>
-            <span className="admin-stat-value">{v}</span>
-            <span className="admin-stat-sub">{sub}</span>
+    <ul className="admin-lines" data-nav-group="admin-lines">
+      {rows.map(([name, text, action, to]) => (
+        <li key={name}>
+          <span className="two">
+            <span className="admin-line-name">{name}</span>
+            <span className="two-sub">{text}</span>
+          </span>
+          <button type="button" className="btn" onClick={() => onGo(to)}>
+            {action}
           </button>
-        ))}
-      </div>
-
-      <div className="admin-panels">
-        <section className="admin-panel">
-          <header className="admin-panel-head">
-            <h3>Newest songs</h3>
-            <button type="button" className="admin-link" onClick={() => onGo('library')}>
-              All songs <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
-          </header>
-          {failed(songs) ? (
-            <p className="hint">{songs.failed}</p>
-          ) : !songList ? (
-            <p className="hint">Loading…</p>
-          ) : !songList.length ? (
-            <p className="hint">No songs yet. Add some under Server library.</p>
-          ) : (
-            <ol className="admin-rows">
-              {[...songList]
-                .sort((a, b) => b.created - a.created)
-                .slice(0, 5)
-                .map((x) => (
-                  <li key={x.id} className="admin-row">
-                    <ServerCover song={x} className="admin-row-cover" />
-                    <span className="admin-row-text">
-                      <span className="admin-row-title">{x.title}</span>
-                      <span className="admin-row-sub">
-                        {x.artist || 'Unknown artist'} · added by {x.by ?? 'a removed account'}
-                      </span>
-                    </span>
-                    <span className="admin-row-meta">{timeAgo(x.created)}</span>
-                  </li>
-                ))}
-            </ol>
-          )}
-        </section>
-
-        <div className="admin-panel-stack">
-          <section className="admin-panel">
-            <header className="admin-panel-head">
-              <h3>Online now</h3>
-              <button type="button" className="admin-link" onClick={() => onGo('players')}>
-                Players <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
-              </button>
-            </header>
-            {failed(users) ? (
-              <p className="hint">{users.failed}</p>
-            ) : !userList ? (
-              <p className="hint">Loading…</p>
-            ) : !onlineNow.length ? (
-              <p className="hint">Nobody right now.</p>
-            ) : (
-              <div className="admin-chips">
-                {onlineNow.map((u) => (
-                  <span key={u.name} className="admin-chip">
-                    <span className="online-dot on" aria-hidden />
-                    {u.name}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-          <section className="admin-panel">
-            <header className="admin-panel-head">
-              <h3>Recent moderation</h3>
-              <button type="button" className="admin-link" onClick={() => onGo('log')}>
-                The log <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
-              </button>
-            </header>
-            {failed(log) ? (
-              <p className="hint">{log.failed}</p>
-            ) : !ready(log) ? (
-              <p className="hint">Loading…</p>
-            ) : !ready(log)!.length ? (
-              <p className="hint">Nothing yet.</p>
-            ) : (
-              <ol className="admin-rows compact">
-                {ready(log)!
-                  .slice(0, 4)
-                  .map((a, i) => (
-                    <li key={i} className="admin-row">
-                      <span className="admin-pill">{a.action}</span>
-                      <span className="admin-row-text">
-                        <span className="admin-row-title">{a.target}</span>
-                        <span className="admin-row-sub">by {a.actor}</span>
-                      </span>
-                      <span className="admin-row-meta">{timeAgo(a.at)}</span>
-                    </li>
-                  ))}
-              </ol>
-            )}
-          </section>
-        </div>
-      </div>
-    </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -578,8 +533,8 @@ const BAN_LENGTHS: [number | null, string][] = [
 
 /**
  * The server's players: a list to search, and for the one picked, what an admin or a moderator
- * may do to them (remove, ban, lift a ban; an admin also names admins and moderators and makes
- * recovery links). An admin is changed only by themselves: they can step down, unless they are the last.
+ * may do to them (sign out, ban, lift a ban; an admin also removes them, names admins and moderators
+ * and makes recovery links). An admin is changed only by themselves: they can step down, unless they are the last.
  * What cannot be undone is asked first.
  */
 function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; owner: boolean; me: string; onChange(): void }) {
@@ -589,6 +544,8 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
   const [hours, setHours] = useState<number | null>(24);
   const [note, setNote] = useState<string | null>(null);
   const [asking, setAsking] = useState<null | { title: string; hint: string; yes: string; run(): void }>(null);
+  /** The player about to be removed, by name. */
+  const [removing, setRemoving] = useState<string | null>(null);
   /** A recovery link just made, to copy and send. */
   const [recovery, setRecovery] = useState<{ name: string; link: string } | null>(null);
   const q = query.trim().toLowerCase();
@@ -640,6 +597,11 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
         </ol>
       </div>
       <div className="admin-detail">
+        {note && (
+          <p className="hint admin-note" role="status">
+            {note}
+          </p>
+        )}
         {!user ? (
           <p className="hint">Pick a player to see what you can do.</p>
         ) : (
@@ -698,15 +660,15 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
                     className="btn"
                     onClick={() =>
                       setAsking({
-                        title: `Remove ${user.name}?`,
-                        hint: 'They are signed out now. They can sign in again; a ban keeps them out.',
-                        yes: 'Remove',
-                        run: () => act('kick', {}, `${user.name} was removed.`),
+                        title: `Sign ${user.name} out?`,
+                        hint: 'They leave the server and their party now, and can sign in again at any time. A ban keeps them out.',
+                        yes: 'Sign them out',
+                        run: () => act('kick', {}, `${user.name} was signed out.`),
                       })
                     }
                   >
                     <LogOut strokeWidth={ICON_STROKE} aria-hidden />
-                    Remove from the server
+                    Sign them out
                   </button>
                   {user.bannedUntil === null ? (
                     <div className="admin-ban">
@@ -795,12 +757,15 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
                         <KeyRound strokeWidth={ICON_STROKE} aria-hidden />
                         Recovery link
                       </button>
+                      <button type="button" className="btn danger" onClick={() => setRemoving(user.name)}>
+                        <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
+                        Remove from the server
+                      </button>
                     </>
                   )}
                 </div>
               </>
             )}
-            {note && <p className="hint admin-note">{note}</p>}
             {recovery && recovery.name === user.name && (
               <div className="admin-recovery">
                 <p className="hint">Send this to {recovery.name} only. It works once, for a week:</p>
@@ -814,18 +779,34 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
           </>
         )}
       </div>
+      {removing && (
+        <RemovePlayer
+          name={removing}
+          banned={users?.find((u) => u.name === removing)?.bannedUntil != null}
+          reason={reason}
+          onClose={() => setRemoving(null)}
+          onDone={() => {
+            setNote(`${removing} was removed from the server.`);
+            setReason('');
+            setPicked(null);
+            setRemoving(null);
+            onChange();
+          }}
+        />
+      )}
       {asking && (
         <Dialog title={asking.title} variant="card" closeLabel="Go back" onClose={() => setAsking(null)}>
           {(close) => (
             <div className="pause-card">
               <h2 className="display">{asking.title}</h2>
               <p className="hint">{asking.hint}</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Go back
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger wide"
                 onClick={() => {
                   asking.run();
                   close();
@@ -838,6 +819,117 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
         </Dialog>
       )}
     </div>
+  );
+}
+
+/**
+ * Removing a player for good. What goes is said first; one who has played for more than a minute
+ * is asked about twice, the second time with a word to type, as their runs cannot be brought back.
+ */
+function RemovePlayer({
+  name,
+  banned,
+  reason,
+  onClose,
+  onDone,
+}: {
+  name: string;
+  banned: boolean;
+  reason: string;
+  onClose(): void;
+  onDone(): void;
+}) {
+  const [played, setPlayed] = useState<Played | null>(null);
+  const [typing, setTyping] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    online.played(name).then(
+      (p) => !gone && setPlayed(p),
+      (e) => !gone && setError((e as Error).message),
+    );
+    return () => void (gone = true);
+  }, [name]);
+  const twice = !!played && played.seconds > REMOVE_FREELY_S;
+  const typed = word.trim().toUpperCase() === REMOVE_WORD;
+  const remove = () => {
+    if (busy || (twice && !typed)) return;
+    setBusy(true);
+    setError(null);
+    online.removePlayer(name, reason, twice ? REMOVE_WORD : undefined).then(onDone, (e) => {
+      setError((e as Error).message);
+      setBusy(false);
+    });
+  };
+  const runs =
+    played && `${played.runs} ${played.runs === 1 ? 'run' : 'runs'} (${twice ? minutes(played.seconds) : 'under a minute'} of playing)`;
+  return (
+    <Dialog title={`Remove ${name}`} variant="card" closeLabel="Keep them" onClose={onClose}>
+      {(close) => (
+        <form
+          className="pause-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (typing) remove();
+          }}
+        >
+          <h2 className="display">{typing ? 'Are you sure?' : `Remove ${name}?`}</h2>
+          {typing ? (
+            <label className="meta-field">
+              <span className="hint">
+                {name}’s {runs} cannot be brought back. Type {REMOVE_WORD} to remove them.
+              </span>
+              <input
+                key="word"
+                value={word}
+                onChange={(e) => setWord(e.target.value)}
+                placeholder={REMOVE_WORD}
+                aria-label={`Type ${REMOVE_WORD}`}
+                maxLength={12}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                autoFocus
+              />
+            </label>
+          ) : (
+            <p className="hint">
+              Their account, look and places on the leaderboards are deleted for good
+              {played ? (played.runs ? `, with ${runs}` : '. They have not played here') : ''}. Songs they shared stay.{' '}
+              {banned
+                ? 'Their ban goes with the account, so they could join again. Keep the account to keep them out.'
+                : 'They could join again as a new player; a ban keeps them out.'}
+            </p>
+          )}
+          {error && (
+            <p className="hint admin-note" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="button" className="btn primary big" data-autofocus={typing ? undefined : ''} data-sfx="back" onClick={close}>
+            Keep them
+            <EscHint />
+          </button>
+          {typing ? (
+            <button key="sure" type="submit" className="btn danger wide" disabled={!typed || busy}>
+              Remove {name} for good
+            </button>
+          ) : (
+            <button
+              key="ask"
+              type="button"
+              className="btn danger wide"
+              disabled={!played || busy}
+              onClick={() => (twice ? setTyping(true) : remove())}
+            >
+              {twice ? 'Continue' : 'Remove'}
+            </button>
+          )}
+        </form>
+      )}
+    </Dialog>
   );
 }
 
@@ -885,7 +977,7 @@ function Rotation({ rotation, setlist, onChange }: { rotation: SetSong[] | null;
           {rotation.map((x, i) => (
             <li key={x.id} className="admin-row">
               <span className="admin-rank">{i + 1}</span>
-              <Cover title={x.title} className="admin-row-cover" />
+              <SongCover id={x.id} title={x.title} className="admin-row-cover" />
               <span className="admin-row-text">
                 <span className="admin-row-title">{x.title}</span>
                 <span className="admin-row-sub">{x.artist || 'Unknown artist'}</span>
@@ -920,7 +1012,11 @@ function ModLog({ log }: { log: LogEntry[] | null }) {
         <ol className="admin-rows scroll">
           {shown.map((a, i) => (
             <li key={i} className="admin-row">
-              <span className={`admin-pill ${a.action.startsWith('ban') ? 'bad' : a.action === 'unban' ? 'good' : ''}`}>{a.action}</span>
+              <span
+                className={`admin-pill ${a.action.startsWith('ban') || a.action === 'remove' ? 'bad' : a.action === 'unban' ? 'good' : ''}`}
+              >
+                {a.action}
+              </span>
               <span className="admin-row-text">
                 <span className="admin-row-title">
                   {a.target} <span className="dim">by {a.actor}</span>
@@ -960,7 +1056,7 @@ function ReportedSongs({ reports, onChange }: { reports: Report[] | null; onChan
         <ol className="admin-rows scroll">
           {reports.map((r) => (
             <li key={r.id} className="admin-row report">
-              <Cover title={r.title} className="admin-row-cover" />
+              <SongCover id={r.songId} title={r.title} className="admin-row-cover" />
               <span className="admin-row-text">
                 <span className="admin-row-title">
                   {r.title} <span className="dim">· {r.artist}</span>
@@ -983,12 +1079,13 @@ function ReportedSongs({ reports, onChange }: { reports: Report[] | null; onChan
             <div className="pause-card">
               <h2 className="display">Remove “{removing.title}”?</h2>
               <p className="hint">It leaves the server’s library, for everyone on the server.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Keep it
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger wide"
                 onClick={() => {
                   const r = removing;
                   close();
@@ -1084,12 +1181,13 @@ function Duplicates({ pairs, onChange }: { pairs: DuplicatePair[] | null; onChan
                 The other copy, “{removing.song.title}” ({(removing.song.size / 1048576).toFixed(1)} MB
                 {removing.song.by ? `, shared by ${removing.song.by}` : ''}), leaves the server for everyone.
               </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Go back
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger wide"
                 onClick={() => {
                   const r = removing;
                   close();

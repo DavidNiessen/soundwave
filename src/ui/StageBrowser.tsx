@@ -2,14 +2,12 @@ import {
   Box,
   Check,
   CheckSquare,
-  ChevronDown,
   CircleCheck,
   Copy,
   Dices,
   Ellipsis,
   Film,
   Image as ImageIcon,
-  LayoutGrid,
   Paintbrush,
   Palette,
   Plus,
@@ -19,13 +17,20 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { keysOf } from '../input/bindings';
 import {
   BUILT_IN,
   copyStage,
-  FEATURED,
   findStage,
   isBuiltIn,
   randomColors,
@@ -45,13 +50,16 @@ import { boostMenuStage } from '../render/aurora/menuStage';
 import { setPreviewStage } from '../render/stage/showStage';
 import { VenuePicture } from './VenuePicture';
 import { deleteMedia, getMedia, mediaIds, mediaUrl, putMedia } from '../storage/stageMedia';
-import { useHints, type Action } from './actions';
+import { backInput, confirmInput } from '../input/pads';
+import { EscHint, Hint, useHints, type Action } from './actions';
 import { Dialog } from './Dialog';
 import { ColorPicker } from './ColorPicker';
 import { ICON_STROKE } from './icons';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { isTextField } from '../input/inputMode';
-import { ON_OFF, RowView, type Row } from './SettingsScreen';
+import { ON_OFF, type Row } from './SettingsScreen';
+import { Seg } from './Seg';
+import { FitTitle } from './FitTitle';
 
 interface Options {
   stages: StageSettings;
@@ -128,21 +136,6 @@ function pickMedia(kind: 'video' | 'image'): Promise<{ id: string; name: string 
   });
 }
 
-/**
- * Makes the mouse wheel run a row sideways (a ref callback: it holds for as long as the row is on
- * the page). Each notch moves the row at once, so nothing in the row's own scrolling pulls it back.
- */
-function wheelSideways(row: HTMLDivElement | null) {
-  if (!row) return;
-  const wheel = (e: WheelEvent) => {
-    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || row.scrollWidth <= row.clientWidth) return;
-    e.preventDefault();
-    row.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? row.clientWidth : 1);
-  };
-  row.addEventListener('wheel', wheel, { passive: false });
-  return () => row.removeEventListener('wheel', wheel);
-}
-
 /** Where the stage's drawers open: over the whole game, as every other sheet does. */
 const drawerHost = (): Element => document.querySelector('.app') ?? document.body;
 
@@ -173,20 +166,19 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
   view: ReactNode;
   actions: Action[];
   editing: boolean;
+  /** Opens the choice of what a new stage starts from. */
+  add(): void;
 } {
   const hints = useHints(settings);
-  const touch = hints.mode === 'touch';
   /** The card in focus (its stage shows behind the menu), and the stage open in the editor. */
   const [focusId, setFocusId] = useState(stages.active);
   const [editId, setEditId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'new' | null>(null);
-  /**
-   * A panel beside the stage in place of the cards: every template to use or copy, or (for a new
-   * 3D stage) the 3D stages to start from.
-   */
-  const [panel, setPanel] = useState<'templates' | 'start' | null>(null);
-  const all = panel !== null;
-  const setAll = (on: boolean) => setPanel(on ? 'templates' : null);
+  /** Picking the 3D stage a new one starts from, beside the live stage. */
+  const [starting, setStarting] = useState(false);
+  /** Which stages the cards show; the player's own, unless the one in use is a template. */
+  const [kind, setKind] = useState<'mine' | 'templates'>(isBuiltIn(stages.active) ? 'templates' : 'mine');
+  const frame = useStageFrame();
   const [activeRow, setActiveRow] = useState<string | null>(null);
   const history = useRef<History>([]);
   /**
@@ -221,7 +213,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
     flushRef.current();
     setEditId(null);
     setDialog(null);
-    setAll(false);
+    setStarting(false);
     setFocusId(latest.current.active);
   }, [on]);
 
@@ -261,7 +253,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
     onChange({ active: def.id, mine: [...s.mine, def] });
     setFocusId(def.id);
     setEditId(def.id);
-    setAll(false);
+    setStarting(false);
     history.current = [];
   };
   /** A new stage, from what is to be behind the highway. */
@@ -270,7 +262,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
     // A new 3D stage starts from one of the 3D stages, picked in the panel beside the stage.
     if (kind === 'venue') {
       setFocusId(BUILT_IN[0].id);
-      return setPanel('start');
+      return setStarting(true);
     }
     if (kind === 'gradient') {
       const c = randomColors();
@@ -321,7 +313,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   /** The open stage menu: the stages it is for and where it opens; and stages waiting on a Delete to be confirmed. */
-  const [menu, setMenu] = useState<{ ids: string[]; at: { x: number; y: number } } | null>(null);
+  const [menu, setMenu] = useState<{ ids: string[]; at: { x: number; y: number } | null } | null>(null);
   const [deleting, setDeleting] = useState<string[] | null>(null);
   // Stages that are gone leave the selection too; leaving the tab clears it.
   useEffect(() => {
@@ -351,7 +343,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
   };
   /**
    * Opens the stage menu: for the selection when there is one (and the stage pressed is in it), else
-   * for that stage alone. Without a pointer it opens beside the stage's card.
+   * for that stage alone. Without a pointer it opens as a card in the middle of the screen.
    */
   const openMenu = (def: StageDef = shown, at?: { x: number; y: number }) => {
     let ids: string[];
@@ -360,12 +352,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
       ids = [def.id];
       if (selected.size) setSelected(new Set());
     }
-    if (!at) {
-      const card = document.querySelector(`.stage-card[data-stage="${CSS.escape(def.id)}"]`);
-      const r = card?.getBoundingClientRect();
-      at = r ? { x: r.left + r.width * 0.3, y: r.top + r.height * 0.4 } : { x: innerWidth / 2, y: innerHeight / 3 };
-    }
-    setMenu({ ids, at });
+    setMenu({ ids, at: at ?? null });
   };
   const askDelete = (ids: string[]) => {
     const mine = ids.filter((id) => !isBuiltIn(id));
@@ -400,10 +387,6 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
         ]
       : [];
 
-  const leaveAll = () => {
-    setAll(false);
-    setFocusId(latest.current.active);
-  };
   /** The stage editor drawer's own actions (its Done is the drawer's close). */
   const editorActions: Action[] = !editing
     ? []
@@ -423,7 +406,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
         { id: 'undo', label: 'Undo', icon: Undo2, ...keysOf('stages.undo'), bar: false, run: undo },
       ];
   const selecting = selected.size > 0;
-  const browsing = on && !dialog && !editing && !all && !menu && !deleting;
+  const browsing = on && !dialog && !editing && !starting && !menu && !deleting;
   // The keyboard's menu key and Shift+F10 open the menu too; Ctrl+A selects every stage of the player's.
   useEffect(() => {
     if (!browsing) return;
@@ -447,7 +430,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
         ...(selecting
           ? [{ id: 'clear', label: 'Clear selection', icon: X, kbd: 'Escape', sfx: 'back' as const, run: () => setSelected(new Set()) }]
           : []),
-        { id: 'new', label: 'New stage', icon: Plus, ...keysOf('stages.new'), primary: true, run: () => setDialog('new') },
+        { id: 'new-stage', label: 'New stage', icon: Plus, ...keysOf('stages.new'), bar: false, run: () => setDialog('new') },
         {
           id: 'edit',
           label: isBuiltIn(shown.id) ? 'Copy and customize' : 'Customize',
@@ -482,13 +465,10 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
         },
       ];
 
-  // The templates in view: the featured ones, and the one in use when it is another.
-  const templates = BUILT_IN.filter((d) => FEATURED.includes(d.id) || d.id === stages.active);
-  const card = (d: StageDef, info?: string) => (
+  const card = (d: StageDef) => (
     <StageCard
       key={d.id}
       def={d}
-      info={info}
       active={d.id === stages.active}
       focused={d.id === shown.id}
       selected={selected.has(d.id)}
@@ -542,83 +522,84 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
   };
   const menuTitle = (ids: string[]) => (ids.length > 1 ? `${ids.length} stages selected` : findStage(stages, ids[0]).name);
   const deletingNames = (deleting ?? []).map((id) => findStage(stages, id)).filter((d) => deleting?.includes(d.id));
-  const inUse = findStage(stages, stages.active);
   const view = (
     <div className={`stages ${editing ? 'is-editing' : ''}`}>
-      <div className="edit-head">
-        <h2 className="page-title">Pick a stage</h2>
-        <p className="head-count">{`${inUse.name} in use · press a stage to use it`}</p>
-      </div>
-      <div className="stages-body">
-        {editing ? (
-          <Editor
-            def={editing}
-            actions={editorActions}
-            onClose={close}
-            touch={touch}
-            activeRow={activeRow}
-            setActiveRow={setActiveRow}
-            onSave={save}
-            onUndo={undo}
-            canUndo={history.current.length > 0}
-            onDelete={() => remove([editing.id])}
-          />
-        ) : all ? (
-          <TemplatePanel
-            mode={panel === 'start' ? 'start' : 'browse'}
-            active={stages.active}
-            shown={shown.id}
-            onFocus={setFocusId}
-            onUse={(id) => {
-              if (panel === 'start') return create(findStage(stages, id));
-              equip(id);
-              setAll(false);
-              setFocusId(id);
-            }}
-            onCopy={(d) => create(d)}
-            onClose={leaveAll}
-          />
-        ) : (
-          <div className="stage-cards" ref={wheelSideways} data-nav-group="stage-cards">
-            <div className="card-group" role="listbox" aria-label="Your stages">
-              <span className="card-group-label">Your stages</span>
-              <div className="card-row">
-                {stages.mine.map((d) => card(d))}
-                <button type="button" className="stage-card new" onClick={() => setDialog('new')} onFocus={() => setFocusId(stages.active)}>
-                  <span className="stage-art" aria-hidden>
-                    <span className="mosaic blank dashed">
-                      <Plus strokeWidth={ICON_STROKE} />
-                    </span>
-                  </span>
-                  <span className="tile-text">
-                    <span className="tile-title stage-title">New stage</span>
-                    <span className="tile-meta stage-meta">
-                      {stages.mine.length ? 'A 3D stage, video, picture or colour' : 'Make your first stage'}
-                    </span>
-                  </span>
-                </button>
+      <h2 className="sr-only">Pick a stage</h2>
+      {editing ? (
+        <Editor
+          def={editing}
+          actions={editorActions}
+          onClose={close}
+          hints={hints}
+          activeRow={activeRow}
+          setActiveRow={setActiveRow}
+          onSave={save}
+          canUndo={history.current.length > 0}
+          onDelete={() => remove([editing.id])}
+        />
+      ) : starting ? (
+        <TemplatePanel
+          shown={shown.id}
+          onFocus={setFocusId}
+          hints={hints}
+          onUse={(id) => create(findStage(stages, id))}
+          onClose={() => {
+            setStarting(false);
+            setFocusId(latest.current.active);
+          }}
+        />
+      ) : (
+        <div className="panes">
+          {/* The live stage itself stands in this frame (the page's stage layer is laid under it). */}
+          <section className="stage-frame" ref={frame} aria-label="Highlighted stage">
+            <div className="stage-frame-text">
+              <div className="grow">
+                <FitTitle as="h3" className="stage-frame-name" title={shown.name} />
+                <p>{shown.id === stages.active ? 'In use' : stageInfo(shown)}</p>
               </div>
-            </div>
-            <div className="card-group" role="listbox" aria-label="Templates">
-              <span className="card-group-label">Templates</span>
-              <div className="card-row">
-                {templates.map((d) => card(d))}
-                <button type="button" className="stage-card new" onClick={() => setAll(true)} onFocus={() => setFocusId(stages.active)}>
-                  <span className="stage-art" aria-hidden>
-                    <span className="mosaic blank dashed">
-                      <LayoutGrid strokeWidth={ICON_STROKE} />
-                    </span>
-                  </span>
-                  <span className="tile-text">
-                    <span className="tile-title stage-title">All templates</span>
-                    <span className="tile-meta stage-meta">{BUILT_IN.length} to choose from</span>
-                  </span>
+              <button type="button" className="btn big white" data-action="edit" data-nav-skip onClick={() => customize(shown)}>
+                Customize
+                <Hint {...keysOf('stages.edit')} {...hints} />
+              </button>
+              {shown.id !== stages.active && (
+                <button type="button" className="btn big primary" data-nav-skip onClick={() => equip(shown.id)}>
+                  Use this stage
+                  <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />
                 </button>
-              </div>
+              )}
             </div>
-          </div>
-        )}
-      </div>
+          </section>
+          <section className="stage-side" aria-label="Pick a stage">
+            <div className="switch-row" role="group" aria-label="Which stages" data-nav-group="stage-kind">
+              {(['mine', 'templates'] as const).map((k) => (
+                <button key={k} type="button" className="switch-opt" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                  {k === 'mine' ? 'Your stages' : 'Templates'}
+                </button>
+              ))}
+            </div>
+            <div
+              className="stage-grid"
+              role="listbox"
+              aria-label={kind === 'mine' ? 'Your stages' : 'Templates'}
+              data-nav-group="stage-cards"
+            >
+              {(kind === 'mine' ? stages.mine : BUILT_IN).map(card)}
+              {kind === 'mine' && (
+                <button
+                  type="button"
+                  className="dashed-card"
+                  data-action="new-stage"
+                  data-autofocus={stages.mine.length ? undefined : ''}
+                  onClick={() => setDialog('new')}
+                >
+                  <span className="dashed-title">New stage</span>
+                  <Hint {...keysOf('stages.new')} {...hints} />
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
       {menu && !deleting && (
         <ContextMenu
           title={menuTitle(menu.ids)}
@@ -651,8 +632,9 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
                 )}{' '}
                 deleted with the videos and pictures only {deleting.length > 1 ? 'they use' : 'it uses'}. This cannot be undone.
               </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={keep}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={keep}>
                 Keep
+                <EscHint />
               </button>
               <button
                 type="button"
@@ -670,37 +652,53 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
           )}
         </Dialog>
       )}
-      {dialog === 'new' && (
-        <Dialog title="New stage" variant="card" className="new-stage-card" onClose={() => setDialog(null)} closeLabel="Cancel">
-          <div className="pause-card new-stage">
-            <h2 className="display new-stage-title">New stage</h2>
-            <p className="hint">What goes behind the highway? You can change anything later.</p>
-            <div className="start-grid">
-              {STARTS.map(({ kind, label, help, icon: Icon }, i) => (
+      {dialog === 'new' &&
+        createPortal(
+          <Dialog
+            title="New stage"
+            variant="page"
+            hints={hints}
+            onClose={() => setDialog(null)}
+            closeLabel="Back"
+            actions={STARTS.map(({ kind, label, icon }, i) => ({
+              id: `start-${kind}`,
+              label,
+              icon,
+              kbd: `Digit${i + 1}`,
+              bar: false,
+              run: () => void start(kind),
+            }))}
+          >
+            <h2 className="page-question">What goes behind the highway?</h2>
+            <div className="start-cards" data-nav-group="starts">
+              {STARTS.map(({ kind, label, help }, i) => (
                 <button
                   key={kind}
                   type="button"
-                  className={`start-option start-${kind}`}
+                  className={`start-card start-${kind} ${i === 0 ? 'first' : ''}`}
+                  data-action={`start-${kind}`}
                   data-autofocus={i === 0 ? '' : undefined}
                   onClick={() => void start(kind)}
                 >
-                  <span className="start-art" aria-hidden>
-                    <Icon strokeWidth={1.8} />
+                  <span className="start-picture" aria-hidden>
+                    {kind === 'venue' && <VenuePicture venue={BUILT_IN[0].venueId} />}
                   </span>
-                  <span className="tile-text">
-                    <span className="tile-title start-label">{label}</span>
-                    <span className="tile-meta start-help">{help}</span>
+                  <span className="start-name">
+                    {label}
+                    <Hint kbd={`Digit${i + 1}`} {...hints} />
                   </span>
+                  <span className="start-about">{help}</span>
                 </button>
               ))}
             </div>
-          </div>
-        </Dialog>
-      )}
+            <p className="pick-note">You can change anything later.</p>
+          </Dialog>,
+          drawerHost(),
+        )}
     </div>
   );
   // While a stage is edited or every template is shown, Esc steps back here, not out of the game.
-  return { view, actions, editing: !!editing || (on && all) };
+  return { view, actions, editing: !!editing || (on && starting), add: () => setDialog('new') };
 }
 
 /** A stage at a glance: its colours and darkness for a 3D stage, else its picture, video or colour. */
@@ -747,9 +745,50 @@ function Swatch({ def }: { def: StageDef }) {
   );
 }
 
+/** What a stage is, in a few words: a template by its look, the player's own by what it is made of. */
+const stageInfo = (def: StageDef) =>
+  TEMPLATE_INFO[def.id] ??
+  (def.backdrop.kind !== 'venue'
+    ? { video: 'My video', image: 'My picture', gradient: 'Colour' }[def.backdrop.kind]
+    : `3D stage${def.screens ? ', your video on its screens' : def.colors ? ', your colours' : ''}`);
+
+/**
+ * Lays the live stage behind the menus into a frame of the page for as long as the frame is on
+ * screen: the stage's layer follows the frame's place (see `.stage-host` in the styles).
+ */
+function useStageFrame() {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const root = document.documentElement;
+    const place = () => {
+      // Read without the screen's slide, which moves the frame but not its place.
+      let [x, y] = [0, 0];
+      for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) {
+        x += n.offsetLeft;
+        y += n.offsetTop;
+      }
+      y -= el.closest('.home-body')?.scrollTop ?? 0;
+      root.style.setProperty('--frame', `${y}px auto auto ${x}px`);
+      root.style.setProperty('--frame-w', `${el.offsetWidth}px`);
+      root.style.setProperty('--frame-h', `${el.offsetHeight}px`);
+    };
+    place();
+    const size = new ResizeObserver(place);
+    size.observe(el);
+    size.observe(document.body);
+    const body = el.closest('.home-body');
+    body?.addEventListener('scroll', place, { passive: true });
+    return () => {
+      size.disconnect();
+      body?.removeEventListener('scroll', place);
+    };
+  }, [el]);
+  return setEl;
+}
+
 function StageCard({
   def,
-  info,
   active,
   focused,
   selected,
@@ -758,8 +797,6 @@ function StageCard({
   onMenu,
 }: {
   def: StageDef;
-  /** What the stage is like, in place of its tags (the list of all templates). */
-  info?: string;
   active: boolean;
   focused: boolean;
   selected: boolean;
@@ -768,11 +805,6 @@ function StageCard({
   /** Its menu, at the pointer (a right-click, or a long press on a touchscreen). */
   onMenu(at: { x: number; y: number }): void;
 }) {
-  const b = def.backdrop;
-  const tags = [
-    b.kind !== 'venue' ? BACKDROP_LABEL[b.kind] : def.colors ? 'Own colours' : 'Changes with the show',
-    b.kind === 'venue' && def.screens ? 'Video on the screens' : null,
-  ].filter(Boolean);
   return (
     <button
       type="button"
@@ -797,15 +829,10 @@ function StageCard({
             <Check strokeWidth={3} />
           </span>
         )}
-        {active && (
-          <span className="stage-badge">
-            <Check strokeWidth={3} aria-hidden /> In use
-          </span>
-        )}
       </span>
-      <span className="tile-text">
-        <span className="tile-title stage-title">{def.name}</span>
-        <span className="tile-meta stage-meta">{info ?? tags.join(' · ')}</span>
+      <span className="stage-text">
+        <span className="stage-title">{def.name}</span>
+        <span className="stage-meta">{active ? 'In use' : stageInfo(def)}</span>
       </span>
     </button>
   );
@@ -816,16 +843,15 @@ interface EditorProps {
   /** The drawer's actions for the bar, and what closing it does. */
   actions: Action[];
   onClose(): void;
-  touch: boolean;
+  hints: ReturnType<typeof useHints>;
   activeRow: string | null;
   setActiveRow(id: string): void;
   onSave(def: StageDef): void;
-  onUndo(): void;
   canUndo: boolean;
   onDelete(): void;
 }
 
-function Editor({ def, actions, onClose, touch, activeRow, setActiveRow, onSave, onUndo, canUndo, onDelete }: EditorProps) {
+function Editor({ def, actions, onClose, hints, activeRow, setActiveRow, onSave, canUndo, onDelete }: EditorProps) {
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const picker = (label: string) => ({
     label,
@@ -893,7 +919,7 @@ function Editor({ def, actions, onClose, touch, activeRow, setActiveRow, onSave,
           : 'Fills the screen behind the highway. A library backup keeps it with the stage.',
       button: fileId ? 'Change' : 'Choose',
       run: () => chooseFile(b.kind as 'video' | 'image'),
-      note: <span className="pill">{fileId ? (fileName ?? '…') : 'None yet'}</span>,
+      note: fileId ? (fileName ?? '…') : 'None yet',
     });
   }
   if (!venue) backdropRows.push(slider('dim', 'Darken', 'Darkens the background so the notes in front of it stay easy to read.'));
@@ -931,7 +957,7 @@ function Editor({ def, actions, onClose, touch, activeRow, setActiveRow, onSave,
         ],
       },
       {
-        title: 'Colours and light',
+        title: 'Colours',
         colors: true,
         rows: [
           {
@@ -946,77 +972,82 @@ function Editor({ def, actions, onClose, touch, activeRow, setActiveRow, onSave,
             ],
             set: (v) => set({ colors: v === 'own' ? (def.colors ?? randomColors()) : null }),
           },
+        ],
+      },
+      {
+        title: 'Show',
+        rows: [
+          {
+            kind: 'choice',
+            id: 'show',
+            label: 'Show',
+            help: 'How much the lights move with the music.',
+            value: def.show,
+            options: SHOW_OPTIONS,
+            set: (v) => set({ show: v as StageDef['show'] }),
+          },
+        ],
+      },
+      {
+        title: 'Light',
+        rows: [
           slider(
             'venue',
             'Stage light',
             'How lit the stage, its screens and the sky are. All the way down is a black stage, with only the beams in the dark.',
             (v) => (v === 0 ? 'Black' : pct(v)),
           ),
-        ],
-      },
-      {
-        title: 'Screens',
-        rows: [
-          {
-            kind: 'choice',
-            id: 'screensMode',
-            label: 'Screens show',
-            help: 'Moonrise’s big round screen and the screens beside it: the show’s own pictures, or a video of yours.',
-            value: def.screens ? 'video' : 'show',
-            options: [
-              { value: 'show', label: 'The show' },
-              { value: 'video', label: 'My video' },
-            ],
-            set: (v) => (v === 'show' ? set({ screens: null }) : chooseScreens()),
-          },
-          ...(def.screens
-            ? ([
-                {
-                  kind: 'action',
-                  id: 'screensFile',
-                  label: 'Video',
-                  help: 'Plays silently on a loop on the stage’s screens. A library backup keeps it with the stage.',
-                  button: 'Change',
-                  run: chooseScreens,
-                  note: <span className="pill">{screensName ?? '…'}</span>,
-                },
-                {
-                  kind: 'choice',
-                  id: 'screensTurn',
-                  label: 'Turn',
-                  help: 'Turns the video on the screens, for one that shows on its side or upside down.',
-                  value: String(def.screensTurn),
-                  options: TURNS,
-                  set: (v) => set({ screensTurn: Number(v) }),
-                },
-                onOff('screensMirror', 'Mirror', 'Flips the video on the screens left to right.', def.screensMirror),
-              ] satisfies Row[])
-            : []),
+          slider('brightness', 'Brightness', 'How bright the whole picture is.'),
+          slider('haze', 'Haze', 'Fog in the air: more makes the beams stand out as rays.'),
+          slider('beams', 'Beams', 'How strong the moving beams are.'),
         ],
       },
     );
     if (more)
       sections.push(
         {
-          title: 'Light',
-          rows: [
-            slider('brightness', 'Brightness', 'How bright the whole picture is.'),
-            slider('haze', 'Haze', 'Fog in the air: more makes the beams stand out as rays.'),
-            slider('beams', 'Beams', 'How strong the moving beams are.'),
-          ],
-        },
-        {
-          title: 'Show',
+          title: 'Screens',
           rows: [
             {
               kind: 'choice',
-              id: 'show',
-              label: 'Show',
-              help: 'How much the lights move with the music.',
-              value: def.show,
-              options: SHOW_OPTIONS,
-              set: (v) => set({ show: v as StageDef['show'] }),
+              id: 'screensMode',
+              label: 'Screens show',
+              help: 'Moonrise’s big round screen and the screens beside it: the show’s own pictures, or a video of yours.',
+              value: def.screens ? 'video' : 'show',
+              options: [
+                { value: 'show', label: 'The show' },
+                { value: 'video', label: 'My video' },
+              ],
+              set: (v) => (v === 'show' ? set({ screens: null }) : chooseScreens()),
             },
+            ...(def.screens
+              ? ([
+                  {
+                    kind: 'action',
+                    id: 'screensFile',
+                    label: 'Video',
+                    help: 'Plays silently on a loop on the stage’s screens. A library backup keeps it with the stage.',
+                    button: 'Change',
+                    run: chooseScreens,
+                    note: screensName ?? '…',
+                  },
+                  {
+                    kind: 'choice',
+                    id: 'screensTurn',
+                    label: 'Turn the video',
+                    help: 'Turns the video on the screens, for one that shows on its side or upside down.',
+                    value: String(def.screensTurn),
+                    options: TURNS,
+                    set: (v) => set({ screensTurn: Number(v) }),
+                  },
+                  onOff('screensMirror', 'Mirror the video', 'Flips the video on the screens left to right.', def.screensMirror),
+                ] satisfies Row[])
+              : []),
+          ],
+        },
+        {
+          title: 'Effects',
+          rows: [
             onOff(
               'flashes',
               'Flashes',
@@ -1029,42 +1060,63 @@ function Editor({ def, actions, onClose, touch, activeRow, setActiveRow, onSave,
         },
       );
   }
-  const first = sections[0].rows[0];
   const help =
     sections.flatMap((sec) => sec.rows).find((r) => r.id === activeRow)?.help ??
-    'Every change shows on the stage behind and is kept as you make it. Point at a setting to see what it does.';
+    'Every change shows on the stage at once and is kept as you make it.';
+  const tool = (id: string) => actions.find((a) => a.id === id);
+  const headButton = (id: string, binding: string, disabled = false) => {
+    const a = tool(id);
+    return (
+      a && (
+        <button
+          type="button"
+          className="btn"
+          data-action={id}
+          data-nav-skip
+          data-sfx={a.sfx}
+          disabled={a.disabled || disabled}
+          onClick={() => a.run()}
+        >
+          {a.label}
+          <Hint {...keysOf(binding)} {...hints} />
+        </button>
+      )
+    );
+  };
   return createPortal(
-    <Dialog title={`Customize ${def.name}`} className="see-through stage-drawer" closeLabel="Done" onClose={onClose} actions={actions}>
-      {(closeDrawer) => (
-        <div className="sheet-body stage-sheet" data-nav-group="stage-editor">
-          <div className="stage-head">
-            <h2 className="display meta-heading">Customize</h2>
-            <p className="stage-help" aria-live="polite">
-              {help}
-            </p>
-          </div>
-          {sections.map((sec) => (
-            <section key={sec.title} className="set-section">
-              <h2 className="set-heading">{sec.title}</h2>
-              {sec.rows.map((row) => (
-                <RowView
-                  key={row.id}
-                  row={row}
-                  active={activeRow === row.id}
-                  first={row === first}
-                  touch={touch}
-                  onActive={() => setActiveRow(row.id)}
-                />
-              ))}
-              {sec.gradient && b.kind === 'gradient' && (
-                <>
-                  <ColorRow {...picker('Top')} value={b.from} onPick={(hex) => set({ backdrop: { ...b, from: hex } })} />
-                  <ColorRow {...picker('Bottom')} value={b.to} onPick={(hex) => set({ backdrop: { ...b, to: hex } })} />
-                </>
-              )}
-              {sec.colors && def.colors && (
-                <>
-                  {(['key', 'accent', 'wash'] as const).map((k) => (
+    <Dialog
+      title={def.name}
+      variant="page"
+      className="see-through stage-page"
+      hints={hints}
+      closeLabel="Done"
+      onClose={onClose}
+      actions={actions}
+      headEnd={
+        <>
+          {headButton('drop', 'stages.drop')}
+          {headButton('random', 'stages.random')}
+          {headButton('undo', 'stages.undo', !canUndo)}
+        </>
+      }
+    >
+      {(closeEditor) => (
+        <section className="pane light stage-edit" aria-label={`Customize ${def.name}`} data-nav-group="stage-editor">
+          <div className="stage-edit-rows">
+            {sections.map((sec) => (
+              <div key={sec.title} className="stage-edit-part">
+                {sec.rows.map((row) => (
+                  <EditRow key={row.id} row={row} active={activeRow === row.id} onActive={() => setActiveRow(row.id)} />
+                ))}
+                {sec.gradient && b.kind === 'gradient' && (
+                  <>
+                    <ColorRow {...picker('Top')} value={b.from} onPick={(hex) => set({ backdrop: { ...b, from: hex } })} />
+                    <ColorRow {...picker('Bottom')} value={b.to} onPick={(hex) => set({ backdrop: { ...b, to: hex } })} />
+                  </>
+                )}
+                {sec.colors &&
+                  def.colors &&
+                  (['key', 'accent', 'wash'] as const).map((k) => (
                     <ColorRow
                       key={k}
                       {...picker({ key: 'Beams', accent: 'Second beams', wash: 'Stage' }[k])}
@@ -1072,46 +1124,95 @@ function Editor({ def, actions, onClose, touch, activeRow, setActiveRow, onSave,
                       onPick={(hex) => set({ colors: { ...def.colors!, [k]: hex } })}
                     />
                   ))}
-                  <div className="stage-tools">
-                    <button type="button" className="btn small" onClick={() => set({ colors: randomColors() })}>
-                      <Dices strokeWidth={ICON_STROKE} aria-hidden /> Random colours
-                    </button>
-                  </div>
-                </>
+              </div>
+            ))}
+            {!venue && b.kind !== 'gradient' && !fileId && <p className="pane-note">Until you choose a file the background stays dark.</p>}
+            <div className="stage-edit-more">
+              {venue && (
+                <button type="button" className="btn" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+                  {more ? 'Fewer options' : 'More options'}
+                </button>
               )}
-            </section>
-          ))}
-          {venue && (
-            <button
-              type="button"
-              className={`btn small more-toggle ${more ? 'open' : ''}`}
-              aria-expanded={more}
-              onClick={() => setMore((m) => !m)}
-            >
-              <ChevronDown strokeWidth={ICON_STROKE} aria-hidden /> {more ? 'Fewer options' : 'More options'}
-            </button>
-          )}
-          {!venue && b.kind !== 'gradient' && !fileId && (
-            <p className="stage-note">
-              <ImageIcon strokeWidth={ICON_STROKE} aria-hidden /> Choose a file above: until then the background stays dark.
-            </p>
-          )}
-          <div className="stage-foot">
-            <div className="sheet-actions">
               <DeleteButton onDelete={onDelete} />
-              <button type="button" className="btn" disabled={!canUndo} onClick={onUndo}>
-                <Undo2 strokeWidth={ICON_STROKE} aria-hidden /> Undo
-              </button>
-              <button type="button" className="btn primary" data-sfx="back" onClick={closeDrawer}>
-                Done
-              </button>
             </div>
           </div>
-        </div>
+          <p className="stage-help" aria-live="polite">
+            {help}
+          </p>
+          {/* A stage is in use from the moment it is customized, and every change is kept: this only closes. */}
+          <button type="button" className="btn big primary" data-sfx="back" onClick={closeEditor}>
+            Use this stage
+            <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />
+          </button>
+        </section>
       )}
     </Dialog>,
     drawerHost(),
   );
+}
+
+/** One setting of the stage, drawn for the white pane: a name over its choices, a slider, a switch or a file. */
+function EditRow({ row, active, onActive }: { row: Row; active: boolean; onActive(): void }) {
+  const common = {
+    className: `edit-row edit-${row.kind} ${active ? 'active' : ''}`,
+    onFocus: onActive,
+    onPointerEnter: (e: ReactPointerEvent) => e.pointerType === 'mouse' && onActive(),
+  };
+  if (row.kind === 'text')
+    return (
+      <label {...common} className="field edit-row">
+        {row.label}
+        <input value={row.value} maxLength={32} spellCheck={false} onChange={(e) => row.set(e.target.value)} />
+      </label>
+    );
+  if (row.kind === 'slider')
+    return (
+      <label {...common}>
+        <span>{row.label}</span>
+        <input
+          type="range"
+          min={row.min}
+          max={row.max}
+          step={row.step}
+          value={row.value}
+          aria-valuetext={row.format(row.value)}
+          style={{ ['--p' as string]: (row.value - row.min) / (row.max - row.min) }}
+          onChange={(e) => row.set(Number(e.target.value))}
+        />
+        <span className="edit-value">{row.format(row.value)}</span>
+      </label>
+    );
+  if (row.kind === 'choice' && row.options === ON_OFF)
+    return (
+      <button
+        type="button"
+        {...common}
+        className={`${common.className} flip`}
+        role="switch"
+        aria-checked={row.value === 'on'}
+        onClick={() => row.set(row.value === 'on' ? 'off' : 'on')}
+      >
+        <span>{row.label}</span>
+        <span className={`switch ${row.value === 'on' ? 'on' : ''}`} aria-hidden />
+      </button>
+    );
+  if (row.kind === 'choice')
+    return (
+      <div {...common}>
+        <h2 className="pane-label">{row.label}</h2>
+        <Seg label={row.label} value={row.value} options={row.options} onPick={row.set} />
+      </div>
+    );
+  if (row.kind === 'action')
+    return (
+      <div {...common}>
+        <span className="edit-file">{row.note}</span>
+        <button type="button" className="btn" onClick={row.run}>
+          {row.button} {row.label.toLowerCase()}
+        </button>
+      </div>
+    );
+  return null;
 }
 
 /**
@@ -1194,76 +1295,47 @@ function DeleteButton({ onDelete }: { onDelete(): void }) {
 }
 
 /**
- * Every template beside the stage: a row each with its picture, name and what it is like. Pointing at
- * one (or moving to it) shows it on the stage; pressing it puts it in use; its copy button makes a
- * stage of the player's own from it.
+ * The 3D stages a new one can start from, beside the live stage: pointing at one (or moving to it)
+ * shows it there, pressing it makes a stage of the player's own from it.
  */
 function TemplatePanel({
-  mode,
-  active,
   shown,
+  hints,
   onFocus,
   onUse,
-  onCopy,
   onClose,
 }: {
-  /** `browse`: use a template or copy it; `start`: pick the 3D stage a new one starts from. */
-  mode: 'browse' | 'start';
-  active: string;
   shown: string;
+  hints: ReturnType<typeof useHints>;
   onFocus(id: string): void;
   onUse(id: string): void;
-  onCopy(d: StageDef): void;
   onClose(): void;
 }) {
-  const start = mode === 'start';
   return createPortal(
-    <Dialog title={start ? 'Pick a 3D stage' : 'Templates'} className="see-through stage-drawer" onClose={onClose}>
-      <div className="sheet-body template-panel" data-nav-group="templates">
-        <div>
-          <h2 className="display meta-heading">{start ? 'Pick a 3D stage' : 'Templates'}</h2>
-          <p className="hint">
-            {start
-              ? 'Pick a look: point at one to see it, press it to make it yours.'
-              : 'Use one as it is, or copy it to make it your own.'}
-          </p>
-        </div>
+    <Dialog title="Pick a 3D stage" variant="page" className="see-through stage-page" hints={hints} closeLabel="Back" onClose={onClose}>
+      <section className="pane light stage-edit" aria-label="3D stages" data-nav-group="templates">
+        <p className="pane-note">Point at a look to see it, press it to make it yours.</p>
         <ul className="template-list">
-          {BUILT_IN.map((d) => (
-            <li key={d.id} className={`template-row ${d.id === active ? 'active' : ''} ${d.id === shown ? 'shown' : ''}`}>
+          {BUILT_IN.map((d, i) => (
+            <li key={d.id} className={`template-row ${d.id === shown ? 'shown' : ''}`}>
               <button
                 type="button"
                 className="template-use"
-                data-autofocus={(start ? d.id === BUILT_IN[0].id : d.id === active) ? '' : undefined}
+                data-autofocus={i === 0 ? '' : undefined}
                 onFocus={() => onFocus(d.id)}
                 onPointerEnter={(e) => e.pointerType === 'mouse' && onFocus(d.id)}
                 onClick={() => onUse(d.id)}
               >
                 <Swatch def={d} />
                 <span className="template-text">
-                  <span className="stage-name">
-                    {d.name}
-                    {!start && d.id === active && <span className="pill ready">In use</span>}
-                  </span>
+                  <span className="stage-name">{d.name}</span>
                   <span className="stage-tags">{TEMPLATE_INFO[d.id]}</span>
                 </span>
               </button>
-              {!start && (
-                <button
-                  type="button"
-                  className="template-copy"
-                  aria-label={`Copy ${d.name} and customize it`}
-                  title="Copy and customize"
-                  onFocus={() => onFocus(d.id)}
-                  onClick={() => onCopy(d)}
-                >
-                  <Copy strokeWidth={ICON_STROKE} aria-hidden />
-                </button>
-              )}
             </li>
           ))}
         </ul>
-      </div>
+      </section>
     </Dialog>,
     drawerHost(),
   );

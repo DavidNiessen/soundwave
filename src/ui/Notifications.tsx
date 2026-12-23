@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { Check, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { playSfx, type Sfx } from '../audio/sfx';
 import type { Settings } from '../game/settings';
@@ -10,27 +10,33 @@ import { Hint, useHints } from './actions';
 import { ICON_STROKE } from './icons';
 import { dismiss, dismissNewest, hold, onRaised, snapshot, subscribe, type Tone } from './notify';
 
-const LOOK: Record<Tone, { icon: LucideIcon; label: string; sfx: Sfx; pulse: MenuPulse | null }> = {
-  error: { icon: CircleX, label: 'Error', sfx: 'error', pulse: 'error' },
-  warning: { icon: TriangleAlert, label: 'Note', sfx: 'back', pulse: 'back' },
-  success: { icon: CircleCheck, label: 'Done', sfx: 'toggle-on', pulse: 'select' },
-  info: { icon: Info, label: 'For your information', sfx: 'move', pulse: null },
+const LOOK: Record<Tone, { label: string; icon: LucideIcon; sfx: Sfx; pulse: MenuPulse | null }> = {
+  error: { label: 'Error', icon: X, sfx: 'error', pulse: 'error' },
+  warning: { label: 'Note', icon: TriangleAlert, sfx: 'back', pulse: 'back' },
+  success: { label: 'Done', icon: Check, sfx: 'toggle-on', pulse: 'select' },
+  info: { label: 'For your information', icon: Info, sfx: 'move', pulse: null },
 };
 
 /** How long the unfolded stack waits after the pointer leaves it before it folds again. */
 const FOLD_DELAY_MS = 350;
 
 /**
- * Where notifications stand: `bar` above the action bar at the foot of the menus (at the top on a
- * phone, where the foot holds the setlist and the thumbs), `top` along the top edge while a song or
- * a replay plays, clear of the highway and the score.
+ * Where notifications stand: `menu` at the top right under the head of the menus, each in full,
+ * `song` along the top edge while a song or a replay plays, clear of the highway and the score.
  */
-export type NotificationPlace = 'bar' | 'top';
+export type NotificationPlace = 'menu' | 'song';
+
+/** A message as a headline and what follows it: at its first full stop or colon. */
+function parts(text: string): [string, string?] {
+  const m = /^(.+?)(?:: |\. )(.+)$/s.exec(text);
+  if (!m) return [text.replace(/\.$/, '')];
+  return [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)];
+}
 
 /**
- * The notifications on screen. Folded, only the newest is read and the older ones show as edges
- * behind it, so the stack covers no more of the screen than one; the pointer resting on it unfolds
- * it (newest nearest the edge it stands at) and holds every clock, as does the window out of sight.
+ * The notifications on screen, newest first. During a song the stack is folded: only the newest is
+ * read and the older ones show as edges behind it, so it covers no more than one; the pointer
+ * resting on it unfolds it. The pointer also holds every clock, as does the window out of sight.
  * Pressing one dismisses it; the Dismiss a notification shortcut (Z by default) dismisses the
  * newest, bringing the next forward.
  */
@@ -120,27 +126,30 @@ export function Notifications({
   const said = (list: typeof items) =>
     list
       .filter((n) => !n.leaving)
-      .map((n) => n.text)
+      .map((n) => (n.mark ? `${n.mark}. ${n.text}` : n.text))
       .join(' ');
 
   const card = (n: (typeof items)[number]) => {
     const look = LOOK[n.tone];
-    const Icon = look.icon;
+    const [head, rest] = parts(n.text);
     const d = depth(n.id);
     return (
       <button
         key={`${n.id}:${n.shown}`}
         type="button"
-        className={`notice ${n.tone}${n.leaving ? ' leaving' : ''}${n.shown > 1 ? ' again' : ''}${d > 0 ? ' behind' : ''}`}
-        style={{ '--life': `${n.life}ms`, '--depth': d } as CSSProperties}
+        className={`notice ${n.tone}${n.mark ? ' marked' : ''}${n.mark === '1st' ? ' first' : ''}${n.leaving ? ' leaving' : ''}${n.shown > 1 ? ' again' : ''}${d > 0 ? ' behind' : ''}`}
+        style={{ '--depth': d } as CSSProperties}
         data-sfx="none"
-        aria-label={`${look.label}: ${n.text}${n.count > 1 ? ` (${n.count} times)` : ''}. Dismiss.`}
+        aria-label={`${n.mark ?? look.label}: ${n.text}${n.count > 1 ? ` (${n.count} times)` : ''}. Dismiss.`}
         onClick={() => dismiss(n.id)}
       >
         <span className="notice-icon" aria-hidden>
-          <Icon strokeWidth={ICON_STROKE} />
+          {n.mark ?? <look.icon strokeWidth={2.4} />}
         </span>
-        <span className="notice-text">{n.text}</span>
+        <span className="notice-text">
+          <b>{head}</b>
+          {rest && <span>{rest}</span>}
+        </span>
         {n.count > 1 && (
           <span className="notice-count" aria-hidden>
             ×{n.count}
@@ -149,14 +158,13 @@ export function Notifications({
         <span className="notice-close" aria-hidden>
           {showsHint && n.id === newest ? <Hint {...keys} {...hints} /> : <X strokeWidth={ICON_STROKE} />}
         </span>
-        <span className="notice-life" aria-hidden />
       </button>
     );
   };
 
   return (
     <div
-      className={`notices at-${place}${held ? ' held' : ' folded'}`}
+      className={`notices at-${place}${held ? ' held' : place === 'song' ? ' folded' : ''}`}
       data-nav-skip
       role="region"
       aria-label="Notifications"

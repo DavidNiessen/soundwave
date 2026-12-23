@@ -1,50 +1,27 @@
 import type { Chart } from '../chart/types';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Highway } from '../render/Highway';
-import { StageView } from '../render/stage/StageView';
+import type { StageView } from '../render/stage/StageView';
+import { keepSongStage, songStageWaits, takeSongStage } from '../render/stage/songStage';
 import type { Avatars } from '../render/stage/Stage';
 import type { RingPlace, RingSeat } from '../render/aurora/ring';
-import { resolveGraphics } from './graphics';
+import { FramePace } from './framePace';
+import { resolveGraphics, type GraphicsSettings } from './graphics';
 import { GameSession, PHRASE_REWARD, type Results } from './GameSession';
 import { ReplayPlayback, ReplayRecorder, replayResults, showdownMarks, type ReplayInputs, type ShowdownMarks } from './replay';
-import { feedbackFor, ShowPulse } from './showPulse';
+import { feedbackFor, ShowPulse, type Beat } from './showPulse';
 import { FINALE_SECONDS, REPLAY_START } from './timing';
 import { BufferAnalyser } from '../audio/bufferAnalyser';
 import { LightShow } from '../input/lightbar';
 import { Rumbler } from '../input/rumble';
-import { barsLeft, findBreaks, highwayAway, interludes, type Break } from './breaks';
+import { findBreaks, highwayAway, interludes, type Break } from './breaks';
+import { HudWriter, reducedMotion, type HudRefs } from './hudWriter';
 import { GamepadInput, KeyboardInput, TouchInput, type InputHandlers } from './input';
-import { WINDOWS } from './judge';
-import { GOLD_STARS, MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from './scoring';
+import { MAX_MULTIPLIER, multiplierFor } from './scoring';
 import { highwaySpeed, type Settings } from './settings';
 import { DRAIN_RULE } from '../net/protocol';
 import { stageVenue } from './stages';
 import type { VenueId } from '../render/venues/catalog';
-
-export interface HudRefs {
-  score: HTMLElement;
-  multiplier: HTMLElement;
-  /** The five stars' container; each child is one star. */
-  stars: HTMLElement;
-  /** The song's timeline (takes --song-p and --segments) and the time left beside it. */
-  timeline: HTMLElement;
-  remaining: HTMLElement;
-  /** The tag that says how the last note was hit, the word on it, and the streak above it. */
-  feedback: HTMLElement;
-  feedbackWord: HTMLElement;
-  feedbackStreak: HTMLElement;
-  root: HTMLElement;
-  /** One label per lane, positioned under its strike pad. */
-  keys: HTMLElement[];
-  /** The layer that takes touches for the lanes. */
-  touchLayer: HTMLElement;
-  /** The overdrive meter, which is also the button that starts overdrive. */
-  overdriveButton: HTMLElement;
-  /** Countdown shown during long breaks: the root, its number and its ring. */
-  breakTimer: HTMLElement;
-  breakNumber: HTMLElement;
-  breakRing: SVGCircleElement;
-}
 
 /** Something playing together does to a run for a while (see PlayController.effects). */
 interface Effect {
@@ -102,6 +79,10 @@ export class PlayController {
   /** Called after every frame is drawn, with its song time: a video takes the highway's picture then. */
   onFrame: ((t: number) => void) | null = null;
   private readonly highway: Highway;
+  /** Watches the highway's own frames, and has the stage step back when they come late. */
+  private readonly pace = new FramePace();
+  /** Writes the run onto the HUD's elements. */
+  private readonly hudWriter: HudWriter;
   /** How loud the song is in the bass, middle and treble: for the highway's glow and the stage. */
   private readonly show: ShowPulse;
   /**
@@ -125,27 +106,10 @@ export class PlayController {
   private readonly light: LightShow | null;
   private raf = 0;
   private phase: PlayPhase = 'countdown';
-  /** When the latest beat landed (performance.now ms), for the highway's swell of light. */
-  private hudCache = {
-    score: -1,
-    mult: -1,
-    streak: -1,
-    od: -1,
-    stars: -1,
-    starP: -1,
-    odActive: false,
-    breakSec: -1,
-    songP: -1,
-    left: -1,
-    scoreLen: -1,
-  };
-  private readonly breaks: Break[];
   /** The long breaks, during which the highway leaves the screen (see breaks.highwayAway). */
   private readonly interludes: Break[];
   /** How far the highway is gone now (0..1), for a video to lay it with the same alpha. */
   away = 0;
-  /** A beat fell in the frame being drawn, and how much bass there is right now (0..1). */
-  private feedbackTimer = 0;
   private disposed = false;
   private lastCount = -1;
   /** Song time the run starts at (0 unless a chart is test-played from the middle of the song). */
@@ -261,6 +225,7 @@ export class PlayController {
     engine.onEnded = () => this.finish();
 
     this.show = new ShowPulse(chart);
+    this.hudWriter = new HudWriter(hud, chart, this.show.barTimes);
     if (replay) {
       this.playback = new ReplayPlayback(chart, replay);
       this.session = this.playback.session;
@@ -273,8 +238,7 @@ export class PlayController {
     if (import.meta.env.DEV) (window as unknown as { __play?: PlayController }).__play = this;
     this.highway = new Highway(highwayCanvas, chart);
     this.highway.speed = highwaySpeed(settings.trackSpeed);
-    this.breaks = findBreaks(chart);
-    this.interludes = interludes(this.breaks);
+    this.interludes = interludes(findBreaks(chart));
     this.show.meter.setAnalyser(engine.analyser);
     this.graphicsKey = JSON.stringify(resolveGraphics(settings.graphics));
     const stageDrawn = stageHost ? new Promise<void>((resolve) => (this.stageSettled = resolve)) : Promise.resolve();
@@ -283,11 +247,14 @@ export class PlayController {
     if (stageHost) {
       // Built once the highway is ready to draw: both compile their shaders in the same GPU process,
       // and the highway, which the player needs first, should not queue behind the stage's.
-      void this.highway.ready.then(() => {
+      // One that waits from before the song has nothing left to compile: it is there at once.
+      const build = () => {
         if (this.disposed) return;
         this.stageHost = stageHost;
         this.buildStage();
-      });
+      };
+      if (songStageWaits(JSON.parse(this.graphicsKey), this.venue)) build();
+      else void this.highway.ready.then(build);
     }
 
     const padBindings = chart.lanes === 5 ? settings.pad5 : settings.pad4;
@@ -297,9 +264,10 @@ export class PlayController {
     this.wire();
 
     // The canvas changes size with the window and when the touch pads take the bottom of the screen.
-    this.drawTimeline();
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(highwayCanvas);
+    // The text size can be changed over a paused song, and the deck's card with it.
+    this.observer.observe(hud.dial.parentElement!);
     window.addEventListener('resize', this.resize);
     this.placeKeys();
     if (this.playback) return;
@@ -360,7 +328,10 @@ export class PlayController {
     this.highway.attach(this.session);
     this.unwire = this.session.on((e) => {
       const fb = feedbackFor(e);
-      if (fb) this.flashFeedback(fb.text, fb.kind, fb.delta);
+      if (fb) {
+        this.lastFeedback = { text: fb.text, kind: fb.kind, at: this.clock };
+        this.hudWriter.feedback(fb.text, fb.kind, fb.delta);
+      }
       if (e.type === 'hit') {
         this.rumble.hit(e.lane, e.grade);
         if (chart.notes[e.noteIndex].dur > 0) this.rumble.sustainStart(e.lane);
@@ -383,24 +354,7 @@ export class PlayController {
   private readonly resize = () => {
     this.highway.resize();
     this.placeKeys();
-    this.fitScore();
   };
-
-  /**
-   * Sets the score smaller when it would not fit beside its label in the panel (a long score, a
-   * small window): measured when it gains a digit and when the window changes size.
-   */
-  private fitScore() {
-    const el = this.hud.score;
-    const panel = el.parentElement;
-    const label = panel?.querySelector('.hud-part');
-    if (!panel || !label) return;
-    el.style.removeProperty('--fit');
-    const edge = panel.getBoundingClientRect().right - parseFloat(getComputedStyle(panel).paddingRight);
-    const room = edge - label.getBoundingClientRect().right - parseFloat(getComputedStyle(panel).columnGap || '0');
-    const width = el.getBoundingClientRect().width;
-    if (room > 0 && width > room) el.style.setProperty('--fit', (room / width).toFixed(3));
-  }
 
   private readonly overdrivePress = (e: Event) => {
     e.preventDefault();
@@ -480,7 +434,7 @@ export class PlayController {
     this.effects = this.effects.filter((e) => e.state !== 2);
     this.highway.fog = this.effects.some((e) => e.state === 1 && e.kind === 'fog') ? 1 : 0;
     // The dial shows a Drain holding the multiplier down (see .hud.drained).
-    this.hud.root.classList.toggle('drained', this.ruleNow !== 0);
+    this.hudWriter.drained(this.ruleNow !== 0);
   }
 
   /** Records the multiplier's rule at song time `at`, if it changed. */
@@ -515,18 +469,23 @@ export class PlayController {
     this.resize();
   }
 
-  /** The timeline's shape (see timelineShape). */
-  private drawTimeline() {
-    const shape = timelineShape(this.chart);
-    if (shape) this.hud.timeline.style.setProperty('--segments', shape);
-  }
-
   /** Puts the lane labels on the deck under their lanes and tells the HUD where the highway is. */
   private placeKeys() {
     const pos = this.highway.padScreenPositions();
     if (!pos.length) return;
-    // The labels stand at the foot of the screen; the dial sits between them and the strike line.
-    const foot = this.highway.footRow(Math.max(24, Math.min(46, window.innerHeight * 0.034)));
+    // The labels stand just past the strike line; the multiplier has the deck's foot below them. Its
+    // card grows with the text and the row with the window, so the row is lifted where they would
+    // meet, and where the strike line leaves no room for that the card is made smaller.
+    const deck = this.hud.dial.parentElement!;
+    const cap = this.hud.keys[0]?.offsetHeight ?? 0;
+    const below = this.hud.root.clientHeight - deck.offsetTop - deck.offsetHeight;
+    const clear = cap * 0.75; // from the row's middle down to the card: half a key and a gap
+    const usual = Math.max(84, Math.min(170, window.innerHeight * 0.142));
+    const foot = this.highway.footRow(cap ? Math.max(usual, below + deck.offsetHeight + clear) : usual);
+    // By touch there are no labels, and the card stands in the column at the side.
+    const room = this.hud.root.clientHeight - foot[0].y - clear - below;
+    const fit = cap && deck.offsetHeight ? Math.max(0.6, Math.min(1, room / deck.offsetHeight)) : 1;
+    deck.style.setProperty('--deck-fit', fit.toFixed(3));
     foot.forEach((p, i) => {
       const key = this.hud.keys[i];
       if (key) key.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
@@ -534,13 +493,7 @@ export class PlayController {
     const first = pos[0];
     const last = pos[pos.length - 1];
     const laneW = pos.length > 1 ? (last.x - first.x) / (pos.length - 1) : 90;
-    // On the play screen itself, so the highway canvas can read them as well as the HUD.
-    const root = (this.hud.root.parentElement ?? this.hud.root).style;
-    root.setProperty('--hw-x', `${((first.x + last.x) / 2).toFixed(1)}px`);
-    root.setProperty('--hw-y', `${first.y.toFixed(1)}px`);
-    root.setProperty('--hw-foot', `${(foot[0]?.y ?? first.y + 120).toFixed(1)}px`);
-    root.setProperty('--lane-w', `${laneW.toFixed(1)}px`);
-    root.setProperty('--hw-w', `${(laneW * pos.length).toFixed(1)}px`);
+    this.hudWriter.place({ x: (first.x + last.x) / 2, y: first.y, laneW, width: laneW * pos.length });
   }
 
   /**
@@ -569,13 +522,12 @@ export class PlayController {
   private buildStage() {
     const pending = this.stage !== this.shownStage ? this.stage : null;
     pending?.dispose();
-    const stage = new StageView(this.stageHost!, JSON.parse(this.graphicsKey), {
-      mode: 'play',
+    const stage = takeSongStage(this.stageHost!, JSON.parse(this.graphicsKey), this.venue, {
       part: this.chart.part,
-      venue: this.venue,
       avatars: this.avatars,
       ring: this.ring,
     });
+    this.pace.reset();
     if (this.places) stage.setPlaces(this.places);
     if (this.isFrozen) stage.setRate('frozen');
     this.stage = stage;
@@ -708,10 +660,7 @@ export class PlayController {
     this.wire();
     this.highway.reset();
     this.show.from(at);
-    this.hud.feedback.classList.remove('pop');
-    // Everything on the HUD is drawn afresh for the new session.
-    for (const k of Object.keys(this.hudCache) as (keyof typeof this.hudCache)[]) if (k !== 'odActive') this.hudCache[k] = -1;
-    this.hudCache.odActive = !this.session.overdriveActive;
+    this.hudWriter.reset(this.session.overdriveActive);
     return at;
   }
 
@@ -732,8 +681,7 @@ export class PlayController {
     const first = pos[0];
     const last = pos[pos.length - 1];
     const laneW = pos.length > 1 ? (last.x - first.x) / (pos.length - 1) : 90;
-    const foot = this.highway.footRow(Math.max(24, Math.min(46, window.innerHeight * 0.034)));
-    return { x: (first.x + last.x) / 2, y: first.y, foot: foot[0]?.y ?? first.y + 120, width: laneW * pos.length };
+    return { x: (first.x + last.x) / 2, y: first.y, width: laneW * pos.length };
   }
 
   /** A replay's playback speed (1 = as played). The song's pitch follows it. */
@@ -756,6 +704,11 @@ export class PlayController {
     this.onFinish(inputs ? replayResults(this.chart, inputs) : this.session.results(), inputs);
   }
 
+  /** Whether the stage may be drawn smaller to keep the highway smooth (Settings, Dynamic resolution). */
+  private get yields() {
+    return (JSON.parse(this.graphicsKey) as GraphicsSettings).dynamicResolution;
+  }
+
   private loop = () => {
     if (this.disposed || this.frames) return;
     this.raf = requestAnimationFrame(this.loop);
@@ -765,8 +718,10 @@ export class PlayController {
       this.frozenFrame = now;
     }
     const t = this.now();
-    const f = this.advance(t, performance.now());
+    const now = performance.now();
+    const f = this.advance(t, now);
     const stage = this.stage;
+    if (stage && !this.frozen && this.yields && this.pace.frame(now)) stage.relief(this.pace.level);
     if (stage && f.stage) {
       if (f.beat !== 'none') stage.beat(f.beat);
       stage.input(f.stage);
@@ -785,7 +740,7 @@ export class PlayController {
     // An interlude: the highway leaves, and the deck's controls with it (see .hud.interlude).
     const away = this.phase === 'playing' || this.phase === 'paused' ? highwayAway(t, this.interludes) : 0;
     if (away !== this.away) {
-      if (away > 0.5 !== this.away > 0.5) this.hud.root.classList.toggle('interlude', away > 0.5);
+      if (away > 0.5 !== this.away > 0.5) this.hudWriter.interlude(away > 0.5);
       this.away = away;
     }
     this.highway.away = away;
@@ -874,129 +829,15 @@ export class PlayController {
     return this.bands;
   }
 
-  /**
-   * Shows how the last note went on the tag beside the strike line. `delta` (seconds, negative =
-   * early) moves the bar in the tag's little target above or below its middle.
-   */
-  private flashFeedback(text: string, kind: string, delta?: number) {
-    this.lastFeedback = { text, kind, at: this.clock };
-    const el = this.hud.feedback;
-    this.hud.feedbackWord.textContent = text;
-    el.dataset.kind = kind;
-    if (delta === undefined) delete el.dataset.timing;
-    else {
-      // A perfect hit sits dead centre. Anything else is shown clearly off it, further the later or
-      // earlier it was, so early and late can be told apart at a glance.
-      const on = kind === 'perfect';
-      el.dataset.timing = on ? 'on' : delta < 0 ? 'early' : 'late';
-      const off = on ? 0 : Math.sign(delta || 1) * Math.min(1, 0.45 + 0.55 * (Math.abs(delta) / WINDOWS.good));
-      el.style.setProperty('--off', off.toFixed(2));
-    }
-    el.classList.remove('pop');
-    void el.offsetWidth;
-    el.classList.add('pop');
-    clearTimeout(this.feedbackTimer);
-    this.feedbackTimer = window.setTimeout(() => el.classList.remove('pop'), 1150);
-  }
-
-  private updateHud(t: number, beat: 'none' | 'beat' | 'downbeat' = 'none') {
-    const s = this.session;
-    const c = this.hudCache;
-    const score = Math.round(s.score);
-    if (score !== c.score) {
-      const text = score.toLocaleString();
-      this.hud.score.textContent = text;
-      if (text.length !== c.scoreLen) {
-        c.scoreLen = text.length;
-        this.fitScore();
-      }
-    }
-    const mult = s.multiplier;
-    if (mult !== c.mult) {
-      this.hud.multiplier.textContent = `×${mult}`;
-      // The dial's colour follows the streak's own step; overdrive recolours it (see .hud.overdrive).
-      this.hud.multiplier.dataset.level = String(multiplierFor(s.streak));
-    }
-    if (s.streak !== c.streak) {
-      // The dial's ring: how far the streak is toward the next multiplier step (full at the top one).
-      const top = multiplierFor(s.streak) >= MAX_MULTIPLIER;
-      this.hud.root.style.setProperty('--streak-p', top ? '1' : ((s.streak % STREAK_PER_MULTIPLIER) / STREAK_PER_MULTIPLIER).toFixed(2));
-      // The streak stands above the tag once it is worth showing, and burns at the top multiplier.
-      this.hud.feedbackStreak.textContent = s.streak >= 5 ? String(s.streak) : '';
-      this.hud.feedbackStreak.toggleAttribute('data-hot', top);
-    }
-    const od = Math.round(s.overdrive * 100);
-    if (od !== c.od) {
-      // (--od itself is the overdrive colour.)
-      this.hud.root.style.setProperty('--od-level', (od / 100).toFixed(2));
-      this.hud.root.classList.toggle('od-ready', od >= 25 && !s.overdriveActive);
-      // In a Showdown the meter is the Strike's charge too: a quarter of it is a Strike ready.
-      this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
-    }
-    if (s.overdriveActive !== c.odActive) {
-      this.hud.root.classList.toggle('overdrive', s.overdriveActive);
-      this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
-    }
-    const stars = s.progressStars;
-    if (stars !== c.stars) {
-      this.hud.stars.dataset.count = String(stars);
-      Array.from(this.hud.stars.children).forEach((el, i) => {
-        (el as HTMLElement).dataset.state = stars >= GOLD_STARS ? 'gold' : i < stars ? 'on' : i === stars ? 'next' : 'off';
-      });
-    }
-    const starP = Math.round(s.nextStarProgress * 50) / 50;
-    if (starP !== c.starP) this.hud.stars.style.setProperty('--star-p', String(starP));
-    const songP = Math.round(Math.max(0, Math.min(1, t / this.chart.duration)) * 1000) / 1000;
-    if (songP !== c.songP) this.hud.timeline.style.setProperty('--song-p', String(songP));
-    const left = Math.max(0, Math.ceil(this.chart.duration - Math.max(0, t)));
-    if (left !== c.left) this.hud.remaining.textContent = `-${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    this.updateBreak(t, beat);
-    Object.assign(c, { score, mult, streak: s.streak, od, stars, starP, odActive: s.overdriveActive, songP, left });
-  }
-
-  /**
-   * The break countdown: bars left until the next note, with a ring that drains until the note is
-   * due. It holds still; on every beat its ring breathes a little, the same each time; on every bar line the new number rolls up into place
-   * as the old one rolls away, and a ripple runs out from the ring. It takes its last two beats to
-   * leave, gone just before the notes kick in.
-   */
-  private updateBreak(t: number, beat: 'none' | 'beat' | 'downbeat') {
-    const b = this.phase === 'playing' || this.phase === 'paused' ? this.breaks.find((x) => t >= x.from && t < x.to) : undefined;
-    const el = this.hud.breakTimer;
-    const c = this.hudCache;
-    if (!b) {
-      if (c.breakSec !== -1) {
-        el.classList.remove('on', 'final', 'leaving');
-        c.breakSec = -1;
-      }
-      return;
-    }
-    this.hud.breakRing.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, (b.to - t) / (b.to - b.from))));
-    // The last two beats of the countdown are spent going, within reason.
-    const fade = Math.max(0.7, Math.min(1.5, this.chart.secondsPerBeat * 2));
-    const leaving = t >= b.to - fade;
-    if (leaving && !el.classList.contains('leaving')) el.style.setProperty('--break-fade', `${fade.toFixed(2)}s`);
-    el.classList.toggle('leaving', leaving);
-    const moving = !leaving && !reducedMotion();
-    // Without a bar grid, fall back to seconds.
-    const bars = this.show.barTimes.length > 1 ? barsLeft(t, b.next, this.show.barTimes) : Math.max(1, Math.ceil(b.next - t));
-    if (bars === c.breakSec) {
-      if (beat !== 'none' && moving) breakBeat(this.hud.breakRing);
-      return;
-    }
-    const first = c.breakSec === -1;
-    const was = this.hud.breakNumber.textContent ?? '';
-    c.breakSec = bars;
-    this.hud.breakNumber.textContent = String(bars);
-    el.classList.add('on');
-    el.classList.toggle('final', bars <= 1);
-    if (!first && moving) breakBar(el, this.hud.breakNumber, this.hud.breakRing, was);
+  private updateHud(t: number, beat: Beat) {
+    const inSong = this.phase === 'playing' || this.phase === 'paused';
+    this.hudWriter.update(this.session, t, beat, { countdown: inSong, strike: !!this.strike });
   }
 
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
-    clearTimeout(this.feedbackTimer);
+    this.hudWriter.dispose();
     window.removeEventListener('resize', this.resize);
     this.observer.disconnect();
     this.hud.overdriveButton.removeEventListener('pointerdown', this.overdrivePress);
@@ -1009,109 +850,9 @@ export class PlayController {
     this.engine.stop();
     this.engine.onEnded = null;
     this.highway.dispose();
-    this.stage?.dispose();
-    this.shownStage?.dispose();
+    if (this.shownStage !== this.stage) this.shownStage?.dispose();
+    // The next song plays on the same stage (one that has made a video frame by frame no longer runs by itself).
+    if (this.stage && !this.frames) keepSongStage(this.stage, JSON.parse(this.graphicsKey), this.venue);
+    else this.stage?.dispose();
   }
-}
-
-/**
- * A song's timeline as a CSS mask: thick where there are notes to play, a thin line through every
- * longer stretch without any (the intro, a break, the fade-out). Null for a song of no length.
- */
-export function timelineShape(chart: Chart, length = chart.duration): string | null {
-  const d = length;
-  if (!(d > 0)) return null;
-  const min = Math.max(4, d * 0.02);
-  const pct = (t: number) => `${((Math.min(d, Math.max(0, t)) / d) * 100).toFixed(2)}%`;
-  let css = 'linear-gradient(to right';
-  let free = 0;
-  let from = 0;
-  const quiet = (a: number, b: number) => {
-    if (b - a < min) return;
-    css += `, #000 ${pct(from)} ${pct(a)}, transparent ${pct(a)} ${pct(b)}`;
-    from = b;
-  };
-  for (const n of chart.notes) {
-    quiet(free, n.t);
-    free = Math.max(free, n.t + n.dur);
-  }
-  quiet(free, d);
-  return `${css}, #000 ${pct(from)} 100%)`;
-}
-
-function reducedMotion(): boolean {
-  const m = document.documentElement.dataset.motion;
-  return m === 'reduced' || (m !== 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-}
-
-/**
- * A beat in a break: the ring breathes out a little and brightens, then eases back. The same on
- * every beat, loud or quiet, and on the ring alone (`scale`, apart from the ring's own turn), so it
- * never pulls at the timer's place or its number.
- */
-function breakBeat(fill: SVGCircleElement) {
-  fill.ownerSVGElement?.animate(
-    [
-      { scale: 1, opacity: 1 },
-      { scale: 1.03, opacity: 1, offset: 0.18 },
-      { scale: 1, opacity: 1 },
-    ],
-    { duration: 480, easing: 'cubic-bezier(0.25, 0.6, 0.35, 1)' },
-  );
-  fill.animate(
-    [
-      { filter: 'drop-shadow(0 0 8px currentColor) brightness(1)' },
-      { filter: 'drop-shadow(0 0 14px currentColor) brightness(1.25)', offset: 0.18 },
-      { filter: 'drop-shadow(0 0 8px currentColor) brightness(1)' },
-    ],
-    { duration: 480, easing: 'ease-out' },
-  );
-}
-
-/**
- * A bar line in a break: like a counter, the old number rolls up out of the ring's window as the
- * new one rolls up in after it (together, one number's height apart, so they never overlap); the
- * ring lights up and a thin ripple runs out from it.
- */
-function breakBar(timer: HTMLElement, num: HTMLElement, fill: SVGCircleElement, was: string) {
-  // Far enough that the next number waits wholly out of sight below the window.
-  const step = '125%';
-  const roll = { duration: 460, easing: 'cubic-bezier(0.6, 0, 0.2, 1)' };
-  num.animate([{ transform: `translateY(${step})` }, { transform: 'none' }], roll);
-  if (was) {
-    const ghost = num.cloneNode() as HTMLElement;
-    ghost.textContent = was;
-    ghost.classList.add('ghost');
-    ghost.setAttribute('aria-hidden', 'true');
-    num.after(ghost);
-    // It fades as it goes, so its tail does not linger at the top edge as the roll eases out.
-    ghost
-      .animate(
-        [
-          { transform: 'none', opacity: 1 },
-          { opacity: 1, offset: 0.45 },
-          { transform: `translateY(-${step})`, opacity: 0 },
-        ],
-        { ...roll, fill: 'forwards' },
-      )
-      .finished.then(
-        () => ghost.remove(),
-        () => ghost.remove(),
-      );
-  }
-  fill.animate(
-    [
-      { filter: 'drop-shadow(0 0 8px currentColor) brightness(1)' },
-      { filter: 'drop-shadow(0 0 20px currentColor) brightness(1.5)', offset: 0.2 },
-      { filter: 'drop-shadow(0 0 8px currentColor) brightness(1)' },
-    ],
-    { duration: 700, easing: 'ease-out' },
-  );
-  timer.animate(
-    [
-      { transform: 'scale(1)', opacity: 0.7 },
-      { transform: 'scale(1.28)', opacity: 0 },
-    ],
-    { duration: 800, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)', pseudoElement: '::before' },
-  );
 }

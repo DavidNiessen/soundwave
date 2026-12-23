@@ -1,11 +1,12 @@
 /**
  * The action bar: what the current screen (or the dialog on top of it) can do, as buttons along
- * the bottom edge. Each action has a key and, where it makes sense, a controller button; the bar
+ * the bottom edge: quiet words with their keys, and the screen's forward step (when it has no
+ * button of its own on the screen) at the far end. Each action has a key and, where it makes sense, a controller button; the bar
  * shows the hint that fits the input in use (a keycap, a controller glyph, or none for touch) and
  * every button also works by click or tap.
  */
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { bound, chordOf, mouseInput, type MouseInput } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
@@ -127,6 +128,21 @@ export const keyName = (chord: string) => {
   return parts.map((p, i) => (i < parts.length - 1 ? (p === 'Ctrl' && mac ? '⌘' : p) : oneKey(p))).join(' ');
 };
 
+/** The input in use and how the controller's buttons are drawn, for the hints on buttons deep in a card. */
+export const InputHints = createContext<{ mode: InputMode; style: GlyphStyle } | null>(null);
+
+/** On the button that closes a card: the key or controller button that does the same. */
+export function EscHint() {
+  const hints = useContext(InputHints);
+  return hints && <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />;
+}
+
+/** On a card's forward button. */
+export function EnterHint() {
+  const hints = useContext(InputHints);
+  return hints && <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />;
+}
+
 /** The hint for a control in the input in use: a keycap, a controller glyph, or nothing on touch. */
 export function Hint({ kbd, pad, mode, style }: { kbd?: string; pad?: PadInput; mode: InputMode; style: GlyphStyle }) {
   if (mode === 'touch') return null;
@@ -195,8 +211,8 @@ export function ActionBar({ settings }: { settings: Settings }) {
   }, []);
 
   if (!actions.length) return null;
-  const back = actions.filter((a) => a.kbd === 'Escape');
   const rest = actions.filter((a) => a.kbd !== 'Escape' && !a.primary);
+  const back = actions.filter((a) => a.kbd === 'Escape' && !a.primary);
   const primary = actions.filter((a) => a.primary);
   // The bar only re-renders when an action's look changes, so a press always looks the action up afresh.
   const button = (a: Action) => (
@@ -227,17 +243,15 @@ export function ActionBar({ settings }: { settings: Settings }) {
   return (
     <footer className="action-bar" data-nav-skip aria-label="Actions">
       <div className="act-group">
-        {back.map(button)}
         {mode === 'pad' && confirmLabel && !actions.some((a) => a.kbd === 'Enter') && (
           <span className="act-passive">
             <PadGlyph input={confirmInput(style)} style={style} className="hint-glyph" /> {confirmLabel}
           </span>
         )}
-      </div>
-      <div className="act-group end">
         {rest.map(button)}
-        {primary.map(button)}
+        {back.map(button)}
       </div>
+      <div className="act-group end">{primary.map(button)}</div>
     </footer>
   );
 }

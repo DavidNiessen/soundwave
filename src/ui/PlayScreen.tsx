@@ -1,5 +1,5 @@
-import { Crown, LogOut, Play, RotateCcw, Settings as SettingsIcon, SkipForward } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { LogOut, Play, RotateCcw, Settings as SettingsIcon, SkipForward } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { showSong } from '../app/discord';
 import { StageBackdrop } from './StageBackdrop';
 import { getEngine } from '../audio/engine';
@@ -9,23 +9,26 @@ import type { Chart } from '../chart/types';
 import type { Results } from '../game/GameSession';
 import type { ReplayInputs } from '../game/replay';
 import { FINALE_SECONDS, PlayController, type PlayPhase } from '../game/PlayController';
-import { keyLabel, type Settings } from '../game/settings';
+import type { Settings } from '../game/settings';
 import { useInputMode } from '../input/inputMode';
 import { focusStart } from '../input/menuNav';
 import { menuPulse } from '../input/rumble';
-import { useActions } from './actions';
+import { backInput } from '../input/pads';
+import { EscHint, Hint, useActions, useHints } from './actions';
 import { Dialog } from './Dialog';
 import { hudRefs, PlayHud } from './PlayHud';
-import { ICON_STROKE, PART_ICON } from './icons';
-import { PlayerFace } from './PartyScreen';
-import { BOARD_INTERVAL_MS, STRIKE_MIN_CHARGE } from '../net/protocol';
+import { ICON_STROKE } from './icons';
+import { HitBanner, type HitNote, type StrikeNote } from './ShowdownHud';
+import { ConnectionNote } from './Reconnect';
+import { BOARD_INTERVAL_MS } from '../net/protocol';
 import { online } from '../net/client';
 import type { Avatars } from '../render/stage/Stage';
 import type { RingSeat } from '../render/aurora/ring';
+import { BOLT_MS, throwBolt } from './strikeBolt';
 
 interface Props {
   title: string;
-  artist: string;
+  cover?: Blob;
   /** Position in the set, from 1, and how many songs the set has. */
   position: number;
   total: number;
@@ -67,26 +70,12 @@ interface Props {
   };
 }
 
-/** The player's own Strike: on whom, when it went (performance.now ms) and how long its hit lasts. */
-interface StrikeNote {
-  target: string;
-  at: number;
-  ms: number;
-}
-
-/** A Showdown hit on this player: who struck, when it lands (performance.now ms) and for how long. */
-interface HitNote {
-  from: string;
-  at: number;
-  ms: number;
-}
-
 /** What the pause menu asks about before it throws the run away. */
 type Ask = 'restart' | 'skip' | 'leave';
 
 export function PlayScreen({
   title,
-  artist,
+  cover,
   position,
   total,
   buffer,
@@ -126,12 +115,14 @@ export function PlayScreen({
   const [menuOpen, setMenuOpen] = useState(false);
   const [count, setCount] = useState(3);
   const [run, setRun] = useState(0);
+  const boltsRef = useRef<HTMLDivElement>(null);
   const [hit, setHit] = useState<HitNote | null>(null);
   const [fired, setFired] = useState<StrikeNote | null>(null);
   const [note, setNote] = useState<{ text: string; key: number } | null>(null);
   const finishRef = useRef(onFinish);
   finishRef.current = onFinish;
   const mode = useInputMode();
+  const hints = useHints(settings);
 
   useEffect(() => {
     const ctrl = new PlayController(
@@ -242,17 +233,34 @@ export function PlayScreen({
       ctrl.setPlaces(board.lines.map((l) => ({ id: l.id, place: ranked.indexOf(l) + 1, out: !!l.out, hit: !!l.hit })));
     };
     places();
+    /** Runs `f` at a time on the page's clock (performance.now), or now if that has passed. */
+    const later = (at: number, f: () => void) => {
+      const t = window.setTimeout(() => (timers.delete(t), f()), Math.max(0, at - performance.now()));
+      timers.add(t);
+    };
+    const rowOf = (id: string) => document.querySelector(`.sd-board [data-id="${CSS.escape(id)}"]`);
+    // The board shows only the players around you: a Strike from someone off it comes from its side.
+    const bolt = (from: Element | null, to: Element | { x: number; y: number } | null, hit = to instanceof Element ? to : null) => {
+      const layer = boltsRef.current;
+      const start = from ?? document.querySelector('.sd-board');
+      if (layer && start && to) throwBolt(layer, start, to, hit);
+    };
     const unBoard = online.subscribeBoard(places);
     const unPlay = online.onPlayEvent((e) => {
       if (e.type === 'cheer') return setNote({ text: `${e.from} cheers you on`, key: performance.now() });
       if (e.songIndex !== sd.songIndex) return;
-      if (e.type === 'strikeFired') return ctrl.showStrike(e.from, e.to, e.at);
+      if (e.type === 'strikeFired') {
+        // Between two others the bolt crosses the board; the player's own Strikes and hits have theirs below.
+        if (e.from !== sd.me && e.to !== sd.me) later(e.at - BOLT_MS, () => bolt(rowOf(e.from), rowOf(e.to)));
+        return ctrl.showStrike(e.from, e.to, e.at);
+      }
       if (e.type === 'struck') {
         // An answer after the wait ran out: the press was an overdrive by then, but a Strike that
         // landed still shows, so the player knows it hit.
         if (!asking) {
           if (e.target) {
             playShowdownSfx('strike');
+            bolt(document.querySelector('.hud-od'), rowOf(e.target));
             setFired({ target: e.target, at: performance.now(), ms: e.ms ?? 5000 });
           }
           return;
@@ -262,6 +270,7 @@ export function PlayScreen({
         if (!e.target) return ctrl.overdriveNow();
         ctrl.spendCharge();
         playShowdownSfx('strike');
+        bolt(document.querySelector('.hud-od'), rowOf(e.target));
         setFired({ target: e.target, at: performance.now(), ms: e.ms ?? 5000 });
         return;
       }
@@ -269,8 +278,13 @@ export function PlayScreen({
       setHit({ from: e.from, at: e.at, ms: e.ms });
       // The warning now, the impact when it lands.
       playShowdownSfx('incoming');
-      const impact = window.setTimeout(() => (timers.delete(impact), playShowdownSfx('impact')), Math.max(0, e.at - performance.now()));
-      timers.add(impact);
+      later(e.at, () => playShowdownSfx('impact'));
+      const striker = online.snapshot().party?.members.find((m) => m.name === e.from)?.id;
+      later(e.at - BOLT_MS, () => {
+        const deck = hwRef.current?.getBoundingClientRect();
+        // Down onto the player's own targets, and their place on the board shakes with it.
+        if (deck) bolt(striker ? rowOf(striker) : null, { x: deck.left + deck.width / 2, y: deck.top + deck.height * 0.78 }, rowOf(sd.me));
+      });
     });
     return () => {
       unBoard();
@@ -396,19 +410,19 @@ export function PlayScreen({
       <div ref={hudRef} className="hud">
         <PlayHud
           title={title}
-          artist={artist}
+          cover={cover}
           position={position}
           total={total}
           chart={chart}
           settings={settings}
           onPause={() => ctrlRef.current?.pause()}
+          showdown={together?.showdown && { ...together.showdown, fired }}
         />
       </div>
       {together?.board}
+      {together && <ConnectionNote />}
+      <div className="strike-layer" ref={boltsRef} aria-hidden />
       {hit && <HitBanner hit={hit} onOver={() => setHit(null)} />}
-      {together?.showdown?.hits && phase !== 'countdown' && (
-        <StrikeReady me={together.showdown.me} ctrl={ctrlRef} settings={settings} usingPad={mode === 'pad'} fired={fired} />
-      )}
       {together?.showdown && phase === 'countdown' && (
         <div className="sd-round" aria-live="polite">
           <span className="sd-round-title">{together.showdown.final ? 'Final' : `Round ${together.showdown.songIndex + 1}`}</span>
@@ -432,18 +446,15 @@ export function PlayScreen({
             <h2 className="display pause-title">{together ? 'Playing on' : 'Paused'}</h2>
             <p className="pause-song">
               {title}
-              {total > 1 && ` · song ${position} of ${total}`}
+              {total > 1 && `, song ${position} of ${total}`}.{' '}
+              {together
+                ? 'The song plays on underneath, for you as for the rest of the party.'
+                : 'The highway rewinds a little when you resume.'}
             </p>
-            {together && <p className="hint">The song plays on underneath, for you as for the rest of the party.</p>}
-            <button
-              type="button"
-              className="btn primary wide"
-              data-sfx="none"
-              data-autofocus
-              onClick={() => void ctrlRef.current?.resume()}
-            >
+            <button type="button" className="btn big primary" data-sfx="none" data-autofocus onClick={() => void ctrlRef.current?.resume()}>
               <Play strokeWidth={ICON_STROKE} aria-hidden />
               {together ? 'Back to the song' : 'Resume'}
+              <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />
             </button>
             {/* The party plays on: a song is not restarted for one player. */}
             {!together && (
@@ -475,169 +486,16 @@ export function PlayScreen({
             <div className="pause-card">
               <h2 className="display">{question.title}</h2>
               <p className="hint">{question.hint}</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Go back
+                <EscHint />
               </button>
-              <button type="button" className="btn primary wide" data-sfx={ask === 'leave' ? 'back' : undefined} onClick={confirm}>
+              <button type="button" className="btn wide" data-sfx={ask === 'leave' ? 'back' : undefined} onClick={confirm}>
                 {question.yes}
               </button>
             </div>
           )}
         </Dialog>
-      )}
-    </div>
-  );
-}
-
-/**
- * A Showdown hit, said in words: a warning with the striker's name before it lands, then what it
- * does and how long it has left. A Drain hit also draws a still, coloured edge around the screen.
- */
-function HitBanner({ hit, onOver }: { hit: HitNote; onOver(): void }) {
-  const [now, setNow] = useState(() => performance.now());
-  const over = useRef(onOver);
-  over.current = onOver;
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      const t = performance.now();
-      setNow(t);
-      if (t >= hit.at + hit.ms) over.current();
-    }, 100);
-    return () => clearInterval(timer);
-  }, [hit]);
-  const coming = now < hit.at;
-  const left = Math.max(0, (hit.at + hit.ms - now) / hit.ms);
-  const fromId = online.snapshot().party?.members.find((m) => m.name === hit.from)?.id ?? '';
-  return (
-    <>
-      {!coming && <div className="showdown-edge" aria-hidden />}
-      {!coming && <HitBurst key={hit.at} />}
-      <div className={`sd-struck ${coming ? 'coming' : ''}`} role="alert">
-        <span className="sd-struck-label">{coming ? 'Incoming!' : 'Struck you!'}</span>
-        <span className="sd-struck-pill">
-          <PlayerFace id={fromId} />
-          <span className="sd-struck-name">{hit.from}</span>
-        </span>
-        {!coming && (
-          <span className="sd-segs" aria-label={`${Math.ceil((left * hit.ms) / 1000)} seconds left`}>
-            {[0, 1, 2].map((k) => (
-              <span key={k} style={{ ['--fill' as string]: Math.max(0, Math.min(1, left * 3 - k)) }} />
-            ))}
-          </span>
-        )}
-      </div>
-    </>
-  );
-}
-
-/** The moment a hit lands: bright streaks fly across the screen through a violet flash. */
-const STREAKS = Array.from({ length: 16 }, (_, i) => ({
-  // Spread over the screen, each with its own size, delay and speed.
-  x: (i * 37) % 100,
-  y: (i * 61) % 100,
-  w: 7 + ((i * 13) % 9),
-  d: (i % 5) * 45,
-  s: 520 + ((i * 7) % 4) * 90,
-}));
-function HitBurst() {
-  return (
-    <div className="sd-burst" aria-hidden>
-      {STREAKS.map((t, i) => (
-        <span
-          key={i}
-          style={{
-            left: `${t.x}%`,
-            top: `${t.y}%`,
-            ['--w' as string]: `${t.w}rem`,
-            animationDelay: `${t.d}ms`,
-            animationDuration: `${t.s}ms`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/**
- * Showdown: who the player's Strike would hit, all through the song, over the highway. The target
- * is the player just above (the leader has none); the four segments are the charge, and a quarter
- * of the meter makes the Strike ready, the fuller the longer its hit.
- */
-function StrikeReady({
-  me,
-  ctrl,
-  settings,
-  usingPad,
-  fired,
-}: {
-  me: string;
-  ctrl: React.RefObject<PlayController | null>;
-  settings: Settings;
-  usingPad: boolean;
-  /** The player's last Strike: whom, from when (performance.now ms) and for how long. */
-  fired: StrikeNote | null;
-}) {
-  const board = useSyncExternalStore(online.subscribeBoard, online.board);
-  const [charge, setCharge] = useState(0);
-  const [od, setOd] = useState(false);
-  const [now, setNow] = useState(() => performance.now());
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      const s = ctrl.current?.session;
-      setCharge(s ? Math.round(s.overdrive * 20) / 20 : 0);
-      setOd(!!s?.overdriveActive);
-      setNow(performance.now());
-    }, 120);
-    return () => clearInterval(t);
-  }, [ctrl]);
-  const lines = board?.lines ?? [];
-  const ranked = lines.filter((l) => !l.out).sort((a, b) => b.score - a.score);
-  const at = ranked.findIndex((l) => l.id === me);
-  if (at < 0 || lines.find((l) => l.id === me)?.done) return null;
-  const striking = fired && now < fired.at + fired.ms ? fired : null;
-  const aim = striking?.target ?? ranked[at].aim;
-  const ready = !striking && !!aim && !od && charge >= STRIKE_MIN_CHARGE;
-  const name = (id: string) => online.snapshot().party?.members.find((m) => m.id === id)?.name ?? 'the player above';
-  const part = aim ? online.snapshot().party?.members.find((m) => m.id === aim)?.part : undefined;
-  const PartIcon = part ? PART_ICON[part] : null;
-  const label = striking ? 'You struck' : at === 0 ? 'You lead' : !aim ? 'Out of reach' : ready ? 'Ready to strike' : 'Your target';
-  // Charging: four quarters of the meter. Striking: the hit draining, in three.
-  const segs = striking
-    ? [0, 1, 2].map((k) => Math.max(0, Math.min(1, ((striking.at + striking.ms - now) / striking.ms) * 3 - k)))
-    : [0, 1, 2, 3].map((k) => Math.max(0, Math.min(1, charge * 4 - k)));
-  return (
-    <div className={`sd-ready ${ready ? 'ready' : ''} ${striking ? 'striking' : ''} ${at === 0 ? 'lead' : ''}`} role="status">
-      <span className="sd-ready-label">{label}</span>
-      {at === 0 && !striking ? (
-        <span className="sd-ready-target lone">
-          <Crown strokeWidth={ICON_STROKE} aria-hidden />
-          <span className="sd-ready-name">Nobody above you</span>
-        </span>
-      ) : aim ? (
-        <span className="sd-ready-row">
-          <span className="sd-ready-rank num">{ranked.findIndex((l) => l.id === aim) + 1}</span>
-          <span className="sd-ready-target" key={striking ? `s${striking.at}` : 'aim'}>
-            <PlayerFace id={aim} />
-            <span className="sd-ready-mid">
-              <span className="sd-ready-name">{name(aim)}</span>
-              <span className={`sd-segs ${striking ? 'drain' : ''}`} aria-label={`Charge ${Math.round(charge * 100)}%`}>
-                {segs.map((f, k) => (
-                  <span key={k} style={{ ['--fill' as string]: f }} />
-                ))}
-              </span>
-            </span>
-            {PartIcon && (
-              <span className="sd-ready-part" aria-hidden>
-                <PartIcon strokeWidth={ICON_STROKE} />
-              </span>
-            )}
-          </span>
-          {ready && <span className="sd-ready-key">{usingPad ? 'Overdrive' : keyLabel(settings.overdriveKey)}</span>}
-        </span>
-      ) : (
-        <span className="sd-ready-target lone">
-          <span className="sd-ready-name">Protected after a hit, or struck by two already</span>
-        </span>
       )}
     </div>
   );

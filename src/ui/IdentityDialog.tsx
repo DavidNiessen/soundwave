@@ -2,15 +2,24 @@
  * Backing up the player's identity and bringing it back (src/net/identity.ts): a small file locked
  * with a passphrase, saved anywhere, and read back on another device or a new installation.
  */
-import { Download, LoaderCircle, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { identity } from '../net/identity';
 import { online } from '../net/client';
 import { chooseSaveTarget } from '../storage/share';
+import { EnterHint, EscHint } from './actions';
 import { Dialog } from './Dialog';
-import { ICON_STROKE } from './icons';
 
 const MIN = 8;
+
+/** Reads a backed up identity, which takes the place of the one here. Throws a sentence for the player. */
+export async function bringBackIdentity(file: File, pass: string) {
+  const me = await identity.import(file, pass);
+  // Signed in on a server now with another identity: sign in again with this one.
+  online.signOut();
+  online.letIdentitySignIn();
+  online.resume();
+  return me;
+}
 
 export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'import'; onClose(): void; onDone(message: string): void }) {
   const [pass, setPass] = useState('');
@@ -37,11 +46,7 @@ export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'im
         close();
         onDone('Your identity is backed up. Keep the file and the passphrase: both are needed to bring it back.');
       } else {
-        const me = await identity.import(file!, pass);
-        // Signed in on a server now with another identity: sign in again with this one.
-        online.signOut();
-        online.letIdentitySignIn();
-        online.resume();
+        const me = await bringBackIdentity(file!, pass);
         close();
         onDone(`Welcome back${me.name ? `, ${me.name}` : ''}. Your accounts sign in with this identity now.`);
       }
@@ -56,7 +61,7 @@ export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'im
     <Dialog title={exporting ? 'Back up your identity' : 'Bring back an identity'} variant="card" closeLabel="Cancel" onClose={onClose}>
       {(close) => (
         <form
-          className="window-body identity-form"
+          className="pause-card identity-form"
           onSubmit={(e) => {
             e.preventDefault();
             if (ready && !busy) void go(close);
@@ -65,7 +70,7 @@ export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'im
           <h2 className="display">{exporting ? 'Back up your identity' : 'Bring back an identity'}</h2>
           <p className="hint">
             {exporting
-              ? 'It signs you in on every server. The file is locked with a passphrase you pick: keep both somewhere safe, apart from this computer. Anyone with both is you.'
+              ? 'Your identity is how every server knows you. The file is locked with a passphrase: without it nobody can open it, and neither can you. Keep both apart from this computer.'
               : 'Pick the file you backed up and type its passphrase. It replaces the identity here, if there is one: back that one up first if you still need it.'}
           </p>
           {!exporting && (
@@ -78,7 +83,6 @@ export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'im
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
               <button type="button" className="btn wide" data-autofocus onClick={() => picker.current?.click()}>
-                <Upload strokeWidth={ICON_STROKE} aria-hidden />
                 {file ? file.name : 'Pick the file'}
               </button>
             </>
@@ -106,15 +110,13 @@ export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'im
               {problem}
             </p>
           )}
-          <button type="submit" className="btn primary wide" disabled={!ready || busy}>
-            {busy ? (
-              <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-            ) : exporting ? (
-              <Download strokeWidth={ICON_STROKE} aria-hidden />
-            ) : (
-              <Upload strokeWidth={ICON_STROKE} aria-hidden />
-            )}
-            {busy ? 'One moment…' : exporting ? 'Save the backup' : 'Bring it back'}
+          <button type="submit" className="btn primary big" disabled={!ready || busy}>
+            {busy ? 'One moment' : exporting ? 'Save the file' : 'Bring it back'}
+            <EnterHint />
+          </button>
+          <button type="button" className="btn wide" data-sfx="back" onClick={close}>
+            Cancel
+            <EscHint />
           </button>
         </form>
       )}

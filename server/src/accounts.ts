@@ -7,7 +7,18 @@
  * new one.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { Account, Invite, Recovery, Role, Session, SignUp, UserEntry } from '../../src/net/protocol.ts';
+import {
+  REMOVE_FREELY_S,
+  REMOVE_WORD,
+  type Account,
+  type Invite,
+  type Played,
+  type Recovery,
+  type Role,
+  type Session,
+  type SignUp,
+  type UserEntry,
+} from '../../src/net/protocol.ts';
 import { ACCESS_TTL_MS, cleanName, randomToken, REFRESH_TTL_MS, sha256, Signer, type AccessClaims } from './auth.ts';
 import type { Config } from './config.ts';
 import { FOREVER, type Store, type UserRow } from './db.ts';
@@ -263,6 +274,33 @@ export class Accounts {
   kick(actor: UserRow, name: unknown, reason: unknown): UserRow {
     const user = this.target(actor, name);
     this.store.log({ at: this.now(), actor: actor.id, action: 'kick', target: user.id, reason: this.reasonOf(reason) });
+    return user;
+  }
+
+  /** The account an admin is about to remove. */
+  removable(actor: UserRow, name: unknown): UserRow {
+    if (actor.role !== 'owner') throw new Refusal(403, 'Only an admin removes players.');
+    return this.target(actor, name);
+  }
+
+  /**
+   * Removes a player for good: the account and all that goes with it (their runs, look, sign-ins).
+   * One who has played goes only with the word typed out, whatever the game asking may have shown.
+   * The log keeps their name, as the account it would be read from is gone.
+   */
+  remove(actor: UserRow, name: unknown, reason: unknown, confirm: unknown, played: (id: string) => Played): UserRow {
+    const user = this.removable(actor, name);
+    if (confirm !== REMOVE_WORD && played(user.id).seconds > REMOVE_FREELY_S)
+      throw new Refusal(409, `${user.name} has played here. Type ${REMOVE_WORD} to remove them and their runs.`);
+    const why = this.reasonOf(reason);
+    this.store.log({
+      at: this.now(),
+      actor: actor.id,
+      action: 'remove',
+      target: user.id,
+      reason: why ? `${user.name}: ${why}` : user.name,
+    });
+    this.store.deleteUser(user.id);
     return user;
   }
 

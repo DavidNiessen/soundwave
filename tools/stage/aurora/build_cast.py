@@ -1,5 +1,5 @@
 """
-Builds the band and the crowd from openly licensed characters and bakes them for the game.
+Builds the crowd from openly licensed characters and bakes them for the game.
 
     blender -b --factory-startup -P tools/stage/aurora/build_cast.py -- \
         --src local-audio/open-characters --out public/stage/aurora
@@ -10,20 +10,16 @@ Everything that goes in is CC0 (public domain), so the result is part of the rep
   the versions on a plain humanoid skeleton;
 - one crowd loop, the dance, taken from the "Universal Animation Library" by Quaternius and fitted
   to those skeletons;
-- everything else is made here: the other crowd loops (clap, headbang, cheer, fist pump, jumping)
-  and the band's four loops are written as motion in this file, to the beat, with the hands and
-  feet solved onto their targets; the instruments are modelled in instruments.py and fitted to
-  each player here.
+- the other loops (clap, headbang, cheer, fist pump, jumping) are written as motion in this file,
+  to the beat, with the hands and feet solved onto their targets.
 
 The packs themselves are not in the repository (they are large): download them from quaternius.com
 and unpack each into its own folder under --src, as modular-men, modular-women and ual1. Only the
 files this script names are read.
 
-Two sets are written, each as <set>.glb, <set>.bin and <set>.json:
-
-- band: the four musicians at full detail, each with its loop and its instrument;
-- crowd: eight people reduced to a few hundred triangles (a nearer and a farther version), each
-  with all six crowd loops.
+The crowd is written as crowd.glb, crowd.bin and crowd.json: eight people reduced to a few hundred
+triangles (a nearer and a farther version), each with all six loops. The players are drawn and built
+apart, by tools/stage/players.
 
 A mesh is plain geometry in its rest pose that carries, per vertex, up to four joints and weights
 (packed into two extra UV sets as joint + weight / 2) and its colour (alpha marks tops and bottoms
@@ -41,14 +37,10 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
-from mathutils.bvhtree import BVHTree
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import instruments  # noqa: E402  (the band's instruments are modelled there)
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ap = argparse.ArgumentParser()
@@ -56,16 +48,8 @@ ap.add_argument('--src', default='local-audio/open-characters')
 ap.add_argument('--out', default='public/stage/aurora')
 ap.add_argument('--near', type=int, default=1700, help='triangles of a crowd figure near a camera')
 ap.add_argument('--far', type=int, default=520, help='triangles of a crowd figure far away')
-ap.add_argument('--only', default='', help='band or crowd: build just that set')
 args = ap.parse_args(argv)
 
-# The band: which character plays what, and how tall they stand.
-BAND = {
-    'lead': {'key': 'riff', 'pack': 'modular-men', 'file': 'Punk', 'clip': 'guitar', 'height': 1.80},
-    'bass': {'key': 'pulse', 'pack': 'modular-women', 'file': 'Punk', 'clip': 'bass', 'height': 1.70},
-    'vox': {'key': 'aria', 'pack': 'modular-women', 'file': 'Formal', 'clip': 'sing', 'height': 1.72},
-    'drums': {'key': 'kick', 'pack': 'modular-men', 'file': 'Casual', 'clip': 'drums', 'height': 1.78},
-}
 # The crowd: key, pack, file, height.
 CROWD = [
     ('m_tee', 'modular-men', 'Casual2', 1.80), ('m_beach', 'modular-men', 'Beach', 1.76), ('m_hood', 'modular-men', 'Casual', 1.83),
@@ -359,124 +343,6 @@ def excited(b, rig):
             'foot_l': R['foot_l'] + feet, 'foot_r': R['foot_r'] + feet}
 
 
-def inside(point, outline):
-    x, y = point
-    hit = False
-    for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]):
-        if (y0 > y) != (y1 > y) and x < x0 + (x1 - x0) * (y - y0) / (y1 - y0):
-            hit = not hit
-    return hit
-
-
-def strings(bass):
-    """
-    Playing a guitar or bass. The left hand comes up under the neck, palm to its back, fingers
-    round onto the fingerboard; the right lies over the strings, fingers pointing down across
-    them, and its arm comes over the top edge of the body.
-    """
-    def wishes(b, rig, pole):
-        s, R, g = rig.s, rig.rest, rig.gear
-        along, front, up = g['along'], g['front'], -g['across']
-        at = lambda a, u, f: g['face'] + along * a + up * u + front * f
-        board = instruments.BOARD
-        # fretting hand: the wrist behind and below the neck, the knuckles out in front of its lower
-        # edge, so the fingers come up past the fingerboard and down onto it
-        reach = (front * 0.9 + up * 0.42 - along * 0.15).normalized()
-        slide = g['nut'] - (0.2 if bass else 0.17) + 0.07 * math.sin(TAU * b / 4)
-        # (how far below depends on how long this player's fingers are to the second knuckle)
-        first = (R['tips_l'] - R['fingers_l']).length
-        fret = at(slide, -first, board + 0.03 - 0.1 * first) - reach * (R['fingers_l'] - R['hand_l']).length
-        # strumming hand: the wrist above the strings on the upper side, the knuckles over them
-        stroke = 0.02 * math.sin(TAU * b * 2) if bass else 0.05 * math.sin(TAU * b)
-        down = (-up * 0.95 - along * 0.22 - front * 0.1).normalized()
-        pick = at(-0.02, 0.085 - stroke, board + 0.06)
-        sway = math.sin(TAU * b / 4)
-        return {'hips': Vector((0.03 * s * sway, 0, -0.035 * s * on(b))), 'hips_rot': lean(yaw=4 * sway),
-                'spine': lean(-3 + 4 * on(b)), 'head': lean(4 + (9 if bass else 6) * on(b), yaw=8 * sway),
-                'hand_l': ('chest', fret), 'hand_r': ('chest', pick), 'elbow_l': Vector((0.5, 0.4, -1)), 'elbow_r': pole,
-                'aim_l': (X, ('dir', reach, 'chest')), 'palm_l': (up * 0.9 - front * 0.42, 'chest'), 'curl_l': 1.03,
-                'aim_r': (-X, ('dir', down, 'chest')), 'palm_r': (-front, 'chest'), 'curl_r': 0.38,
-                'foot_l': R['foot_l'] + X * 0.07 * s, 'foot_r': R['foot_r'] - X * 0.07 * s}
-
-    def margin(rig, P):
-        """How far the right arm stays clear of the instrument's body: below zero it cuts through it."""
-        g = rig.gear
-        along, front, up = g['along'], g['front'], -g['across']
-        centre = sum((Vector(q) for q in g['outline']), Vector((0, 0))) / len(g['outline'])
-        wide = [tuple(centre + (Vector(q) - centre) * 1.12) for q in g['outline']]
-        worst = 1.0
-        for a, b, r0, r1 in ((P['uarm_r'], P['larm_r'], 0.05, 0.045), (P['larm_r'], P['hand_r'], 0.045, 0.03)):
-            for i in range(13):
-                t = i / 12
-                q = a.lerp(b, t) - g['face']
-                if inside((q.dot(along), q.dot(up)), wide):
-                    r = r0 + (r1 - r0) * t
-                    f = q.dot(front)
-                    # in front of the body, or behind it
-                    worst = min(worst, max(f - r, -instruments.BODY_DEPTH - r - f))
-        return worst
-
-    def play(b, rig):
-        g = rig.gear
-        if 'pole' not in g:
-            # Which way the right elbow points: of all the ways it can, the one that keeps the arm clear
-            # of the body through the whole loop, and of those the most at ease (out, back and down).
-            P, _ = solve(rig, wishes(0.0, rig, Vector((-1, 0.8, 0.1))))
-            axis = (P['hand_r'] - P['uarm_r']).normalized()
-            e1 = axis.orthogonal().normalized()
-            e2 = axis.cross(e1)
-            best = None
-            for k in range(36):
-                pole = e1 * math.cos(TAU * k / 36) + e2 * math.sin(TAU * k / 36)
-                clear, ease = 1.0, 0.0
-                for step in range(8):
-                    P, _ = solve(rig, wishes(step / 2, rig, pole))
-                    clear = min(clear, margin(rig, P))
-                    ease += (P['larm_r'] - P['uarm_r']).normalized().dot(Vector((-0.5, 0.5, -0.7)).normalized()) / 8
-                score = min(clear, 0.012) * 100 + ease
-                if best is None or score > best[0]:
-                    best = (score, pole, clear)
-            g['pole'] = best[1]
-            print('strumming arm clears the body by %.3f m' % best[2])
-        return wishes(b, rig, g['pole'])
-    return play
-
-
-def sing(b, rig):
-    s, R, g = rig.s, rig.rest, rig.gear
-    sway = math.sin(TAU * b / 4)
-    slow = math.sin(TAU * b / 8)
-    return {'hips': Vector((0.045 * s * sway, 0, -0.025 * s * on(b))), 'hips_rot': lean(yaw=8 * slow),
-            'spine': lean(-2, 4 * sway), 'head': lean(-6 + 4 * math.sin(TAU * b / 2), -5 * sway),
-            'hand_r': ('head', g['mouth'] + Vector((-0.035, -0.1, -0.13)) * s), 'aim_r': (-Y, ('head', g['mouth'])),
-            'elbow_r': Vector((-0.8, 0.2, -0.6)), 'curl_r': 1.4,
-            'hand_l': ('upper', R['uarm_l'] + Vector((0.22 + 0.1 * slow, -0.22 - 0.06 * math.cos(TAU * b / 4), -0.18 + 0.16 * math.sin(TAU * b / 8 + 1.0))) * s),
-            'elbow_l': Vector((0.6, 0.5, -0.8)), 'curl_l': 0.5}
-
-
-def drums(b, rig):
-    s, R, g = rig.s, rig.rest, rig.gear
-    # the left hand keeps time on the hi-hat; the right goes between the ride and the snare
-    tick = 0.1 * abs(math.sin(TAU * b)) ** 0.7
-    blow = 0.2 * abs(math.sin(math.pi * b)) ** 0.7
-    k = 0.5 + 0.5 * math.cos(math.pi * b)
-    k = k * k * (3 - 2 * k)
-    hit = g['snare'].lerp(g['ride'], k)
-    tip_l, tip_r = g['hat'] + Z * tick * s, hit + Z * blow * s
-    # a stick is held a forearm's length back from where it lands, coming in from the player's side
-    back_l = Vector((-0.04, 0.32, 0.06)) * s
-    back_r = Vector((-0.2, 0.25, 0.08)).lerp(Vector((0.05, 0.32, 0.06)), k) * s
-    # the right foot works the bass drum pedal on the beat
-    kick = 0.02 * s * (1 - on(b)) ** 2
-    return {'hips': Vector((0, 0.07 * s, g['seat'] - R['hips'].z - 0.012 * s * on(b))), 'spine': lean(6 + 3 * on(b)),
-            'head': lean(2 + 8 * on(b), yaw=6 * math.sin(TAU * b / 4)),
-            'hand_l': tip_l + back_l + Z * 0.45 * tick * s, 'hand_r': tip_r + back_r + Z * 0.45 * blow * s,
-            'aim_l': (-Y, tip_l), 'aim_r': (-Y, tip_r), 'elbow_l': Vector((0.8, 0.5, -0.5)), 'elbow_r': Vector((-0.8, 0.5, -0.5)),
-            'curl_l': 1.45, 'curl_r': 1.45,
-            'foot_l': g['foot_l'] + Z * (R['foot_l'].z + 0.03 * s), 'foot_r': g['foot_r'] + Z * (R['foot_r'].z + 0.03 * s + kick),
-            'knee_l': Vector((0.55, -1, 0.5)), 'knee_r': Vector((-0.3, -1, 0.5))}
-
-
 def written(rig, move, beats):
     return [solve(rig, move(beats * i / (beats * FRAMES_PER_BEAT), rig)) for i in range(beats * FRAMES_PER_BEAT)]
 
@@ -652,19 +518,6 @@ def reduce(obj, target):
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
-def soften(obj, degrees):
-    """Smooth shading that keeps the creases of these faceted models."""
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    limit = math.radians(degrees)
-    for f in bm.faces:
-        f.smooth = True
-    for e in bm.edges:
-        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0.0) > limit)
-    bm.to_mesh(obj.data)
-    bm.free()
-
-
 MATERIALS = {}
 
 
@@ -708,121 +561,7 @@ def joints_from_groups(obj):
     return out
 
 
-# ---------------------------------------------------------------- instruments (built at the rest pose)
-def props(name, parts, joint):
-    """What was modelled, as one rigid object per kind of surface, riding one joint (None: it stays where it is)."""
-    out = []
-    for kind in parts.KINDS:
-        bm = parts.bm[kind]
-        if bm.faces:
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            me = bpy.data.meshes.new('%s_%s' % (name, kind))
-            bm.to_mesh(me)
-            me.materials.append(plain('Prop' + kind.title()))
-            me.color_attributes.active_color = me.color_attributes['Col']
-            me.color_attributes.render_color_index = me.color_attributes.find('Col')
-            o = bpy.data.objects.new(me.name, me)
-            scene.collection.objects.link(o)
-            soften(o, 42)
-            pack_weights(o, [[(joint, 1.0)]] * len(me.vertices))
-            out.append(o)
-        bm.free()
-    return out
-
-
-def string_instrument(rig, key, bass, wearer):
-    """A guitar or bass slung across the player: body at the right hip, neck up to the left."""
-    s, R = rig.s, rig.rest
-    along = Vector((0.86, -0.1, 0.5)).normalized()
-    front = (-Y - along * (-Y).dot(along)).normalized()
-    across = along.cross(front).normalized()
-    body = R['hips'] + Vector((-0.1, -0.2, 0.22)) * s
-    # the instrument's own frame: up the neck, toward the player's head, out of its front
-    base = Matrix.Translation(body + front * 0.02 * s) @ Matrix((along, -across, front)).transposed().to_4x4()
-    parts = instruments.Parts(base)
-    nut = instruments.string_instrument(parts, bass, (0.02, 0.42, 0.7) if bass else (0.72, 0.03, 0.2))
-    rig.gear = {'body': body, 'along': along, 'front': front, 'across': across, 'nut': nut,
-                'face': body + front * 0.02 * s, 'outline': instruments.body_outline(bass)}
-    # the strap: from the upper horn over the left shoulder and round the back to the end of the body
-    horn, tail = base @ Vector(instruments.STRAP_BASS if bass else instruments.STRAP_GUITAR), base @ Vector(((-0.21 if bass else -0.195) - 0.012, 0, -0.022))
-    over = (R['neck'] + R['uarm_l']) / 2 + Z * 0.12 * s
-    worn = instruments.Parts()
-    instruments.strap(worn, [(horn, front)] + round_body(wearer, R['chest'], horn, over, tail) + [(tail, front)])
-    return props(key + '_strings', parts, 'chest') + props(key + '_strap', worn, 'chest')
-
-
-def round_body(wearer, middle, a, over, b, steps=26, off=0.009):
-    """Points on the surface of `wearer`, from near `a` over `over` to near `b`, each with the way out there."""
-    tree = BVHTree.FromObject(wearer, bpy.context.evaluated_depsgraph_get())
-    n = (a - over).cross(b - over).normalized()
-    c = middle - n * (middle - over).dot(n)
-    e1 = (a - c).normalized()
-    e2 = n.cross(e1)
-    angle = lambda q: math.atan2((q - c).dot(e2), (q - c).dot(e1)) % TAU
-    end = angle(b)
-    # go round the way that passes over the shoulder
-    sweep = end if angle(over) < end else end - TAU
-    out = []
-    for i in range(1, steps):
-        t = sweep * i / steps
-        d = e1 * math.cos(t) + e2 * math.sin(t)
-        hit = tree.ray_cast(c + d * 0.6, -d, 0.6)[0]
-        if hit is not None:
-            out.append((hit + d * off, d))
-    return out
-
-
-def grip(rig, side):
-    """The middle of a closed hand at rest, and the way a thing held in it points (out past the thumb)."""
-    hand, fingers = rig.rest['hand_' + side], rig.rest['fingers_' + side]
-    return hand.lerp(fingers, 0.8) - Z * 0.025 * rig.s, -Y
-
-
-def microphone(rig, key):
-    s = rig.s
-    rig.gear = {'mouth': rig.rest['head'] + Vector((0, -0.13, 0.055)) * s}
-    at, d = grip(rig, 'r')
-    parts = instruments.Parts(instruments.frame(at, d))
-    instruments.microphone(parts)
-    return props(key + '_mic', parts, 'hand_r')
-
-
-def drum_kit(rig, key):
-    """A kit round the seated drummer, and a stick in each hand."""
-    s = rig.s
-    o = Vector((rig.rest['hips'].x, rig.rest['hips'].y, 0))
-    parts = instruments.Parts(Matrix.Translation(o) @ Matrix.Scale(s, 4))
-    g = instruments.drum_kit(parts)
-    rig.gear = {'seat': g['seat'] * s, **{k: o + g[k] * s for k in ('hat', 'snare', 'ride')},
-                **{k: o + Vector((g[k][0], g[k][1], 0)) * s for k in ('foot_l', 'foot_r')}}
-    out = props(key + '_kit', parts, None)
-    for side in ('l', 'r'):
-        at, d = grip(rig, side)
-        held = instruments.Parts(instruments.frame(at - d * 0.075 * s, d) @ Matrix.Scale(s, 4))
-        instruments.stick(held)
-        out += props('%s_stick_%s' % (key, side), held, 'hand_' + side)
-    return out
-
-
-# ---------------------------------------------------------------- the two sets
-def build_band(role, spec):
-    rig = load(spec['pack'], spec['file'], spec['height'])
-    if not rig:
-        return None
-    key = spec['key']
-    body = body_of(rig, key, plain('Cast'))
-    soften(body, 38)
-    pack_weights(body, joints_from_groups(body))
-    props = {'guitar': lambda: string_instrument(rig, key, False, body), 'bass': lambda: string_instrument(rig, key, True, body),
-             'sing': lambda: microphone(rig, key), 'drums': lambda: drum_kit(rig, key)}[spec['clip']]()
-    move, beats = {'guitar': (strings(False), 4), 'bass': (strings(True), 4), 'sing': (sing, 8), 'drums': (drums, 4)}[spec['clip']]
-    rows = rows_of(rig, written(rig, move, beats))
-    body = join([body] + props, key)
-    print('band', key, 'tris', triangles(body), 'rows', len(rows))
-    return {'key': key, 'role': role, 'objects': [body], 'meshes': {'mesh': key}, 'height': spec['height'],
-            'clips': [{'name': spec['clip'], 'rows': rows, 'beats': beats}]}
-
-
+# ---------------------------------------------------------------- the crowd
 def build_crowd(key, pack, file, height, loops):
     rig = load(pack, file, height)
     if not rig:
@@ -883,19 +622,12 @@ def write_set(name, done, extra):
 
 args.out = os.path.abspath(args.out)
 os.makedirs(args.out, exist_ok=True)
-if args.only in ('', 'band'):
-    band = [d for d in (build_band(role, spec) for role, spec in BAND.items()) if d]
-    write_set('band', band, {'band': {d['role']: {'character': d['key'], 'clip': d['clips'][0]['name']} for d in band}})
-    for d in band:
-        for o in d['objects']:
-            bpy.data.objects.remove(o)
-if args.only in ('', 'crowd'):
-    # The library's dance, sampled to the number of rows its length in beats asks for.
-    ual = found('ual1/files/*/Unreal-Godot/UAL1_Standard.glb')
-    if ual:
-        library = {'dance': sample(ual, UAL, 'Dance_Loop', 2 * FRAMES_PER_BEAT)}
-        crowd = [d for d in (build_crowd(*who, library) for who in CROWD) if d]
-        # sync: every loop is made to the beat, so the game keeps everyone on it
-        write_set('crowd', crowd, {'sync': True})
-    else:
-        print('missing the animation library: no crowd')
+# The library's dance, sampled to the number of rows its length in beats asks for.
+ual = found('ual1/files/*/Unreal-Godot/UAL1_Standard.glb')
+if ual:
+    library = {'dance': sample(ual, UAL, 'Dance_Loop', 2 * FRAMES_PER_BEAT)}
+    crowd = [d for d in (build_crowd(*who, library) for who in CROWD) if d]
+    # sync: every loop is made to the beat, so the game keeps everyone on it
+    write_set('crowd', crowd, {'sync': True})
+else:
+    print('missing the animation library: no crowd')

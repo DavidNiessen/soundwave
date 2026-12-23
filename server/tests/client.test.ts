@@ -19,7 +19,20 @@ Object.assign(globalThis, {
     removeItem: (k: string) => void storage.delete(k),
   },
 });
-const { joinSecret, online, parseInvite, parseJoinSecret, parseRecovery, partyId, serverAddress } = await import('../../src/net/client.ts');
+const {
+  dropServer,
+  joinSecret,
+  knownServers,
+  online,
+  parseInvite,
+  parseJoinSecret,
+  parsePartyInvite,
+  parseRecovery,
+  partyId,
+  partyInvite,
+  readWayIn,
+  serverAddress,
+} = await import('../../src/net/client.ts');
 const { forgetLoadedIdentity } = await import('../../src/net/identity.ts');
 
 const SONG = 'c'.repeat(64);
@@ -83,6 +96,37 @@ describe('server addresses', () => {
     expect(parseRecovery('https://play.example.com/join?recover=XyZ789')).toEqual(recovery);
     expect(parseRecovery('soundwave://join?server=https%3A%2F%2Fplay.example.com&recover=XyZ789')).toEqual(recovery);
     expect(parseInvite('https://play.example.com/join?recover=XyZ789')).toBeNull();
+  });
+
+  it('read a party’s invite out of the message it was sent in', () => {
+    const party = { server: 'https://play.example.com', code: 'B7KQX' };
+    expect(parsePartyInvite(partyInvite(party.server, party.code))).toEqual(party);
+    expect(parsePartyInvite(`hey! ${partyInvite(party.server, party.code)}. Come on`)).toEqual(party);
+    expect(parsePartyInvite('B7KQX')).toBeNull();
+    // Plain HTTP only on this machine or this network, as for any server.
+    expect(parsePartyInvite('Join my Soundwave party: B7KQX http://play.example.com')).toBeNull();
+  });
+
+  it('tell what a text typed as the way in is', () => {
+    expect(readWayIn('play.example.com')).toEqual({ kind: 'address', server: 'https://play.example.com' });
+    expect(readWayIn('https://play.example.com/join?invite=AbC123')?.kind).toBe('invite');
+    expect(readWayIn('https://play.example.com/join?recover=XyZ789')?.kind).toBe('recovery');
+    expect(readWayIn('Join my Soundwave party: B7KQX https://play.example.com')?.kind).toBe('party');
+    expect(readWayIn(' B7KQX ')).toEqual({ kind: 'code', code: 'B7KQX' });
+    expect(readWayIn('')).toBeNull();
+  });
+
+  it('keep the servers the player has been on, and survive a list that is broken', () => {
+    localStorage.setItem(
+      'soundwave.servers',
+      JSON.stringify([{ server: 'https://a.example.com', name: 'A' }, { name: 'no server' }, null]),
+    );
+    expect(knownServers()).toEqual([{ server: 'https://a.example.com', name: 'A' }]);
+    dropServer('https://a.example.com');
+    expect(knownServers()).toEqual([]);
+    localStorage.setItem('soundwave.servers', '{');
+    expect(knownServers()).toEqual([]);
+    localStorage.removeItem('soundwave.servers');
   });
 
   it('carry a party on Discord as its code and server, and read nothing else as one', () => {

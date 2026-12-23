@@ -16,13 +16,13 @@ import {
 } from '../storage/backup';
 import { deleteLibrary, listSongs } from '../storage/db';
 import { chooseSaveTarget } from '../storage/share';
-import { useHints } from './actions';
+import { EnterHint, EscHint, useHints } from './actions';
 import { Dialog } from './Dialog';
 import { HoldButton } from './HoldButton';
 
 type State =
   | { kind: 'idle' }
-  | { kind: 'exporting'; done: number; total: number }
+  | { kind: 'exporting'; done: number; total: number; title?: string }
   | { kind: 'saving' }
   | { kind: 'reading' }
   | { kind: 'confirm'; backup: BackupContents }
@@ -63,6 +63,7 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [last, setLast] = useState<'export' | 'import' | 'delete' | null>(null);
   const [hideProgress, setHideProgress] = useState(false);
+  const cancelled = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const busy =
     state.kind === 'exporting' ||
@@ -106,8 +107,14 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
     }
     if (!target) return;
     try {
+      cancelled.current = false;
+      setHideProgress(false);
       setState({ kind: 'exporting', done: 0, total: 0 });
-      const { file } = await writeBackup((p) => setState({ kind: 'exporting', ...p }));
+      const { file } = await writeBackup((p) => {
+        if (cancelled.current) throw new Error('cancelled');
+        setState({ kind: 'exporting', ...p });
+      });
+      if (cancelled.current) throw new Error('cancelled');
       setState({ kind: 'saving' });
       await target.write(file);
       await target.close();
@@ -115,6 +122,7 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
       setState({ kind: 'idle' });
     } catch (e) {
       await target.abort().catch(() => {});
+      if (cancelled.current) return setState({ kind: 'idle' });
       setState({ kind: 'error', message: `The library could not be exported: ${(e as Error).message}` });
     }
   };
@@ -192,26 +200,70 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
                   Songs you already have stay as they are; the others are added with their charts. Better scores are kept, replays are
                   added, and your settings are replaced by the backup’s. The game restarts afterwards.
                 </p>
+                <button type="button" className="btn primary big" onClick={() => void restore(b)}>
+                  Import
+                </button>
                 <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
                   Cancel
-                </button>
-                <button type="button" className="btn primary wide" onClick={() => void restore(b)}>
-                  Import
+                  <EscHint />
                 </button>
               </div>
             );
           }}
         </Dialog>
       )}
+      {(state.kind === 'exporting' || state.kind === 'saving') && !hideProgress && (
+        <Dialog
+          title="Exporting your library"
+          variant="card"
+          closeLabel={state.kind === 'saving' ? 'Hide' : 'Cancel'}
+          outsideCloses={false}
+          onClose={() => {
+            // The file is being written once every song is packed: then closing only hides this.
+            if (state.kind === 'saving') setHideProgress(true);
+            else cancelled.current = true;
+          }}
+        >
+          {(close) => (
+            <div className="pause-card">
+              <h2 className="display">Exporting your library</h2>
+              <p className="hint" role="status">
+                {state.kind === 'saving'
+                  ? 'Saving the file'
+                  : state.total
+                    ? `Song ${Math.min(state.done + 1, state.total)} of ${state.total}${state.title ? `: ${state.title}` : ''}`
+                    : 'Getting started'}
+              </p>
+              <span className="meter thick" aria-hidden>
+                <span style={{ width: `${state.kind === 'saving' ? 100 : state.total ? (state.done / state.total) * 100 : 0}%` }} />
+              </span>
+              <p className="hint small">Songs, charts, best scores, replays and settings, in one file.</p>
+              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+                {state.kind === 'saving' ? 'Hide' : 'Cancel'}
+                <EscHint />
+              </button>
+            </div>
+          )}
+        </Dialog>
+      )}
       {state.kind === 'importing' && !hideProgress && (
         // Closing this only hides it: the songs go on being added, and the row shows how far it is.
         <Dialog title="Import library" variant="card" closeLabel="Hide" onClose={() => setHideProgress(true)}>
-          <div className="pause-card">
-            <h2 className="display">Importing…</h2>
-            <p className="hint" role="status">
-              Adding songs: {progress(state.done, state.total)}
-            </p>
-          </div>
+          {(close) => (
+            <div className="pause-card">
+              <h2 className="display">Importing a library</h2>
+              <p className="hint" role="status">
+                Songs added: {progress(state.done, state.total)}
+              </p>
+              <span className="meter thick" aria-hidden>
+                <span style={{ width: `${state.total ? (state.done / state.total) * 100 : 0}%` }} />
+              </span>
+              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+                Hide
+                <EscHint />
+              </button>
+            </div>
+          )}
         </Dialog>
       )}
       {done && (
@@ -227,8 +279,9 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
               {done.media ? `, ${count(done.media, 'stage video or picture', 'stage videos and pictures')} added` : ''}. The game restarts
               to load them and the backup’s settings.
             </p>
-            <button type="button" className="btn primary wide" data-autofocus onClick={() => location.reload()}>
+            <button type="button" className="btn primary big" data-autofocus onClick={() => location.reload()}>
               Restart
+              <EnterHint />
             </button>
           </div>
         </Dialog>
@@ -237,31 +290,35 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
         <Dialog
           title="Delete everything"
           variant="card"
-          closeLabel="Keep everything"
+          closeLabel="Keep my library"
           onClose={() => state.kind === 'askDelete' && setState({ kind: 'idle' })}
         >
           {(close) => (
             <div className="pause-card">
               <h2 className="display">Delete everything?</h2>
               <p className="hint">
-                {state.kind === 'askDelete' && state.songs !== null ? `${capital(songs(state.songs))} ` : 'Every song '}
-                in your library will be deleted, with their charts, the charts you edited by hand, all best scores and every replay. Every
-                setting goes back to how the game came, key and controller bindings included.
+                This removes {state.kind === 'askDelete' && state.songs !== null ? songs(state.songs) : 'every song'}, their charts, the
+                charts you edited by hand, your best scores, every replay and your settings from this device. It cannot be undone. Export
+                your library first if you want to keep it.
               </p>
-              <p className="hint">This cannot be undone. To keep a copy, export your library first.</p>
               {/* First, so it has the focus: keeping everything is the safe answer. */}
               <button
                 type="button"
-                className="btn wide"
+                className="btn primary big"
                 data-autofocus
                 data-sfx="back"
                 disabled={state.kind === 'deleting'}
                 onClick={close}
               >
-                Keep everything
+                Keep my library
+                <EscHint />
+              </button>
+              <button type="button" className="btn wide" disabled={state.kind === 'deleting'} onClick={() => void exportLibrary()}>
+                Export library first
               </button>
               <HoldButton
                 tone="danger"
+                autoFocus={false}
                 label={state.kind === 'deleting' ? 'Deleting…' : 'Delete everything'}
                 hint={hints.mode === 'keyboard' ? 'Hold Enter to delete' : 'Hold to delete'}
                 disabled={state.kind === 'deleting'}
@@ -286,8 +343,9 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
                 {last === 'import' ? 'Could not import' : last === 'delete' ? 'Could not delete everything' : 'Could not export'}
               </h2>
               <p className="hint">{state.message}</p>
-              <button type="button" className="btn primary wide" data-autofocus onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus onClick={close}>
                 OK
+                <EnterHint />
               </button>
             </div>
           )}

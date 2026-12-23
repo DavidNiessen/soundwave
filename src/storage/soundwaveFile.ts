@@ -54,7 +54,8 @@ const MAX_SMALL_CHUNK = 32 * 1024 * 1024;
 export const MAX_INFLATED = 64 * 1024 * 1024;
 /** The most chunks a file may have: a real one has five at most, and walking each costs a read. */
 const MAX_CHUNKS = 1000;
-const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+/** The pictures a cover can be. */
+export const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 export interface SoundwaveMeta {
   title: string;

@@ -77,7 +77,9 @@ export function clientMessage(raw: unknown): ClientMessage | undefined {
   if (!isObj(raw) || typeof raw.type !== 'string') return undefined;
   switch (raw.type) {
     case 'hello':
-      return num(raw.protocol) && str(raw.token, 2000) ? { type: 'hello', protocol: raw.protocol, token: raw.token } : undefined;
+      return num(raw.protocol) && str(raw.token, 2000)
+        ? { type: 'hello', protocol: raw.protocol, token: raw.token, ...(num(raw.started) ? { started: raw.started } : {}) }
+        : undefined;
     case 'ping':
       return num(raw.t) ? { type: 'ping', t: raw.t } : undefined;
     case 'party-create':
