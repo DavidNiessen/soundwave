@@ -14106,141 +14106,17 @@ button.color-own {
   cursor: default;
 }
 
-/* A Versus lobby: the set on the left, your part, the players and Ready on the right. */
-.party-versus > .party-set {
-  flex: 1 1 24rem;
-  overflow-y: auto;
-}
-.party-set-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0 0 0.9rem;
-  color: #c9c4d6;
-}
-.party-set-head .pane-title {
-  color: var(--ink);
-  font-size: 1.88rem;
-}
-.set-lines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.set-lines > li {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.7rem 0;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
-}
-.set-n {
-  flex: none;
-  width: 1rem;
-  color: #a78bff;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-.set-lines .cover {
-  flex: none;
-  width: 3.62rem;
-  height: 3.62rem;
-  border-radius: 0.5rem;
-}
-.set-lines .two {
-  flex: 1;
-}
-.set-lines .played .cover {
-  opacity: 0.5;
-}
-.set-note {
-  display: block;
-  margin-top: 0.25rem;
-  color: #c9c4d6;
-  font-size: 0.92rem;
-  line-height: 1.35;
-}
-.set-note .link,
+/* What both lobbies share: a song's note, the figure on the lit card, ready up. */
 .sd-song-note .link {
   min-height: 1.6rem;
   margin-left: 0.4rem;
   font-size: inherit;
 }
-.set-note .transfer-bar,
 .sd-song-note .transfer-bar {
   display: block;
   width: auto;
   height: 0.38rem;
   margin: 0.4rem 0 0;
-}
-.set-state {
-  flex: none;
-  color: #c9c4d6;
-  font-size: 0.92rem;
-  font-weight: 700;
-}
-.set-lines .next .set-state {
-  color: #a78bff;
-}
-.party-set .pane-label {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 1.2rem 0 0.55rem;
-}
-.party-set > .btn.paper {
-  flex: none;
-  justify-content: space-between;
-  min-height: 3rem;
-  margin-top: 0.8rem;
-}
-.party-side {
-  flex: 1.9 1 34rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-  min-height: 0;
-}
-.part-poster {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 17rem;
-  height: auto;
-  max-width: none;
-  padding: 1.5rem 1.6rem;
-  border-radius: 1.25rem;
-}
-.part-poster > span:not(.grooves, .part-figure) {
-  position: relative;
-  z-index: 1;
-}
-.part-name {
-  font-size: 3.75rem;
-  font-weight: 700;
-  line-height: 0.92;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
-}
-.part-facts {
-  margin-top: 0.75rem;
-  font-size: 1.12rem;
-  font-weight: 600;
-}
-.part-segs {
-  display: grid;
-  gap: 0.5rem;
-  width: min(27rem, 100%);
-}
-.part-poster .grooves {
-  left: auto;
-  right: -10%;
-  top: -40%;
-  width: 80%;
 }
 .part-figure {
   position: absolute;
@@ -14257,79 +14133,6 @@ button.color-own {
   object-fit: contain;
   object-position: 100% 100%;
   transform: none;
-}
-.party-side > .party-players {
-  flex: 0 1 auto;
-  padding: 1rem 1.4rem 0.4rem;
-  overflow-y: auto;
-}
-.party-players .pane-label {
-  margin: 0 0 0.3rem;
-}
-.player-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.player-rows > li {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  min-height: 3.6rem;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
-}
-.player-rows .gone {
-  opacity: 0.55;
-}
-.tile-face {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 0;
-  border-radius: 0.56rem;
-  font-size: 1rem;
-  font-weight: 700;
-}
-.player-who {
-  flex: 1;
-  min-width: 0;
-}
-.player-row-name {
-  display: block;
-  overflow: hidden;
-  font-size: 1.12rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.player-row-pick,
-.player-row-notes {
-  color: #c9c4d6;
-}
-.player-row-notes {
-  display: block;
-  font-size: 0.88rem;
-}
-.ready-chip {
-  min-width: 5.75rem;
-  padding: 0.38rem 0.6rem;
-  border-radius: 0.44rem;
-  background: rgb(255 255 255 / 0.1);
-  font-size: 0.95rem;
-  font-weight: 700;
-  text-align: center;
-}
-.player-rows .ready .ready-chip {
-  background: #a78bff;
-  color: #0b0a0f;
-}
-.player-rows .party-remove {
-  flex: none;
-  position: static;
-  background: none;
-  color: #c9c4d6;
 }
 .party-calibrate {
   display: flex;
@@ -14807,11 +14610,11 @@ button.color-own {
   font-size: 0.88rem;
   line-height: 1.25;
 }
-.sd-strip > .party-go {
+:is(.sd-strip, .vs-low) > .party-go {
   flex-direction: column;
   gap: 0.6rem;
 }
-.sd-strip > .party-go > .btn.big {
+:is(.sd-strip, .vs-low) > .party-go > .btn.big {
   flex: 1;
   justify-content: space-between;
   padding: 0 1.3rem;
@@ -14821,27 +14624,27 @@ button.color-own {
   letter-spacing: -0.02em;
 }
 /* Whom it waits for is a sentence, so it is set smaller than the one word. */
-.sd-strip > .party-go > .btn.is-ready {
+:is(.sd-strip, .vs-low) > .party-go > .btn.is-ready {
   font-size: clamp(1.2rem, 1.4vw, 1.5rem);
   text-align: left;
   white-space: normal;
 }
-.sd-strip > .party-go > .hold-btn.primary {
+:is(.sd-strip, .vs-low) > .party-go > .hold-btn.primary {
   flex: none;
   min-height: 3.5rem;
   padding: 0.45rem 1.3rem;
 }
-.sd-strip > .party-go .hold-text {
+:is(.sd-strip, .vs-low) > .party-go .hold-text {
   margin-right: auto;
 }
-.sd-strip > .party-go > .hold-btn.primary .hold-label {
+:is(.sd-strip, .vs-low) > .party-go > .hold-btn.primary .hold-label {
   font-size: 1.1rem;
 }
-.sd-strip > .party-go > .hold-btn.primary .hold-hint {
+:is(.sd-strip, .vs-low) > .party-go > .hold-btn.primary .hold-hint {
   font-size: 0.88rem;
   line-height: 1.2;
 }
-.sd-strip > .party-go > .party-wait {
+:is(.sd-strip, .vs-low) > .party-go > .party-wait {
   flex: none;
 }
 /* Narrower than a desktop: the songs and ready up on one row, the rules side by side under them. */
@@ -14877,7 +14680,6 @@ button.color-own {
     margin: 0;
   }
   .party-room,
-  .party-side,
   .sd-lobby,
   .sd-cards {
     flex: none;
@@ -14894,28 +14696,13 @@ button.color-own {
   .party-room .seat .player-name {
     font-size: 1.4rem;
   }
-  .mode-cards,
-  .party-versus {
+  .mode-cards {
     flex-direction: column;
     align-items: stretch;
   }
   .mode-card {
     flex: none;
     min-height: 11rem;
-  }
-  .party-versus > .party-set {
-    order: 1;
-    flex: none;
-  }
-  .part-poster {
-    flex: none;
-    min-height: 19rem;
-  }
-  .part-figure {
-    opacity: 0.5;
-  }
-  .player-rows > li {
-    flex-wrap: wrap;
   }
   .party-go {
     flex-direction: column;
@@ -14930,7 +14717,8 @@ button.color-own {
   }
   /* You, ready up, the others, the songs, the rules: what a player does comes first. */
   .sd-cards,
-  .sd-strip {
+  .sd-strip,
+  .vs-low {
     display: contents;
   }
   .sd-lobby .sd-me {
@@ -14945,10 +14733,10 @@ button.color-own {
     bottom: 7.4rem;
     height: 60%;
   }
-  .sd-strip > .party-go {
+  :is(.sd-strip, .vs-low) > .party-go {
     order: 2;
   }
-  .sd-strip > .party-go > .btn.big {
+  :is(.sd-strip, .vs-low) > .party-go > .btn.big {
     flex: none;
     min-height: 4.4rem;
   }
@@ -14996,7 +14784,500 @@ button.color-own {
     gap: 0.7rem;
   }
 }
-:root[data-motion='reduced'] :is(.mode-card, .part-figure) {
+
+/* A Versus lobby (VersusLobby.tsx): the songs as tall panels of their covers, the next one wide, over
+   this player's card, the others and ready up. */
+.vs-top {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.6rem 2rem;
+  margin-bottom: 0.4rem;
+}
+.vs-top > .sd-lead {
+  text-wrap: balance;
+}
+.vs-who {
+  display: grid;
+  grid-template-columns: minmax(14rem, auto) auto;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+.vs-who-label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.vs-who > .segbar {
+  flex-wrap: nowrap;
+}
+.vs-who > .segbar > button {
+  flex: 1 1 0;
+}
+.vs-who > .segbar > button.on {
+  background: #fff;
+  color: #0b0a0f;
+}
+.vs-who-host {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.vs-songs {
+  flex: 1.5;
+  display: flex;
+  gap: 0.6rem;
+  min-height: 14rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vs-songs > li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--panel);
+}
+.vs-songs > .lead {
+  flex-grow: 2.3;
+}
+/* More than eight: the next one beside two rows of the rest. */
+.vs-songs.grid {
+  display: grid;
+  grid-template-columns: 3fr repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.vs-songs.grid > .lead {
+  grid-row: 1 / 3;
+}
+.vs-song > .cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+.vs-song.done > .cover {
+  filter: grayscale(1) brightness(0.5);
+}
+.vs-n {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0 0 0.7rem 0;
+  background: #0b0a0f;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.lead > .vs-n {
+  padding: 0.65rem 1.1rem;
+  background: var(--act);
+  font-size: 1.4rem;
+}
+.vs-words {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.65rem 0.85rem 0.7rem;
+  background: #0b0a0f;
+}
+.vs-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.vs-sub {
+  display: block;
+  overflow: hidden;
+  margin-top: 0.25rem;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vs-songs[data-many] .vs-title {
+  font-size: 1.1rem;
+}
+.vs-songs.grid .vs-song:not(.lead) > .vs-words {
+  padding: 0.4rem 0.6rem 0.45rem;
+}
+.vs-songs.grid .vs-song:not(.lead) .vs-title {
+  display: block;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vs-songs.grid .vs-song:not(.lead) .vs-sub {
+  margin-top: 0.05rem;
+  font-size: 0.85rem;
+}
+.vs-songs.grid .vs-song:not(.lead) > .vs-n {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.9rem;
+}
+.vs-songs .lead > .vs-words {
+  padding: 0.9rem 1.2rem 1rem;
+  background: #fff;
+  color: #0b0a0f;
+}
+.vs-songs .lead .vs-title {
+  font-size: clamp(1.7rem, 2.9vw, 3.4rem);
+  /* Room for the tails of its letters, which the clip would cut. */
+  padding-bottom: 0.14em;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.vs-songs .lead .vs-sub {
+  margin-top: 0.2rem;
+  color: #4b4658;
+  font-size: 1.1rem;
+}
+/* Whoever picked the song stands on its words, whatever height those take. */
+.vs-song.lead {
+  display: flex;
+  flex-direction: column;
+}
+.vs-song.lead > .vs-picker {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 1.6rem;
+  animation: seat-rise 0.42s var(--ease-out) backwards;
+}
+.vs-song.lead > .vs-words {
+  position: relative;
+  inset: auto;
+  flex: none;
+  margin-top: auto;
+}
+.vs-picker .figure,
+.vs-figure .figure {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 100% 100%;
+  transform: none;
+}
+.vs-songs > .vs-add {
+  flex-grow: 0.6;
+  background: none;
+}
+.vs-add > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.6rem;
+  border-radius: inherit;
+  background: var(--raised);
+  font-weight: 600;
+  text-align: center;
+}
+:root[data-input='mouse'] .vs-add > button:hover {
+  background: var(--raised-hi);
+}
+.vs-songs > .vs-add:only-child {
+  flex-grow: 1;
+}
+.vs-add:only-child > button {
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.vs-add-cap {
+  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.vs-songs > .vs-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.6rem;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-align: center;
+}
+.vs-total > b {
+  color: #fff;
+  font-size: 1.15rem;
+}
+.vs-total:only-child > b {
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+}
+.vs-low {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(23rem, 0.42fr) minmax(0, 0.64fr) minmax(16rem, 0.34fr);
+  gap: 0.75rem;
+  min-height: 13.5rem;
+}
+.vs-lobby .sd-me {
+  padding: 0.9rem;
+}
+.vs-lobby .sd-me .player-name {
+  font-size: 2.2rem;
+}
+.vs-lobby .sd-me .player-pick {
+  margin-top: 0.1rem;
+  font-size: 1.05rem;
+}
+.vs-lobby .sd-me .grooves {
+  left: 50%;
+  top: 50%;
+  width: 40rem;
+  margin: -16rem 0 0 -20rem;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* The switches cover its legs at most, never its face. */
+@media (min-width: 901px) {
+  .vs-lobby .sd-me .part-figure .figure {
+    right: 0.4rem;
+    bottom: 1.6rem;
+    height: calc(100% - 2.1rem);
+  }
+}
+.vs-players {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0.4rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vs-players > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.6rem;
+  overflow: hidden;
+  padding: 0 0.4rem 0 0.9rem;
+  border-radius: 0.7rem;
+  background: var(--panel);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.vs-players > .ready {
+  background: #fff;
+  color: #0b0a0f;
+}
+.vs-players > .gone > :not(.vs-player) {
+  opacity: 0.5;
+}
+.vs-player {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.vs-player > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vs-player > .player-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.vs-player > .player-pick {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.vs-players > .ready .player-pick {
+  color: #4b4658;
+}
+.vs-players .player-pick.wrong {
+  color: #ffc98a;
+}
+.vs-players > .ready .player-pick.wrong {
+  color: #8a4300;
+}
+.vs-players[data-size='l'] .player-name {
+  font-size: clamp(2rem, 3vw, 3.2rem);
+}
+.vs-players[data-size='l'] .player-pick {
+  font-size: 1.15rem;
+}
+.vs-players[data-size='m'] .player-name {
+  font-size: 1.5rem;
+}
+.vs-players[data-size='xs'] .player-name {
+  font-size: 1.05rem;
+}
+.vs-players[data-size='xs'] .player-pick {
+  font-size: 0.82rem;
+}
+.vs-players[data-size='xs'] > li {
+  gap: 0.3rem;
+  padding: 0 0.15rem 0 0.7rem;
+}
+.vs-figure {
+  position: absolute;
+  inset: 0.4rem 2.9rem 0 auto;
+  width: 7rem;
+  animation: seat-rise 0.42s var(--ease-out) backwards;
+}
+/* Few players have a figure each, and say whether they are ready under the name to leave it room. */
+.vs-players:is([data-size='l'], [data-size='m']) > li:not(.vs-free) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 0.1rem 0.3rem;
+}
+.vs-players[data-size='l'] > li:not(.vs-free) {
+  grid-template-columns: minmax(0, 1fr) 15rem auto;
+}
+.vs-players[data-size='l'] .vs-figure {
+  width: 15rem;
+}
+.vs-players:is([data-size='l'], [data-size='m']) .vs-player {
+  align-self: end;
+}
+.vs-players:is([data-size='l'], [data-size='m']) .vs-state {
+  grid-area: 2 / 1;
+  align-self: start;
+  margin: 0;
+}
+.vs-players:is([data-size='l'], [data-size='m']) .party-remove {
+  grid-area: 1 / 3 / 3;
+}
+.vs-state {
+  flex: none;
+  margin-left: auto;
+  padding-right: 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.vs-players[data-size='xs'] .vs-state {
+  font-size: 0.82rem;
+}
+.vs-players .party-remove {
+  position: static;
+  flex: none;
+  background: none;
+  color: inherit;
+}
+.vs-players[data-size='xs'] .party-remove {
+  width: 2.2rem;
+  min-width: 0;
+}
+:root[data-input='mouse'] .vs-players .party-remove:hover {
+  background: rgb(128 120 145 / 0.3);
+}
+.vs-players > .vs-free {
+  color: var(--ink-2);
+  font-weight: 600;
+  line-height: 1.25;
+}
+@media (max-width: 1420px) {
+  .vs-top {
+    gap: 0.6rem 1.2rem;
+  }
+  .vs-low {
+    grid-template-columns: minmax(21rem, 0.4fr) minmax(0, 0.64fr) minmax(14rem, 0.3fr);
+  }
+  .vs-players:is([data-size='s'], [data-size='xs']) .player-name {
+    font-size: 1.05rem;
+  }
+  /* In a full party only those who are ready say so, which leaves the names room. */
+  .vs-players[data-size='xs'] > :not(.ready) .vs-state {
+    display: none;
+  }
+}
+/* On a phone: you, ready up, the songs (the next one large, the rest two a row), the others. */
+@media (max-width: 900px) {
+  .vs-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vs-who {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vs-who > .btn {
+    justify-content: space-between;
+  }
+  .vs-low {
+    display: contents;
+  }
+  .vs-low > .party-go {
+    order: 2;
+  }
+  .vs-songs,
+  .vs-songs.grid {
+    order: 4;
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(4rem, auto);
+    min-height: 0;
+  }
+  .vs-songs > :is(.lead, :only-child),
+  .vs-songs.grid > .lead {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: 17rem;
+  }
+  .vs-songs > :is(.vs-add, .vs-total):only-child {
+    height: 9rem;
+  }
+  .vs-songs > .vs-add:not(:only-child) {
+    grid-column: 1 / -1;
+    height: 4rem;
+  }
+  .vs-lobby .sd-board-pane,
+  .vs-players {
+    order: 5;
+  }
+  .vs-song {
+    height: 12rem;
+  }
+  .vs-players {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(3.9rem, auto);
+  }
+  .vs-players[data-size] > li {
+    padding-block: 0.5rem;
+  }
+}
+:root[data-motion='reduced'] :is(.mode-card, .part-figure, .vs-picker, .vs-figure) {
   animation: none;
 }
 .lobby .who > .hex.new {

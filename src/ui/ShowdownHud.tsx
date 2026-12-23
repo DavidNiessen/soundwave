@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { online } from '../net/client';
 import { standing } from '../net/standing';
 import { ICON_STROKE } from './icons';
-import { ordinal } from './PartyScreen';
+import { ordinal } from './ordinal';
 
 /** The player's own Strike: on whom, when it went (performance.now ms) and how long its hit lasts. */
 export interface StrikeNote {

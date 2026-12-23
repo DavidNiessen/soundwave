@@ -41,7 +41,7 @@ import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types'
 import type { Results } from '../game/GameSession';
 import { isCalibrated, type Settings } from '../game/settings';
 import { TAB_EVENT } from '../input/menuNav';
-import { formatTime, type Pick } from '../game/setlist';
+import type { Pick } from '../game/setlist';
 import { keysOf } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
 import { confirmInput } from '../input/pads';
@@ -60,7 +60,6 @@ import {
   type ResultLine,
   type SetSong,
   type ShowdownOptions,
-  type SongResults,
 } from '../net/protocol';
 import type { SongMeta } from '../storage/db';
 import { EnterHint, EscHint, Hint, useActions, useHints, type Action } from './actions';
@@ -73,13 +72,16 @@ import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } fro
 import ringPicture from './band/ring.webp';
 import { Grooves, SceneGround } from './MatchArt';
 import { PageBack, PageHead } from './PageHead';
-import { PartyNews, PlayerFigure, Podium, Seat, useSeats, type Place } from './PartyArt';
+import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
 import { Seg } from './Seg';
 import { ShowdownLobby, type Rule } from './ShowdownLobby';
 import { copyLink } from './ServerAdmin';
 import { useStageCovered } from './useStageCovered';
 import { DoorLine, Doors, DoorSaid, doorTaken, hostOf, WhereDoors, type Door } from './WayIn';
+import { ordinal } from './ordinal';
 import { posterTitle } from './posterTitle';
+import { VersusLobby } from './VersusLobby';
+import { totalsOf } from './versusWords';
 
 interface Props {
   /** The player's library, by song id. */
@@ -761,48 +763,6 @@ function Seats({
   );
 }
 
-/** The players of Versus's lobby: who they are, what they play, and whether they are ready. */
-function Players({ party, me, host }: { party: PartyState; me: Member; host: boolean }) {
-  const [removing, setRemoving] = useState<Member | null>(null);
-  return (
-    <>
-      <PartyNews party={party} me={me.id} />
-      <ul className="player-rows" aria-label="Players">
-        {party.members.map((m) => {
-          const wrong = troubles(m, party.set.length);
-          const pick = `${PART_LABEL[m.part]}, ${DIFFICULTY_LABEL[m.difficulty]}`;
-          const tags = [m.id === party.host ? 'host' : '', m.id === me.id ? 'you' : ''].filter(Boolean);
-          return (
-            <li key={m.id} className={`${m.ready ? 'ready' : ''} ${m.connected ? '' : 'gone'}`}>
-              <PlayerFace id={m.id} className="tile-face" />
-              <span className="player-who">
-                <span className="player-row-name">
-                  {m.name}
-                  {tags.length > 0 && `, ${tags.join(', ')}`}
-                </span>
-                {wrong.length > 0 && <span className="player-row-notes">{wrong.join('. ')}</span>}
-              </span>
-              <span className="player-row-pick">{pick}</span>
-              <span className="ready-chip">{m.ready ? 'Ready' : 'Not ready'}</span>
-              {host && m.id !== me.id && (
-                <button
-                  type="button"
-                  className="icon-btn party-remove"
-                  aria-label={`Remove ${m.name} from the party`}
-                  onClick={() => setRemoving(m)}
-                >
-                  <UserMinus strokeWidth={ICON_STROKE} aria-hidden />
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {removing && <RemovePlayer player={removing} onClose={() => setRemoving(null)} />}
-    </>
-  );
-}
-
 /**
  * Leaving the party. The host's leaving ends it for everyone, so they hold it (its key too); everyone
  * else leaves with a press.
@@ -974,7 +934,7 @@ function ModeLobby({
   const hints = useHints(settings);
   const calibrated = isCalibrated(settings);
   const [calibrating, setCalibrating] = useState(false);
-  /** The player the host is about to remove, in a Showdown's lobby (Versus asks from its own list). */
+  /** The player the host is about to remove. */
   const [removing, setRemoving] = useState<Member | null>(null);
   const transfers = useSyncExternalStore(partySongs.subscribe, partySongs.transfers);
   const held = useSyncExternalStore(partySongs.subscribe, partySongs.songs);
@@ -1008,9 +968,6 @@ function ModeLobby({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [everyone, party.phase, mineKey, sentKey]);
   const toggleEveryone = () => online.setEveryonePicks(!everyone);
-  /** Who put each song in, with everyone picking. */
-  const pickedBy = (id: string) => (everyone ? party.members.find((m) => m.picks?.some((p) => p.id === id))?.name : undefined);
-
   const choose = (part: Part, difficulty: Difficulty) => {
     onPick({ part, difficulty });
     online.ready(part, difficulty, me.ready, have, calibrated);
@@ -1036,7 +993,6 @@ function ModeLobby({
   // Whether the host has the next song: everyone plays their charts, so without it nothing starts.
   const hostHas =
     !!nextSong && (host ? playable(nextSong.id) : !!party.members.find((m) => m.id === party.host)?.have.includes(nextSong.id));
-  const total = formatTime(party.set.reduce((t, x) => t + x.duration, 0));
   // Everyone ready (two or more): the next song counts down and starts by itself; the host can still start it now.
   // Not while the host cannot start it: a count that runs out on nothing says something that is not so.
   const counting = !watching && hostHas && party.members.filter((m) => m.connected).length >= 2 && everyoneReady;
@@ -1066,8 +1022,8 @@ function ModeLobby({
       bar: false,
       run: toggleReady,
     },
-    { id: 'party-part', label: 'Next part', icon: PART_ICON[me.part], ...keysOf('party.part'), bar: !locked && !sd, run: nextPart },
-    { id: 'party-difficulty', label: 'Next difficulty', icon: Gauge, ...keysOf('party.difficulty'), bar: !sd, run: nextDifficulty },
+    { id: 'party-part', label: 'Next part', icon: PART_ICON[me.part], ...keysOf('party.part'), bar: false, run: nextPart },
+    { id: 'party-difficulty', label: 'Next difficulty', icon: Gauge, ...keysOf('party.difficulty'), bar: false, run: nextDifficulty },
     ...(!calibrated
       ? [
           {
@@ -1188,14 +1144,6 @@ function ModeLobby({
       onPick={(d) => choose(me.part, d)}
     />
   );
-  const pickSongs = canPick && (
-    <button type="button" className="btn paper" data-action="party-pick-songs" onClick={onPickSongs}>
-      {everyone ? `Pick your songs, ${Math.min(mine.length, quota)} of ${quota}` : 'Pick songs'}
-      <Hint {...keysOf('party.pickSongs')} {...hints} />
-    </button>
-  );
-  const note = (song: SetSong) =>
-    songNote({ song, party, mine: library.get(song.id), serverOn, transfer: transfers[song.id], held: !!held[song.id] });
   const calibrate = !calibrated && (
     <p className="party-calibrate">
       <span>Your audio offset was never set on this output, and scores are compared here.</span>
@@ -1255,6 +1203,32 @@ function ModeLobby({
     />
   );
 
+  const wrong = songNotes({ party, library, serverOn, transfers, held });
+  /** What both lobbies are given. */
+  const shared = {
+    party,
+    me,
+    host,
+    hints,
+    library,
+    left: counting ? left : null,
+    nextIndex,
+    partSeg,
+    diffSeg,
+    board: watching && <PartyBoardPanel s={s} party={party} hints={hints} />,
+    notes: (wrong.length > 0 || calibrate) && (
+      <div className="sd-notes">
+        {wrong}
+        {calibrate}
+      </div>
+    ),
+    go,
+    onPickSongs: canPick ? onPickSongs : undefined,
+    troubles: (m: Member) => troubles(m, party.set.length),
+    onRemove: setRemoving,
+  };
+
+  let lobby;
   if (sd) {
     const onePart = sd.part ?? me.part;
     const rules: Rule[] = [
@@ -1283,208 +1257,100 @@ function ModeLobby({
         run: toggleRotation,
       },
     ];
-    const wrong = party.set.map((song) => ({ song, ...note(song) })).filter((x) => !x.fine);
-    return (
-      <>
-        <header className="page-head sub-head">
-          <PageBack hints={hints} onBack={back} label={toModes ? 'Other mode' : 'Back'} />
-          <div className="head-end">{head}</div>
-        </header>
-        <PartyNews party={party} me={me.id} />
-        <ShowdownLobby
-          party={party}
-          me={me}
-          host={host}
-          hints={hints}
-          library={library}
-          left={counting ? left : null}
-          nextIndex={nextIndex}
-          rules={rules}
-          partSeg={partSeg}
-          diffSeg={diffSeg}
-          board={watching && <PartyBoardPanel s={s} party={party} hints={hints} />}
-          notes={
-            (wrong.length > 0 || calibrate) && (
-              <div className="sd-notes">
-                {wrong.map((x) => (
-                  <p key={x.song.id} className="sd-song-note">
-                    <b>{x.song.title}</b> {x.node}
-                  </p>
-                ))}
-                {calibrate}
-              </div>
-            )
-          }
-          go={go}
-          onPickSongs={canPick ? onPickSongs : undefined}
-          troubles={(m) => troubles(m, party.set.length)}
-          onRemove={setRemoving}
-        />
-        {removing && <RemovePlayer player={removing} onClose={() => setRemoving(null)} />}
-        {calibration}
-      </>
-    );
-  }
+    lobby = <ShowdownLobby {...shared} rules={rules} />;
+  } else lobby = <VersusLobby {...shared} notesInSet={notes} onEveryonePicks={toggleEveryone} />;
 
   return (
     <>
-      <PageHead title={MODES[mode].label} hints={hints} onBack={back} backLabel={toModes ? 'Other mode' : undefined}>
-        {head}
-      </PageHead>
-      <div className="panes party-versus">
-        <section className="pane party-set" aria-label="The set">
-          <header className="party-set-head">
-            <h2 className="pane-title">The set</h2>
-            <span>
-              {everyone
-                ? `${party.set.length} of ${quota * party.members.length} songs`
-                : `${party.set.length} of 4 songs${party.set.length && total ? `, ${total}` : ''}`}
-            </span>
-          </header>
-          {party.set.length > 0 ? (
-            <ol className="set-lines">
-              {party.set.map((song, i) => {
-                const by = pickedBy(song.id);
-                const n = note(song);
-                const played = party.results.some((r) => r.songIndex === i);
-                const next = !watching && i === nextIndex;
-                return (
-                  <li key={song.id} className={next ? 'next' : played ? 'played' : ''}>
-                    <span className="set-n" aria-hidden>
-                      {i + 1}
-                    </span>
-                    <SongCover id={song.id} blob={library.get(song.id)?.cover} title={song.title} />
-                    <span className="two">
-                      <span className="two-title">{song.title}</span>
-                      <span className="two-sub">{by ? `Picked by ${by}` : song.artist}</span>
-                      {!n.fine && <span className="set-note">{n.node}</span>}
-                    </span>
-                    {(played || next) && <span className="set-state">{played ? 'Played' : 'Next'}</span>}
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className="pane-note">
-              {everyone
-                ? `Each of you puts in ${quota === 1 ? 'one song' : `${quota} songs`}, the first of your setlist. Players who lack one get it through the server.`
-                : host
-                  ? 'Pick up to four songs from your library. Players who lack one get it from you.'
-                  : `${hostName} is picking the songs. Songs you lack come to you by themselves.`}
-            </p>
-          )}
-          <h3 className="pane-label">
-            Who picks the songs
-            {host && <Hint {...keysOf('party.everyonePicks')} {...hints} />}
-          </h3>
-          <Seg
-            label="Who picks the songs"
-            value={everyone ? 'all' : 'host'}
-            options={[
-              { value: 'all', label: 'Everyone picks', disabled: !host || watching },
-              { value: 'host', label: 'Host picks', disabled: !host || watching },
-            ]}
-            onPick={(v) => (v === 'all') !== everyone && toggleEveryone()}
-          />
-          <span className="pane-gap" />
-          {pickSongs}
-        </section>
-        <div className="party-side">
-          {watching ? (
-            <section className="pane">
-              <PartyBoardPanel s={s} party={party} hints={hints} />
-            </section>
-          ) : (
-            <section className="tile poster lit part-poster" aria-label="Your part">
-              <Grooves />
-              <span className="part-figure" key={me.part} aria-hidden>
-                <PlayerFigure part={me.part} look={me.avatar} id={`mine-${me.id}`} />
-              </span>
-              <span className="part-name">{PART_LABEL[me.part]}</span>
-              <span className="part-facts">
-                {DIFFICULTY_LABEL[me.difficulty]}
-                {notes !== null && `, ${notes.toLocaleString()} notes in the set`}
-              </span>
-              <span className="pane-gap" />
-              <span className="part-segs">
-                {partSeg}
-                {diffSeg}
-              </span>
-            </section>
-          )}
-          <section className="pane party-players">
-            <h2 className="pane-label">Players</h2>
-            <Players party={party} me={me} host={host} />
-          </section>
-          {calibrate}
-          {go}
-        </div>
-      </div>
+      <header className="page-head sub-head">
+        <PageBack hints={hints} onBack={back} label={toModes ? 'Other mode' : 'Back'} />
+        <div className="head-end">{head}</div>
+      </header>
+      <PartyNews party={party} me={me.id} />
+      {lobby}
+      {removing && <RemovePlayer player={removing} onClose={() => setRemoving(null)} />}
       {calibration}
     </>
   );
 }
 
 /**
- * What there is to say about a song of the set for this player: who has it, or how it is coming.
- * `fine` where nothing needs a look: everyone has it.
+ * What there is to say about the set's songs for this player: which are missing, and how they are
+ * coming. Songs with the same thing to say share a line, so a long set does not push the lobby off
+ * the screen; songs everyone has say nothing.
  */
-function songNote({
-  song,
+function songNotes({
   party,
-  mine,
+  library,
   serverOn,
-  transfer,
+  transfers,
   held,
 }: {
-  song: SetSong;
   party: PartyState;
-  mine: SongMeta | undefined;
+  library: Map<string, SongMeta>;
   serverOn: boolean;
-  transfer: Transfer | undefined;
-  /** Downloaded for this party only: it goes when the player leaves, unless they keep it. */
-  held: boolean;
-}): { node: React.ReactNode; fine?: boolean } {
-  if (transfer?.state === 'getting')
-    return {
-      node: (
+  transfers: Record<string, Transfer | undefined>;
+  /** Songs downloaded for this party only: they go when the player leaves, unless they keep them. */
+  held: Record<string, unknown>;
+}): React.ReactNode[] {
+  const groups = new Map<string, SetSong[]>();
+  const having = (song: SetSong) => party.members.filter((m) => m.have.includes(song.id)).length;
+  for (const song of party.set) {
+    const kind =
+      transfers[song.id]?.state ??
+      (!library.has(song.id) ? 'lacking' : held[song.id] ? 'held' : having(song) < party.members.length ? 'some' : null);
+    if (kind) groups.set(kind, [...(groups.get(kind) ?? []), song]);
+  }
+  return [...groups].map(([kind, songs]) => {
+    const one = songs.length === 1;
+    const [it, comes] = one ? ['it', 'It comes'] : ['them', 'They come'];
+    let said: React.ReactNode;
+    if (kind === 'getting') {
+      const far = (x: SetSong) => {
+        const now = transfers[x.id];
+        return now?.state === 'getting' ? now.done : 0;
+      };
+      const done = songs.reduce((sum, x) => sum + far(x), 0) / songs.length;
+      said = (
         <>
-          Coming to you, {Math.round(transfer.done * 100)}%
-          <span className="transfer-bar" style={{ ['--done' as string]: transfer.done }} aria-hidden />
+          Coming to you, {Math.round(done * 100)}%
+          <span className="transfer-bar" style={{ ['--done' as string]: done }} aria-hidden />
         </>
-      ),
-    };
-  if (transfer?.state === 'sending') return { node: 'Sending it to the players who lack it…' };
-  if (transfer?.state === 'failed')
-    return {
-      node: (
+      );
+    } else if (kind === 'sending') said = `Sending ${it} to the players who lack ${it}…`;
+    else if (kind === 'failed') {
+      const first = transfers[songs[0].id];
+      said = (
         <>
-          <span className="warn">{transfer.message}</span>
-          <button type="button" className="link" onClick={() => partySongs.retry(song.id)}>
+          <span className="warn">{first?.state === 'failed' && first.message}</span>
+          <button type="button" className="link" onClick={() => songs.forEach((x) => partySongs.retry(x.id))}>
             Try again
           </button>
         </>
-      ),
-    };
-  if (!mine)
-    return {
-      node: serverOn
-        ? 'You lack it. It comes from the host’s game, unless they keep their songs to themselves.'
-        : 'You lack it, and this server does not pass songs on. Add it yourself, or sit it out.',
-    };
-  if (held)
-    return {
-      node: (
+      );
+    } else if (kind === 'lacking')
+      said = serverOn
+        ? `You lack ${it}. ${comes} from the host’s game, unless they keep their songs to themselves.`
+        : `You lack ${it}, and this server does not pass songs on. Add ${it} yourself, or sit ${it} out.`;
+    else if (kind === 'held')
+      said = (
         <>
           Here for this party.
-          <button type="button" className="link" onClick={() => void partySongs.keep(song.id)}>
-            Keep it
+          <button type="button" className="link" onClick={() => songs.forEach((x) => void partySongs.keep(x.id))}>
+            Keep {it}
           </button>
         </>
-      ),
-    };
-  const count = party.members.filter((m) => m.have.includes(song.id)).length;
-  return { node: `${count} of ${party.members.length} have it`, fine: count === party.members.length };
+      );
+    else said = one ? `${having(songs[0])} of ${party.members.length} have it` : 'Not everyone has them yet.';
+    return (
+      <p key={kind} className="sd-song-note">
+        <b title={songs.map((x) => x.title).join(', ')}>
+          {songs.length > 2 ? `${songs.length} songs` : songs.map((x) => x.title).join(' and ')}
+        </b>{' '}
+        {said}
+      </p>
+    );
+  });
 }
 
 /* While a song plays ---------------------------------------------------------------------- */
@@ -1526,13 +1392,6 @@ export function PartyBoard({ me }: { me: string }) {
     </ol>
   );
 }
-
-/** "1st", "2nd", "13th". */
-export const ordinal = (n: number) => {
-  const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-  return `${n}${suffix}`;
-};
 
 /** A player's badge: a disc in their look's colours with their initial (violet without a look). */
 export function PlayerFace({ id, className = '' }: { id: string; className?: string }) {
@@ -2240,21 +2099,6 @@ function ResultTable({ lines, me }: { lines: ResultLine[]; me: string }) {
       ))}
     </ol>
   );
-}
-
-/** The whole set: every player's songs added up, the best first. */
-function totalsOf(party: PartyState) {
-  const totals = new Map<string, { id: string; name: string; score: number; songs: number }>();
-  for (const r of party.results as SongResults[])
-    for (const l of r.lines) {
-      const t = totals.get(l.id) ?? { id: l.id, name: l.name, score: 0, songs: 0 };
-      if (l.result) {
-        t.score += l.result.score;
-        t.songs++;
-      }
-      totals.set(l.id, t);
-    }
-  return [...totals.values()].sort((a, b) => b.score - a.score);
 }
 
 /** The set song by song: a column for each of the first four (and you), each song's best on black. */
