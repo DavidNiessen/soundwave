@@ -213,6 +213,14 @@ export const COMMANDS: Command[] = [
     { id: 'settings.search', label: 'Search all settings', key: 'Slash', pad: 'b8' },
     { id: 'settings.resetOne', label: 'Put one setting back to its default', key: 'KeyX', pad: 'b2' },
     { id: 'settings.reset', label: 'Restore defaults', key: 'KeyR', pad: 'b3' },
+    { id: 'settings.show', label: 'Show a found setting in its group', key: 'KeyG', pad: 'b10' },
+    { id: 'settings.timing', label: 'Find my timing by tapping', key: 'KeyT', pad: 'b9' },
+    { id: 'settings.playing', label: 'Playing', key: 'Digit1' },
+    { id: 'settings.controls', label: 'Controls', key: 'Digit2' },
+    { id: 'settings.sound', label: 'Sound', key: 'Digit3' },
+    { id: 'settings.picture', label: 'Picture', key: 'Digit4' },
+    { id: 'settings.online', label: 'Online', key: 'Digit5' },
+    { id: 'settings.library', label: 'Library and updates', key: 'Digit6' },
   ]),
   ...cmd('stages', [
     // New stage sits where the library's Add songs does; Customize is in a stage's menu for a controller.

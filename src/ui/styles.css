@@ -1663,19 +1663,19 @@ img.cover {
 /* Glass: the large surfaces are panes of smoked glass over the stage, with a fine light edge and a
    catch of light along the top. Only these blur what is behind them (each blur is drawn again with
    every frame of the stage); rows and buttons on them are plain see-through layers. */
-:is(.tile, .now, .setlist, .set-card, .ready-panel, .detail-card, .results-main, .vk, .dialog, .song-list, .set-list) {
+:is(.tile, .now, .setlist, .set-card, .ready-panel, .results-main, .vk, .dialog, .song-list, .set-list) {
   /* On dark glass an inset well is faintly lit, not darkened (black on black would vanish). */
   --well: rgb(255 255 255 / 0.06);
   box-shadow: inset 0 0 0 1px var(--glass-edge);
 }
 
 /* Shortcuts: a key, a controller button and a mouse button for each, in three even columns. */
-.set-list[aria-labelledby='tab-shortcuts'] .set-row:not(.lanes) .set-control.caps {
+.set-row.three .set-control.caps {
   display: grid;
   grid-template-columns: 8.6rem 3.2rem 7.2rem;
   justify-content: end;
 }
-.set-list[aria-labelledby='tab-shortcuts'] .set-row:not(.lanes) .set-control.caps .keycap {
+.set-row.three .set-control.caps .keycap {
   width: 100%;
   padding-inline: 0.5rem;
   white-space: nowrap;
@@ -2543,38 +2543,6 @@ input.text {
 .pad-name {
   font-weight: 700;
   color: var(--ink);
-}
-
-.set-detail {
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 1rem;
-}
-.detail-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  padding: 1.2rem;
-  border-radius: var(--r-l);
-  background: var(--panel);
-  animation: fade-in 0.25s var(--ease);
-}
-.detail-help {
-  color: var(--ink-2);
-  line-height: 1.5;
-  max-width: 60ch;
-}
-.detail-note {
-  color: #ffc98a;
-  font-weight: 600;
-}
-.detail-range {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
-}
-.detail-range .num {
-  font-size: 2rem;
 }
 
 /* Notifications (Notifications.tsx): a short stack that comes and goes on its own, at the top right
@@ -3872,18 +3840,6 @@ input.text {
     font-size: 1.1rem;
   }
 
-  /* Settings: one column; the highlighted row explains itself in place. */
-  .settings-body {
-    grid-template-columns: 1fr;
-  }
-  .set-detail {
-    display: none;
-  }
-  .set-row.active .set-help {
-    display: block;
-    animation: fade-in 0.25s;
-  }
-
   .lobby-body {
     grid-template-columns: 1fr;
   }
@@ -4115,10 +4071,6 @@ input.text {
   }
   .set-heading {
     margin-left: 0.8rem;
-  }
-  .settings-head .keycap-hint,
-  .settings-head .hint-glyph {
-    display: none;
   }
 
   .set-card {
@@ -10686,8 +10638,8 @@ button.color-own {
 /* ------------------------------------------------------------------------------------------- */
 /* Headliner: the settings                                                                      */
 
-/* The sections in a row, each setting on a card of its own under them, and what the highlighted
-   one does on a poster of the band. */
+/* The start page: what is changed most, and a card for every group. A group's page: the groups in a
+   row, the group's poster, and each setting on a card of its own. */
 .set-tabs {
   flex: none;
   padding-bottom: 0.8rem;
@@ -10716,8 +10668,8 @@ button.color-own {
   background: rgb(255 255 255 / 0.07);
 }
 .settings-body {
-  grid-template-columns: minmax(0, 2.2fr) minmax(17rem, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: clamp(16rem, 24%, 21rem) minmax(0, 1fr);
+  gap: 1rem;
 }
 .set-list {
   display: flex;
@@ -10746,14 +10698,15 @@ button.color-own {
 .set-section:first-child .set-heading {
   margin-top: 0.4rem;
 }
-/* A setting, on a card of its own; the highlighted one is white paper with its choices in violet. */
+/* A setting, on a card of its own; the one in use is a shade lighter. (In the editor's white
+   menus it is white paper.) */
 .set-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  min-height: 3.5rem;
-  padding: 0.3rem 0.5rem 0.3rem 1rem;
+  min-height: 4.3rem;
+  padding: 0.65rem 0.8rem 0.65rem 1.1rem;
   border-radius: 0.75rem;
   background: rgb(255 255 255 / 0.055);
   color: var(--ink);
@@ -10761,8 +10714,11 @@ button.color-own {
     background 0.12s ease,
     opacity 0.2s;
 }
-.set-row.active,
-.set-row.is-focus {
+.set-row.at,
+.set-row:is(.keys, .action, .text):focus-within {
+  background: #2a243b;
+}
+.set-row.active {
   --ink: #0b0a0f;
   --ink-2: #514c5e;
   --ink-3: #6a6478;
@@ -10775,19 +10731,6 @@ button.color-own {
   color: inherit;
   font-size: 1.1rem;
 }
-/* A setting that is not as the game came. */
-.set-changed {
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-left: 0.55rem;
-  border-radius: 50%;
-  background: var(--act-text);
-  vertical-align: 0.12em;
-}
-.set-row.active .set-changed {
-  background: var(--act);
-}
 .set-row .set-control,
 :root[data-input='touch'] .set-row .set-control {
   display: flex;
@@ -10797,12 +10740,81 @@ button.color-own {
 }
 .set-row .set-control.info {
   flex: 0 1 auto;
+  color: var(--ink);
   padding-right: 0.6rem;
   font-weight: 600;
 }
+/* The name, and under it what the setting does. */
+.set-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.set-row .set-text .set-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.55rem;
+  color: var(--ink);
+}
 .set-row .set-help {
-  flex: 1 0 100%;
-  max-width: none;
+  display: block;
+  max-width: 48rem;
+  padding: 0.1rem 0 0;
+  color: var(--ink-2);
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.set-row .set-help:empty {
+  display: none;
+}
+.settings mark {
+  background: none;
+  color: var(--act-text);
+}
+/* On a setting that is not as the game came (putting it back), and on a found one (where it is). */
+.set-undo,
+.set-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* Small to look at, large to press. */
+:is(.set-undo, .set-tag)::before {
+  content: '';
+  position: absolute;
+  inset: -0.8rem -0.2rem;
+}
+.set-undo {
+  background: var(--act-text);
+  color: #0b0a0f;
+}
+.set-tag {
+  background: rgb(255 255 255 / 0.1);
+}
+.set-tag svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+:root[data-input='mouse'] :is(.set-undo, .set-tag):hover {
+  background: var(--act);
+  color: #fff;
+}
+/* The one the search led to: lit for a moment, so the eye finds it. */
+.set-row.pointed {
+  animation: set-pointed 1.6s ease-out;
+}
+@keyframes set-pointed {
+  0%,
+  40% {
+    background: #4b378c;
+  }
 }
 
 /* A few choices, all in view. */
@@ -10812,9 +10824,6 @@ button.color-own {
   padding: 0.2rem;
   border-radius: 0.65rem;
   background: rgb(255 255 255 / 0.07);
-}
-.set-row.choice.active .set-control.seg {
-  background: #e9e4f5;
 }
 .seg-btn {
   flex: 1 0 auto;
@@ -10945,46 +10954,34 @@ button.color-own {
   min-height: 2.85rem;
   padding: 0 1.1rem;
   border-radius: 0.75rem;
-  background: var(--act);
+  background: rgb(255 255 255 / 0.12);
   color: #fff;
   text-transform: none;
 }
 :root[data-input='mouse'] .set-row .btn:not(:disabled):hover {
   background: var(--act-hi);
 }
+.set-row .btn.main,
+:root[data-input='mouse'] .set-row .btn.main:not(:disabled):hover {
+  background: var(--act);
+  color: #fff;
+}
 .set-row .btn.danger,
 :root[data-input='mouse'] .set-row .btn.danger:not(:disabled):hover {
-  background: #fbe4e8;
-  color: #b31f3a;
+  background: #4a1f2c;
+  color: #ff9aac;
 }
 .set-row .btn:disabled {
-  background: #8f889f;
-  color: #fff;
+  opacity: 0.5;
 }
 .set-row input.text {
   min-height: 2.85rem;
   border-radius: 0.65rem;
   background: rgb(255 255 255 / 0.09);
 }
-.set-row.active input.text {
-  background: #e9e4f5;
-  caret-color: var(--act);
-}
 .pill.warn {
   background: rgb(255 201 138 / 0.18);
   color: #ffc98a;
-}
-.set-row.active .pill {
-  background: #e9e4f5;
-  color: #0b0a0f;
-}
-.set-row.active .pill.ready {
-  background: #cdf3dc;
-  color: #0a5a30;
-}
-.set-row.active .pill:is(.warn, .error) {
-  background: #ffe9cc;
-  color: #7a4200;
 }
 
 /* Keys: flat caps. A lane's cap is ringed in the lane's colour. */
@@ -10998,10 +10995,6 @@ button.color-own {
 }
 .set-row .keycap:is(.lane-0, .lane-1, .lane-2, .lane-3, .lane-4) {
   box-shadow: inset 0 0 0 2px var(--lane);
-}
-.set-row.active .keycap {
-  --ink-2: #c9c4d6;
-  background: #0b0a0f;
 }
 .set-row .keycap.listening {
   background: var(--act);
@@ -11021,59 +11014,366 @@ button.color-own {
   overflow-wrap: anywhere;
 }
 
-/* What the highlighted setting does; the figure gives way to long help. */
-.set-detail {
+.set-tries {
   display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
-.set-detail.poster:hover {
-  transform: none !important;
+.set-list.found {
+  flex: 1;
 }
-.set-detail-text {
-  position: relative;
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
+.tab-count {
+  margin-left: 0.4rem;
+  opacity: 0.65;
+}
+.set-heading > :is(.keycap-hint, .hint-glyph) {
+  margin-left: 0.5rem;
+  vertical-align: 0.1em;
+}
+
+/* Settings few players change stay behind their name; a found group is opened the same way. */
+.set-intro {
+  max-width: 48rem;
+  margin: 0 0 0.9rem;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.set-more {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
   width: 100%;
+  min-height: 3.6rem;
+  margin-top: 1rem;
+  padding: 0.5rem 0.8rem 0.5rem 1.1rem;
+  border-radius: 0.75rem;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.13);
+  text-align: left;
 }
-.set-detail .detail-card {
-  gap: 0.7rem;
-  padding: 1.5rem 1.6rem;
-  background: none;
-  box-shadow: none;
-  font-weight: 600;
-  animation: none;
+.set-section > .set-more {
+  margin-top: 0;
 }
-.set-detail .panel-title {
-  font-size: clamp(1.6rem, 2.6vw, 2.4rem);
-  line-height: 0.96;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+.set-more b {
+  font-size: 1.1rem;
 }
-.set-detail .detail-card :is(p, .dim) {
+.set-more span {
+  flex: 1;
+  color: var(--ink-2);
+}
+.set-more i {
+  flex: none;
+  padding: 0.35rem 0.8rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.12);
+  font-style: normal;
+  font-weight: 700;
+}
+:root[data-input='mouse'] .set-more:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+/* A dark poster, for the groups that are seldom opened. Lit, it is violet like any other. */
+.settings .poster.dusk,
+:root[data-input='mouse'] .settings .poster.dusk:hover {
+  background: linear-gradient(200deg, #2b2540, #1d1a28 62%);
   color: #fff;
 }
-.set-detail-art {
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
+.settings .poster.dusk::after {
+  opacity: 0.12;
+}
+.settings .poster.dusk .grooves {
+  color: #6a6190;
+}
+/* Where a group stands, on its card. */
+.set-state-chip {
   position: relative;
+  z-index: 1;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.5rem;
+  background: #0b0a0f;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.settings .poster.dusk .keycap-hint {
+  background: #fff;
+  color: #0b0a0f;
+}
+.poster.dusk .set-state-chip {
+  background: #3b3553;
+}
+.poster .set-state-chip.warn {
+  background: #ffb648;
+  color: #2a1500;
+}
+/* Three covers in place of a player. */
+.set-covers {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.4rem;
+  display: flex;
+  width: 44%;
+  max-width: 15rem;
+  transition: transform 0.32s var(--ease-out);
+}
+.set-covers .cover {
+  flex: none;
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0.6rem;
+}
+.set-covers .cover + .cover {
+  margin-left: -19%;
+}
+.set-covers .cover:nth-child(1) {
+  transform: rotate(-9deg) translateY(0.4rem);
+}
+.set-covers .cover:nth-child(2) {
+  z-index: 1;
+}
+.set-covers .cover:nth-child(3) {
+  transform: rotate(9deg) translateY(0.4rem);
+}
+.poster.lit .set-covers {
+  transform: scale(1.035);
+}
+
+/* The group's own poster stays beside its settings. */
+.set-side.poster {
+  min-height: 0;
+}
+:root[data-input='mouse'] .set-side.poster:hover,
+.set-side.poster:active {
+  transform: none !important;
+}
+.set-side-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.2rem 1.3rem 0;
+}
+.set-side.poster .tile-title,
+.set-tile.poster .tile-title {
+  margin: 0;
+  font-size: clamp(1.45rem, 2vw, 2rem);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.set-side-text .set-state-chip {
+  margin-top: 0.8rem;
+}
+.set-side-art {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 0;
   container: set-art / size;
 }
-.set-detail-art .figure {
-  top: 4%;
-  height: 122%;
+.set-side-art .figure {
+  top: 6%;
+  height: 112%;
   visibility: hidden;
 }
-.set-detail-art .figure.on {
+.set-side-art .figure.on {
   visibility: visible;
 }
-@container set-art (max-height: 9rem) {
-  .set-detail-art .figure {
+/* Wide pictures: whole, on the poster's foot. */
+.set-side-art .figure:is([data-who='drums'], [data-who='duo']) {
+  top: auto;
+  bottom: 0;
+  height: auto;
+  max-height: 100%;
+  width: 108%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.set-side-art .set-covers {
+  right: 50%;
+  bottom: 22%;
+  width: 72%;
+  transform: translateX(50%);
+}
+@container set-art (max-height: 7rem) {
+  .set-side-art > * {
     display: none;
   }
+}
+.set-reset.btn {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  margin: 1rem;
+  min-height: 2.85rem;
+  background: #0b0a0f;
+  color: #fff;
+}
+.set-reset.btn:disabled {
+  opacity: 1;
+  color: #8f889f;
+}
+:root[data-input='mouse'] .set-reset.btn:not(:disabled):hover {
+  background: #2b2736;
+}
+
+/* The start page. */
+.set-hub {
+  container: set-hub / inline-size;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Room for the focus ring at the edges. */
+  margin: 0 -0.4rem;
+  padding: 0 0.4rem 0.6rem;
+  overflow: hidden auto;
+}
+.set-hub > .set-heading {
+  flex: none;
+  margin: 1.1rem 0 0.6rem;
+}
+.set-hub > .set-heading:first-child {
+  margin-top: 0;
+}
+.quick {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.quick-card {
+  position: relative;
+  display: grid;
+}
+.quick .set-row {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.3rem;
+  min-height: 6.3rem;
+  padding: 0.9rem 1rem 0.6rem;
+  border-radius: 1rem;
+}
+.quick .set-text {
+  flex: none;
+}
+.quick .set-help,
+.quick .set-undo {
+  display: none;
+}
+.quick .set-row .set-control,
+:root[data-input='touch'] .quick .set-row .set-control {
+  flex: none;
+}
+/* The amount stands at the end of the name's line, so the slider has the whole width. */
+.quick .set-bar-value {
+  position: absolute;
+  top: 0.9rem;
+  right: 1rem;
+  min-width: 0;
+  padding: 0;
+}
+.quick .set-row .set-control.seg {
+  flex-wrap: nowrap;
+}
+.quick .seg-btn {
+  flex: 1 1 auto;
+  padding: 0 0.3rem;
+  font-size: 0.95rem;
+}
+.quick .set-row .btn {
+  width: 100%;
+}
+.btn.quick-tap {
+  position: absolute;
+  left: 5rem;
+  top: 0.65rem;
+  min-height: 1.95rem;
+  padding: 0 0.5rem;
+  gap: 0.4rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font-size: 0.86rem;
+  text-transform: none;
+}
+:root[data-input='touch'] .btn.quick-tap {
+  min-height: 1.95rem;
+}
+.btn.quick-tap::before {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -0.3rem;
+}
+:root[data-input='mouse'] .btn.quick-tap:hover {
+  background: var(--act);
+}
+
+.set-tiles {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(11.5rem, 1fr);
+  gap: 0.75rem;
+}
+.set-tile.poster .tile-text {
+  /* The words keep the left half, the picture the right one. */
+  width: 100%;
+  padding: 1.1rem 1.25rem 0;
+}
+.set-tile.poster .tile-cap {
+  max-width: 46%;
+}
+.set-tile > .set-state-chip {
+  margin: auto 1.25rem 1.1rem;
+}
+.set-tile .figure {
+  top: auto;
+  bottom: 0;
+  left: auto;
+  right: 0;
+  width: 54%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  transform: none;
+}
+.set-tile .figure[data-who='drums'] {
+  width: 56%;
+  height: 84%;
+  object-fit: contain;
+  object-position: 100% 100%;
+}
+.set-tile .figure[data-who='bass'] {
+  width: 54%;
+}
+.set-tile.poster.lit .figure {
+  transform: scale(1.035);
+}
+.set-tile-end {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.set-tile-n {
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.35rem;
+  background: var(--act);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.poster:is(.lit, .dusk) .set-tile-n {
+  background: #fff;
+  color: #0b0a0f;
 }
 
 /* Where the list is narrow, a setting's control takes a line of its own; a switch stays beside its name. */
@@ -11103,12 +11403,110 @@ button.color-own {
 @media (max-width: 900px) {
   .settings-body {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    overflow: hidden auto;
+    scrollbar-width: none;
   }
-  .set-detail {
+  /* The poster lies over the settings and scrolls away with them. */
+  .settings-body > .set-list {
+    overflow: visible;
+    padding: 0 0 1.4rem;
+  }
+  .set-side.poster {
+    min-height: 9.5rem;
+  }
+  .set-side-text {
+    max-width: 58%;
+    padding-bottom: 1.1rem;
+  }
+  .set-side-art {
+    position: absolute;
+    inset: 0 0 0 55%;
+    container-type: normal;
+  }
+  .set-side-art .figure,
+  .set-side-art .figure:is([data-who='drums'], [data-who='duo']) {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 94%;
+    max-height: none;
+    object-fit: cover;
+    object-position: 50% 0;
+  }
+  .set-side-art .figure:is([data-who='drums'], [data-who='duo']) {
+    object-fit: contain;
+    object-position: 50% 100%;
+  }
+  .set-reset.btn {
+    align-self: flex-start;
+    margin-top: 0;
+  }
+  .set-reset.btn:disabled {
     display: none;
   }
 }
+/* Too narrow for four or three in a row, or the text is set large. */
+@media (max-width: 1100px) {
+  .quick,
+  .set-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .set-tiles {
+    flex: none;
+    grid-auto-rows: 13rem;
+  }
+  .set-tile-n {
+    display: none;
+  }
+}
+@container set-hub (max-width: 66rem) {
+  .quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 640px) {
+  .quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-tiles {
+    grid-auto-rows: 12rem;
+    gap: 0.6rem;
+  }
+  .set-tile.poster .tile-text {
+    padding: 0.9rem 0.9rem 0;
+  }
+  .set-tile.poster .tile-title {
+    font-size: 1.25rem;
+  }
+  .set-tile.poster .tile-cap {
+    max-width: none;
+    margin-top: 0.25rem;
+    font-size: 0.85rem;
+  }
+  .set-tile > .set-state-chip {
+    margin: auto 0.7rem 0.7rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+  }
+  .set-tile .figure,
+  .set-tile .figure[data-who] {
+    right: -0.3rem;
+    width: 70%;
+    height: 56%;
+  }
+  .set-tile .set-covers {
+    right: 0.7rem;
+    bottom: 1rem;
+    width: 38%;
+  }
+  .set-more span {
+    display: none;
+  }
+  .set-more b {
+    flex: 1;
+  }
   .settings-head {
     flex-wrap: wrap;
   }

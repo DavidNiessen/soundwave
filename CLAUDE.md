@@ -43,7 +43,7 @@ Tests synthesize their audio; never add real songs or recordings to the reposito
 
 ## Conventions that are easy to miss
 
-- **Every function must be reachable by keyboard, controller and touch, and every control shows the key or button that reaches it.** New commands go into `input/bindings.ts` so they show up under Settings → Shortcuts; elements that should not take controller focus get `data-nav-skip`.
+- **Every function must be reachable by keyboard, controller and touch, and every control shows the key or button that reaches it.** New commands go into `input/bindings.ts` so they show up under Settings → Controls → Every other shortcut; elements that should not take controller focus get `data-nav-skip`.
 - **Interface text and comments** are plain, specific sentences; comments say why.
 - **Commits** follow Conventional Commits (`feat(editor): …`, `fix(ui): …`); the summary says what changes for the player.
 - Do not name the commercial rhythm games this genre comes from, in code, docs, commits or UI.

@@ -574,7 +574,7 @@ Discord's status can carry a **Join** button (Rich Presence "join secrets"). A f
 profile and lands straight in your session or party, with the game starting if it isn't running.
 
 - **Only when both hold:**
-  1. the player turned it on: **Settings → Online → Friends can join from Discord**, off by default;
+  1. the player turned it on: **Settings → Online → Let friends join my party**, off by default;
   2. the session or party isn't **private**. Sessions and parties get a **Private** switch in their lobby, and private
      ones never show the button.
 - **What it carries:** the join secret holds the session's invite (code and connection offer, see 2.6) or the party's

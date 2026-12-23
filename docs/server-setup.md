@@ -171,8 +171,8 @@ and enter this set-up code as the invite before you press Join. It works once.
 
 There is no password. Your game signs you in with its **identity**, a key it keeps on your device
 (in Windows Credential Manager or the macOS keychain in the app, in the browser's storage in the
-web game). The game asks you once to back it up: do it (Settings → Online → Your identity → Back
-up), and keep the file and its passphrase apart from this computer. It is the way back to your
+web game). The game asks you once to back it up: do it (Settings → Online → Back up my
+sign-in), and keep the file and its passphrase apart from this computer. It is the way back to your
 accounts on a new device, and the way back in to your server if this device is lost. Without it, see
 [step 7](#7-lost-your-admin-identity).
 
@@ -280,7 +280,7 @@ show it as unhealthy when it stops answering.
 
 ## 7. Lost your admin identity?
 
-Your backup brings it back (Settings → Online → Your identity → Bring back). Without one, another
+Your backup brings it back (Settings → Online → Use a backup). Without one, another
 admin can make you a recovery link when you are the server's only admin; otherwise, and when there is
 nobody else, the server makes one itself. Having the server's files is the right to it, so it needs
 no account. Run the server's command line where the server runs:
