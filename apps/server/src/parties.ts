@@ -128,6 +128,8 @@ class Party {
   cheered = new Map<string, number>();
   /** Players the host removed: they cannot come back into this party. */
   kicked = new Set<string>();
+  /** The invite to the server in each player's link to this party: copied again, the link is the same. */
+  invites = new Map<string, string>();
 
   constructor(code: string, host: Player) {
     this.state = {
@@ -205,6 +207,17 @@ export class Parties {
   /** The party a player is in (for tests and the moderation tools). */
   stateOf(player: string): PartyState | undefined {
     return this.partyOf.get(player)?.state;
+  }
+
+  /** The invite that goes into a player's links to their party: the one they have while it is `valid`, else a new one. */
+  inviteOf(player: string, valid: (code: string) => boolean, make: () => string | null): string | null {
+    const party = this.partyOf.get(player);
+    if (!party) return null;
+    const had = party.invites.get(player);
+    if (had && valid(had)) return had;
+    const code = make();
+    if (code) party.invites.set(player, code);
+    return code;
   }
 
   get count() {

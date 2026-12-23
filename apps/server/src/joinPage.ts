@@ -6,13 +6,10 @@
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { joinQuery } from '@soundwave/core/net/protocol';
 import type { Config } from './config.ts';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-/** The query an invite hands the game: which server, and the code. */
-export const joinQuery = (server: string, code: string, kind: 'invite' | 'recover' = 'invite') =>
-  `server=${encodeURIComponent(server)}&${kind}=${encodeURIComponent(code)}`;
 
 /** The game's own files on the page, from packages/brand (the server's image copies them in: apps/server/Dockerfile). */
 export const JOIN_FILES = [
@@ -60,18 +57,20 @@ const fontFaces = () =>
 
 /**
  * `kind`: an invite (the default), or a recovery link an admin made for a player who lost their
- * identity (it binds their new one to their account).
+ * identity (it binds their new one to their account). `party`: the party the invite is to, whose link
+ * may have no `code` (the server wants none, or it was used up).
  */
-export function joinPage(config: Config, code: string, valid: boolean, kind: 'invite' | 'recover' = 'invite'): string {
+export function joinPage(config: Config, code: string, valid: boolean, kind: 'invite' | 'recover' = 'invite', party = ''): string {
   const name = esc(config.name);
-  const query = joinQuery(config.publicUrl, code, kind);
+  const carries = joinQuery({ [kind]: code, party });
+  const query = `server=${encodeURIComponent(config.publicUrl)}&${carries}`;
   const app = `soundwave://join?${query}`;
   const web = `${config.webGameUrl}/?${query}`;
-  const link = `${config.publicUrl}/join?${kind}=${encodeURIComponent(code)}`;
+  const link = `${config.publicUrl}/join?${carries}`;
   const recover = kind === 'recover';
   // The door the link belongs to in the game: the pair for an invite, the bass player for coming back.
   const figure = dataUrl('image/webp', recover ? 'band/bass.webp' : 'band/duo.webp');
-  const lead = !valid ? 'Your invite to' : recover ? 'Welcome back to' : 'You’re invited to';
+  const lead = !valid ? 'Your invite to' : recover ? 'Welcome back to' : party ? 'You’re invited to a party on' : 'You’re invited to';
   const about = !valid
     ? 'It has run out or was used up. Ask whoever sent it for a new link.'
     : recover

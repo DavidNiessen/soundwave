@@ -26,10 +26,9 @@ const {
   online,
   parseInvite,
   parseJoinSecret,
-  parsePartyInvite,
   parseRecovery,
   partyId,
-  partyInvite,
+  partyLine,
   readWayIn,
   serverAddress,
 } = await import('@soundwave/client/client');
@@ -98,20 +97,40 @@ describe('server addresses', () => {
     expect(parseInvite('https://play.example.com/join?recover=XyZ789')).toBeNull();
   });
 
-  it('read a party’s invite out of the message it was sent in', () => {
-    const party = { server: 'https://play.example.com', code: 'B7KQX' };
-    expect(parsePartyInvite(partyInvite(party.server, party.code))).toEqual(party);
-    expect(parsePartyInvite(`hey! ${partyInvite(party.server, party.code)}. Come on`)).toEqual(party);
-    expect(parsePartyInvite('B7KQX')).toBeNull();
+  it('read the party an invite leads to, with the server’s invite or alone', () => {
+    const server = 'https://play.example.com';
+    const both = { server, invite: 'AbC123', party: 'B7KQX' };
+    expect(parseInvite('https://play.example.com/join?party=B7KQX&invite=AbC123')).toEqual(both);
+    expect(parseInvite('soundwave://join?server=https%3A%2F%2Fplay.example.com&invite=AbC123&party=B7KQX')).toEqual(both);
+    expect(parseInvite('https://soundwave.niessen.dev/?server=https%3A%2F%2Fplay.example.com&party=B7KQX')).toEqual({
+      server,
+      party: 'B7KQX',
+    });
+    // The link in the chat message it came in.
+    expect(parseInvite('come play! https://play.example.com/join?party=B7KQX&invite=AbC123.')).toEqual(both);
+    // What cannot be a party's code is left out, not passed on.
+    expect(parseInvite('https://play.example.com/join?party=%3Cb%3E')).toBeNull();
+    expect(parseInvite('https://play.example.com/join?party=%3Cb%3E&invite=AbC123')).toEqual({ server, invite: 'AbC123' });
+  });
+
+  it('read a party’s invite written as a line of text', () => {
+    const party = { server: 'https://play.example.com', party: 'B7KQX' };
+    expect(parseInvite(partyLine(party.server, party.party))).toEqual(party);
+    expect(parseInvite(`hey! ${partyLine(party.server, party.party)}. Come on`)).toEqual(party);
+    expect(parseInvite('B7KQX')).toBeNull();
     // Plain HTTP only on this machine or this network, as for any server.
-    expect(parsePartyInvite('Join my Soundwave party: B7KQX http://play.example.com')).toBeNull();
+    expect(parseInvite('Join my Soundwave party: B7KQX http://play.example.com')).toBeNull();
   });
 
   it('tell what a text typed as the way in is', () => {
     expect(readWayIn('play.example.com')).toEqual({ kind: 'address', server: 'https://play.example.com' });
     expect(readWayIn('https://play.example.com/join?invite=AbC123')?.kind).toBe('invite');
     expect(readWayIn('https://play.example.com/join?recover=XyZ789')?.kind).toBe('recovery');
-    expect(readWayIn('Join my Soundwave party: B7KQX https://play.example.com')?.kind).toBe('party');
+    expect(readWayIn('Join my Soundwave party: B7KQX https://play.example.com')).toEqual({
+      kind: 'invite',
+      server: 'https://play.example.com',
+      party: 'B7KQX',
+    });
     expect(readWayIn(' B7KQX ')).toEqual({ kind: 'code', code: 'B7KQX' });
     expect(readWayIn('')).toBeNull();
   });

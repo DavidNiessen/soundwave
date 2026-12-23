@@ -41,7 +41,7 @@ import type { Pick } from '../game/setlist';
 import { keysOf } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
 import { confirmInput } from '../input/pads';
-import { online, parseInvite, partyInvite, type OnlineState } from '@soundwave/client/client';
+import { online, parseInvite, type Invitation, type OnlineState } from '@soundwave/client/client';
 import { standing } from '../net/standing';
 import { identity, identitySupported } from '@soundwave/client/identity';
 import { partySongs, type Transfer } from '../net/partySongs';
@@ -100,7 +100,7 @@ interface Props {
   /** Signed in and in no party (just signed in, or left one): the main menu's Online tab takes over. */
   onLeft(): void;
   /** Goes to a friend's party on a server, from its invite (see OnlinePanel). */
-  onPartyInvite(server: string, code: string): void;
+  onPartyInvite(invite: Invitation): void;
   /** The player's own last song in this party, for the stats between a Showdown's songs. */
   lastRun?: LastRun;
   /** The parts a song has (in the player's library), for picking one for the next song. */
@@ -277,7 +277,7 @@ function Connect({
   s: OnlineState;
   settings: Settings;
   onBack(): void;
-  onPartyInvite(server: string, code: string): void;
+  onPartyInvite(invite: Invitation): void;
 }) {
   const me = useSyncExternalStore(identity.subscribe, identity.snapshot);
   const hints = useHints(settings);
@@ -360,7 +360,8 @@ function Connect({
 
   const mode = info?.mode;
   /** A code typed or pasted (a whole link works too), else the invite a link brought. */
-  const invite = (code.trim() && (parseInvite(code)?.invite ?? code.trim())) || s.invite || undefined;
+  const pasted = parseInvite(code);
+  const invite = (pasted ? pasted.invite : code.trim()) || s.invite || undefined;
   /** What the server wants besides a name. */
   const gate: Question | null = invite ? null : mode === 'invite' ? 'code' : mode === 'password' ? 'password' : null;
   const last = question !== 'name' || !gate;
@@ -373,6 +374,8 @@ function Connect({
     if (question === 'name' && gate) return ask(gate);
     if (question === 'code' && !invite)
       return setProblem('Paste the link or code someone on this server sent you. The server prints a set-up code for whoever runs it.');
+    // A link to a party pasted here leads into it too, once the account is made.
+    if (pasted?.party && pasted.server === s.server) online.waitForParty(pasted.party);
     if (gate === 'password' && !serverPassword) return setProblem('Type the server’s password. Whoever runs the server has it.');
     void run(() => online.join({ name: name.trim(), ...(invite ? { invite } : mode === 'password' ? { serverPassword } : {}) }));
   };
@@ -611,17 +614,16 @@ function usePartySounds(party: PartyState, me: string) {
   }, [party, me]);
 }
 
-/** Copies a line that brings a friend to the party: they paste it on their Online tab. */
-const copyPartyInvite = (server: string, code: string) =>
-  void copyLink(partyInvite(server, code), 'The invite', 'Invite copied. Your friend pastes it on the Online tab.');
-const copyAction = (server: string, code: string): Action => ({
+/** Copies a link that brings a friend all the way into the party. */
+const copyPartyInvite = () => void copyLink(online.partyLink(), 'The invite', 'Invite copied. Whoever opens it joins your party.');
+const copyAction: Action = {
   id: 'party-copy',
   label: 'Copy invite',
   icon: Copy,
   ...keysOf('party.copy'),
   bar: false,
-  run: () => copyPartyInvite(server, code),
-});
+  run: copyPartyInvite,
+};
 
 /** The code friends type to join, and the button that copies an invite for those not on the server yet. */
 function CodeTag({ party, hints, onCopy }: { party: PartyState; hints: Hints; onCopy(): void }) {
@@ -820,7 +822,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
 
   useActions([
     { ...backAction(onBack), bar: false },
-    copyAction(s.server!, party.code),
+    copyAction,
     ...(host
       ? PARTY_MODES.map((m) => ({
           id: `party-mode-${m}`,
@@ -866,7 +868,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
       <PageHead title="Your party" hints={hints} onBack={onBack}>
         <span className="party-code-word">Party code</span>
         <span className="party-code-text">{party.code}</span>
-        <button type="button" className="btn" data-action="party-copy" onClick={() => copyPartyInvite(s.server!, party.code)}>
+        <button type="button" className="btn" data-action="party-copy" onClick={copyPartyInvite}>
           Copy invite
           <Hint {...keysOf('party.copy')} {...hints} />
         </button>
@@ -879,7 +881,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
           host={host}
           settings={settings}
           hints={hints}
-          onCopy={() => copyPartyInvite(s.server!, party.code)}
+          onCopy={copyPartyInvite}
           onDiscord={() => onSettings({ discordJoin: !settings.discordJoin })}
         />
         <h2 className="room-title">{host ? 'What do you play?' : `${hostName} picks what to play`}</h2>
@@ -1014,7 +1016,7 @@ function ModeLobby({
 
   useActions([
     { ...backAction(back), bar: false },
-    copyAction(s.server!, party.code),
+    copyAction,
     {
       id: 'party-ready',
       label: me.ready ? 'Not ready' : 'Ready',
@@ -1125,7 +1127,7 @@ function ModeLobby({
           <Hint {...keysOf('party.changeMode')} {...hints} />
         </button>
       )}
-      <CodeTag party={party} hints={hints} onCopy={() => copyPartyInvite(s.server!, party.code)} />
+      <CodeTag party={party} hints={hints} onCopy={copyPartyInvite} />
       <LeaveButton host={host} hints={hints} />
     </>
   );

@@ -10,7 +10,7 @@ Back your identity up when the game asks (or any time in Settings → Online →
 
 Signed in, the Online tab is your place on the server: start a party (`C`) or join one with its code (like `B7KQX`, `J`), the leaderboards (`G`), your look on stage (`V`, edited right there on your band member), invites, and for the server's owner and moderators the **Admin** page (`M`). Your character stands beside it under your nametag.
 
-**Copy invite** (`I`) in a party copies a line with its code and its server. A friend pastes it into the Online tab, under **I was invited** or in the code field: they join the server first if they have to, and then your party.
+**Copy invite** (`I`) in a party copies a link that brings a friend all the way in: it opens the game, in the app or the browser, asks a friend who is new to the server for a name, and joins your party, with no code to type. (A server with a password still asks for it, unless an admin or moderator copied the link.) It can also be pasted into the Online tab, under **I was invited** or in the code field. On an invite-only server the link lets friends make an account for a day, so send it to people you want there. **Invite** (`F`) on the Online tab makes a link to the server, which leads into your party too while you are in one.
 
 A party picks a mode:
 

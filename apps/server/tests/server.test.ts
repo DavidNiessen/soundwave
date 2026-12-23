@@ -238,6 +238,23 @@ describe('accounts', () => {
     expect(spent).toContain('has run out or was used up');
   });
 
+  it('serve the page of a party’s link, which carries the party into the game', async () => {
+    await start({ mode: 'invite', name: 'Ours', publicUrl: 'https://play.example.com' });
+    const owner = await signUp('Owner', { invite: server.accounts.ownerCode });
+    const inv = await api<{ code: string }>('POST', '/invites', {}, owner.access);
+    const at = `soundwave://join?server=${encodeURIComponent('https://play.example.com')}`;
+    const page = async (query: string) => (await fetch(`${server.url}/join?${query}`)).text();
+    const html = await page(`party=B7KQX&invite=${inv.body.code}`);
+    expect(html).toContain('invited to a party on');
+    expect(html).toContain(`${at}&amp;invite=${inv.body.code}&amp;party=B7KQX`);
+    // With its invite used up it still brings back a friend who has an account.
+    expect(await page('party=B7KQX&invite=nope')).toContain(`${at}&amp;party=B7KQX"`);
+    // Anything else in its place is no party, and never reaches the page.
+    const odd = await page('party=%3Cscript%3E');
+    expect(odd).toContain('has run out or was used up');
+    expect(odd).not.toContain('<script');
+  });
+
   it('asks for the server password in password mode', async () => {
     await start({ mode: 'password', password: 'letmein' });
     expect((await who.join('Robin', { serverPassword: 'nope' })).status).toBe(403);

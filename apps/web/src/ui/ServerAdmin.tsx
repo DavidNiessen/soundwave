@@ -31,6 +31,7 @@ import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { online } from '@soundwave/client/client';
 import {
+  joinQuery,
   REMOVE_FREELY_S,
   REMOVE_WORD,
   type DuplicatePair,
@@ -65,31 +66,47 @@ export function download(name: string, data: string | Blob, type = 'application/
 /**
  * Copies a link for the player to send, and says whether it worked: a browser can refuse the
  * clipboard (no permission, a page not in front), and a silent failure leaves them pasting nothing.
+ * A link still being made is handed over as it is: Safari takes one only in the press itself, not
+ * once an answer from the server has come.
  */
-export function copyLink(link: string, what = 'The link', done = `${what} is copied.`): Promise<boolean> {
+export async function copyLink(link: string | Promise<string>, what = 'The link', done = `${what} is copied.`): Promise<boolean> {
   if (!navigator.clipboard) {
     notify.error(`${what} could not be copied here. Select it and copy it yourself.`);
-    return Promise.resolve(false);
+    return false;
   }
-  return navigator.clipboard.writeText(link).then(
-    () => (notify.success(done), true),
-    () => (notify.error(`${what} could not be copied. Select it and copy it yourself.`), false),
-  );
+  const made = Promise.resolve(link);
+  try {
+    if (typeof link === 'string' || typeof ClipboardItem === 'undefined') await navigator.clipboard.writeText(await made);
+    else await navigator.clipboard.write([new ClipboardItem({ 'text/plain': made.then((l) => new Blob([l], { type: 'text/plain' })) })]);
+    notify.success(done);
+    return true;
+  } catch {
+    // Not made at all: the server's reason says more than the clipboard's.
+    const problem = await made.then(
+      () => null,
+      (e: Error) => e.message,
+    );
+    notify.error(problem ?? `${what} could not be copied. ${typeof link === 'string' ? 'Select it and copy it yourself.' : 'Try again.'}`);
+    return false;
+  }
 }
 
 /**
  * An invite to this server: a link that opens the game (the server's own join page), good for one
  * account and a week. The owner and moderators can also make one for a whole group; every other
- * kind is on the admin page, under Invites.
+ * kind is on the admin page, under Invites. From a player in a party, the link leads into it.
  */
 export function InviteCard({
   server,
   mod,
+  party,
   hints,
   onClose,
 }: {
   server: string;
   mod: boolean;
+  /** The code of the party the player is in. */
+  party?: string;
   hints: ReturnType<typeof useHints>;
   onClose(): void;
 }) {
@@ -98,7 +115,8 @@ export function InviteCard({
   const [problem, setProblem] = useState<string | null>(null);
   const make = (uses: number | null) =>
     void online.makeInvite(uses, 24 * 7).then(
-      async (i) => {
+      async (made) => {
+        const i = party ? { ...made, link: `${made.link}&${joinQuery({ party })}` } : made;
         setInvite(i);
         setProblem(null);
         setCopied(await copyLink(i.link, 'The invite link'));
@@ -115,6 +133,7 @@ export function InviteCard({
             {group
               ? `Everyone who opens the link can make an account on ${server}. It works for a week.`
               : `Whoever opens the link can make one account on ${server}. It works for a week.`}
+            {party && ' It also brings them into your party.'}
           </p>
           {invite && <code className="invite-link">{invite.link.replace(/^https?:\/\//, '')}</code>}
           {problem && <p className="party-error">{problem}</p>}
