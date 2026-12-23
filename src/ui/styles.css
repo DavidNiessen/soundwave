@@ -3058,10 +3058,11 @@ input.text {
   60% {
     transform: scale(0.94);
   }
+  --od-w: 18.2rem;
 }
 
 /* On the deck's foot, under the strike line where the player looks: one card with the multiplier, and
-   overdrive beside it. */
+   overdrive beside it while there is some to use (see "The deck opens" below). */
 .hud-deck {
   position: absolute;
   left: var(--hw-x, 50%);
@@ -3137,8 +3138,8 @@ input.text {
   scale: 1;
 }
 
-/* Overdrive: what to do about it just now, and the meter, a cell for every glowing phrase. One cell is
-   enough to start it, so from the first one on the card is lit and says which key to press. */
+/* Overdrive: which key starts it, and the meter, a cell for every glowing phrase. One cell is enough
+   to start it, so from the first one on the card is there and lit. */
 .hud-od {
   position: relative;
   display: grid;
@@ -3146,7 +3147,7 @@ input.text {
   align-content: space-between;
   align-items: center;
   column-gap: 0.75rem;
-  width: 18.2rem;
+  width: var(--od-w);
   padding: 0.6rem 0.9rem 0.65rem;
   border-radius: 0.4rem 1.12rem 1.12rem 0.4rem;
   background: var(--panel-hud);
@@ -3173,7 +3174,6 @@ input.text {
   line-height: 1.2;
   white-space: nowrap;
 }
-.hud:not(.od-ready, .overdrive) .hud-od-hint.filling,
 .hud.od-ready .hud-od-hint.ready,
 .hud.overdrive .hud-od-hint.on {
   display: flex;
@@ -3208,6 +3208,7 @@ input.text {
   animation: od-ring 0.75s var(--ease-out) 3;
 }
 .hud.od-ready .hud-od {
+    --od-w: 15.4rem;
   animation: od-ready 0.34s var(--ease-out);
 }
 /* A low window: the deck's foot is shorter, so the card is too. */
@@ -3223,7 +3224,6 @@ input.text {
     font-size: 1.7rem;
   }
   :root:not([data-input='touch']) .hud-od {
-    width: 15.4rem;
     padding: 0.3rem 0.7rem 0.45rem;
   }
   :root:not([data-input='touch']) .hud-od-word {
@@ -7989,6 +7989,54 @@ a.btn {
    controls go with it: the lane keys, the dial and overdrive, the note tags. The song, the score and
    the countdown to the next note stay. */
 .hud :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
+/* The deck opens: with no overdrive to use, the multiplier stands alone in the middle. Once there is
+   some, it moves aside and the card slides out from behind it; when overdrive has run out, the card
+   slides back in. (By touch both have a place of their own in the column; a replay has no card.)
+   One value moves it all, how far the deck is shut (1 to 0): the two cards and the edge the card
+   comes out from under would drift apart as transitions of their own. */
+@property --shut {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+:root:not([data-input='touch']) .play:not(.replay) .hud-deck {
+  --shut: 0;
+  transition: --shut 0.45s var(--ease-out);
+}
+:root:not([data-input='touch']) .play:not(.replay) .hud:not(.od-ready, .overdrive) .hud-deck {
+  --shut: 1;
+  transition-duration: 0.36s;
+}
+:root:not([data-input='touch']) .play:not(.replay) .hud-dial {
+  translate: calc((var(--od-w) + 0.3rem) / 2 * var(--shut)) 0;
+  border-radius: 1.12rem calc(0.4rem + 0.72rem * var(--shut)) calc(0.4rem + 0.72rem * var(--shut)) 1.12rem;
+}
+/* What lies left of the card's place beside the multiplier is cut away; the other sides are left
+   open, so the ring that runs off it is not. */
+:root:not([data-input='touch']) .play:not(.replay) .hud-od {
+  translate: calc((0.3rem - var(--od-w)) / 2 * var(--shut)) 0;
+  clip-path: inset(-3rem -3rem -3rem calc(100% * var(--shut) - 0.3rem * (1 - var(--shut))));
+}
+/* It keeps overdrive's blue as it goes, and once it is in, nothing of it is there to press. */
+:root:not([data-input='touch']) .play:not(.replay) .hud:not(.od-ready, .overdrive) .hud-od {
+  background: #2f7bff;
+  color: #fff;
+  --track: rgb(255 255 255 / 0.32);
+  visibility: hidden;
+  transition:
+    opacity 0.5s var(--ease),
+    visibility 0s 0.36s;
+}
+:root:not([data-input='touch']) .play.replay .hud-dial {
+  border-radius: 1.12rem;
+}
+/* The slide is the card's entrance here; the ring runs off it once it is out. */
+:root:not([data-input='touch']) .hud.od-ready .hud-od {
+  animation: none;
+}
+:root:not([data-input='touch']) .hud.od-ready .hud-od::after {
+  animation-delay: 0.35s;
+}
   transition: opacity 0.5s var(--ease);
 }
 .hud.interlude :is(.lane-key, .sd-place, .hud-dial, .hud-od, .hud-feedback) {
@@ -15573,8 +15621,8 @@ button.color-own {
   background: var(--act);
   color: #fff;
 }
-:root:not([data-input='touch']) .hud-deck.showdown > .hud-od {
-  width: 20rem;
+:root:not([data-input='touch']) .hud-deck.showdown {
+  --od-w: 20rem;
 }
 .hud-deck.showdown .hud-od-word {
   min-width: 0;

@@ -104,8 +104,7 @@ export function PlayHud({ title, cover, position, total, chart, settings, onPaus
           aria-label={showdown ? undefined : 'Start overdrive'}
         >
           <Zap strokeWidth={ICON_STROKE} aria-hidden />
-          {/* One of the three stands here, by how the meter is (see .hud-od-hint). */}
-          <span className="hud-od-hint filling">Hit glowing notes</span>
+          {/* One of the two stands here, by how the meter is (see .hud-od-hint). */}
           <span className="hud-od-hint ready">
             {mode !== 'touch' && !replay && (
               <>
