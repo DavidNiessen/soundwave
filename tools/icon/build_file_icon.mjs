@@ -5,7 +5,7 @@
  *
  *     node tools/icon/build_file_icon.mjs
  *
- * Writes src-tauri/icons/soundwave-file.ico (every size Explorer asks for, 16 to 256 px) and
+ * Writes apps/desktop/src-tauri/icons/soundwave-file.ico (every size Explorer asks for, 16 to 256 px) and
  * soundwave-file.png (256 px, for looking at). Plain Node, no packages: each size is drawn from
  * the shapes below with 8×8 samples a pixel and stored as a PNG inside the .ico.
  */
@@ -224,7 +224,7 @@ function ico(images) {
 }
 
 const images = SIZES.map((size) => ({ size, data: png(size, render(size)) }));
-const icons = join(root, 'src-tauri', 'icons');
+const icons = join(root, 'apps', 'desktop', 'src-tauri', 'icons');
 writeFileSync(join(icons, 'soundwave-file.ico'), ico(images));
 writeFileSync(join(icons, 'soundwave-file.png'), images.at(-1).data);
-console.log('wrote src-tauri/icons/soundwave-file.ico and soundwave-file.png');
+console.log('wrote apps/desktop/src-tauri/icons/soundwave-file.ico and soundwave-file.png');

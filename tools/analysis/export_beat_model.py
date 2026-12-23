@@ -5,7 +5,7 @@
 Needs `beat_this` (which brings PyTorch), `onnx` and `onnxruntime`. It exports one of the published
 checkpoints, by default `small0` (2 M parameters, 10 MB; `final0` is the large one, 83 MB), with
 the spectrogram left out of the graph: the game computes that itself
-(src/analysis/beat/spectrogram.ts) and cuts the song into windows (src/analysis/beat/track.ts).
+(packages/analysis/src/beat/spectrogram.ts) and cuts the song into windows (packages/analysis/src/beat/track.ts).
 
 Graph, one window of thirty seconds:
   input    spect     [1, 1500, 128]  the log-mel spectrogram, 50 frames a second

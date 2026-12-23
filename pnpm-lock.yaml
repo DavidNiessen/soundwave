@@ -162,12 +162,82 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@spotify/basic-pitch':
+      specifier: ^1.0.1
+      version: 1.0.1
+    '@tauri-apps/api':
+      specifier: ^2.13.0
+      version: 2.13.0
+    '@types/node':
+      specifier: ^26.6.12
+      version: 26.6.12
+    fft.js:
+      specifier: ^4.0.4
+      version: 4.0.4
+
 importers:
 
   .:
+    devDependencies:
+      oxlint:
+        specifier: 1.98.0
+        version: 1.98.0
+      prettier:
+        specifier: 3.10.3
+        version: 3.10.3
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12))
+
+  apps/desktop:
+    devDependencies:
+      '@tauri-apps/cli':
+        specifier: ^2.13.1
+        version: 2.13.1
+
+  apps/server:
     dependencies:
+      '@soundwave/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
+      '@soundwave/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      ws:
+        specifier: ^8.23.4
+        version: 8.23.4
+    devDependencies:
+      '@soundwave/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.2
+
+  apps/web:
+    dependencies:
+      '@soundwave/analysis':
+        specifier: workspace:*
+        version: link:../../packages/analysis
+      '@soundwave/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
+      '@soundwave/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@soundwave/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@tauri-apps/api':
-        specifier: ^2.13.0
+        specifier: 'catalog:'
         version: 2.13.0
       '@tauri-apps/plugin-deep-link':
         specifier: ^2.6.3
@@ -179,7 +249,7 @@ importers:
         specifier: ^2.14.1
         version: 2.14.1
       fft.js:
-        specifier: ^4.0.4
+        specifier: 'catalog:'
         version: 4.0.4
       idb:
         specifier: ^8.0.4
@@ -206,15 +276,9 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
-      '@spotify/basic-pitch':
-        specifier: ^1.0.1
-        version: 1.0.1(seedrandom@3.0.5)
-      '@tauri-apps/cli':
-        specifier: ^2.13.1
-        version: 2.13.1
-      '@tensorflow/tfjs':
-        specifier: ^3.21.0
-        version: 3.21.0(seedrandom@3.0.5)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
@@ -227,34 +291,54 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.4(@types/node@26.6.12))
-      oxlint:
-        specifier: 1.98.0
-        version: 1.98.0
-      prettier:
-        specifier: 3.10.3
-        version: 3.10.3
-      typescript:
-        specifier: ^7.1.2
-        version: 7.1.2
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.12)
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12))
 
-  server:
+  packages/analysis:
     dependencies:
-      ws:
-        specifier: ^8.23.4
-        version: 8.23.4
+      '@soundwave/core':
+        specifier: workspace:*
+        version: link:../core
+      fft.js:
+        specifier: 'catalog:'
+        version: 4.0.4
+    devDependencies:
+      '@spotify/basic-pitch':
+        specifier: 'catalog:'
+        version: 1.0.1(seedrandom@3.0.5)
+
+  packages/brand: {}
+
+  packages/client:
+    dependencies:
+      '@soundwave/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tauri-apps/api':
+        specifier: 'catalog:'
+        version: 2.13.0
+
+  packages/core: {}
+
+  tools/charts:
+    dependencies:
+      '@soundwave/analysis':
+        specifier: workspace:*
+        version: link:../../packages/analysis
+      '@soundwave/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@spotify/basic-pitch':
+        specifier: 'catalog:'
+        version: 1.0.1(seedrandom@3.0.5)
+      '@tensorflow/tfjs':
+        specifier: ^3.21.0
+        version: 3.21.0(seedrandom@3.0.5)
     devDependencies:
       '@types/node':
-        specifier: ^26.6.12
+        specifier: 'catalog:'
         version: 26.6.12
-      '@types/ws':
-        specifier: ^8.18.1
-        version: 8.18.2
 
 packages:
 

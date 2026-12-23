@@ -1,0 +1,31 @@
+/**
+ * Writes every part's expert note times for some songs, so two runs (e.g. with different rhythm
+ * settings) can be diffed (dev tooling).
+ *
+ *   SONGS=song-a,song-b OUT=a.json pnpm dev:analyze snapDiff
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { it } from 'vitest';
+import type { AnalysisResult } from '@soundwave/analysis/types';
+import { generateAll } from '@soundwave/analysis/chart/generator';
+import { PARTS } from '@soundwave/core/chart/types';
+
+it('expert note times', () => {
+  const dir = join(import.meta.dirname, '../..', 'local-audio');
+  const out: Record<string, Record<string, number[]>> = {};
+  for (const song of (process.env.SONGS ?? 'my-song').split(',')) {
+    const file = join(dir, `${song}.hybrid.json`);
+    if (!existsSync(file)) continue;
+    const a = JSON.parse(readFileSync(file, 'utf8')) as AnalysisResult;
+    out[song] = {};
+    for (const p of PARTS) {
+      try {
+        out[song][p] = [...new Set(generateAll(a, p, song).expert.notes.map((n) => +n.t.toFixed(3)))];
+      } catch (e) {
+        console.log(`${song}/${p}: ${(e as Error).message}`);
+      }
+    }
+  }
+  writeFileSync(join(dir, process.env.OUT ?? 'snap.json'), JSON.stringify(out));
+});

@@ -23,7 +23,7 @@ memory, and disk space for the songs it holds if you turn song sharing on.
 7. [Lost your admin identity?](#7-lost-your-admin-identity)
 8. [Troubleshooting](#8-troubleshooting)
 
-The full list of settings and the API are in [server/README.md](../server/README.md).
+The full list of settings and the API are in [apps/server/README.md](../apps/server/README.md).
 
 ## 1. Pick where it runs
 
@@ -130,19 +130,19 @@ and [pnpm](https://pnpm.io/).
 git clone https://github.com/DavidNiessen/soundwave.git
 cd soundwave
 pnpm install
-node server/src/main.ts
+node apps/server/src/main.ts
 ```
 
 It listens on port 7420 and keeps its data in `./data`. Friends on the same network connect to
 your PC's address, for example `192.168.1.20:7420` (`ipconfig` on Windows or `ip addr` on Linux
 shows it). To change anything, set environment variables before the command, for example
-`SOUNDWAVE_NAME="Living room" node server/src/main.ts`, or write them into
-`data/soundwave-server.json` (see [server/README.md](../server/README.md#settings)).
+`SOUNDWAVE_NAME="Living room" node apps/server/src/main.ts`, or write them into
+`data/soundwave-server.json` (see [apps/server/README.md](../apps/server/README.md#settings)).
 
 With Docker instead of Node:
 
 ```bash
-docker build -f server/Dockerfile -t soundwave-server .
+docker build -f apps/server/Dockerfile -t soundwave-server .
 docker run -d --name soundwave -p 7420:7420 -v soundwave-data:/data soundwave-server
 docker logs soundwave    # the set-up code
 ```
@@ -230,7 +230,7 @@ to want:
 | `SOUNDWAVE_WEB_GAME`     | `https://soundwave.niessen.dev` | The web game that invite and recovery links offer.                                                 |
 
 The rest (song size limits, the party song cache, public covers for Discord) is in
-[server/README.md](../server/README.md#settings). Restart the server after changing a setting;
+[apps/server/README.md](../apps/server/README.md#settings). Restart the server after changing a setting;
 in Coolify, redeploy.
 
 **About song sharing.** It is off by default, because sharing music can infringe copyright, and you
@@ -289,18 +289,18 @@ nobody else, the server makes one itself. Having the server's files is the right
 no account. Run the server's command line where the server runs:
 
 ```bash
-docker exec soundwave node server/src/cli.ts recover "Your name"      # Docker, the container named soundwave
-docker compose exec soundwave node server/src/cli.ts recover "Your name"   # Docker Compose
-node server/src/cli.ts recover "Your name"                           # Node, from the repository folder
+docker exec soundwave node apps/server/src/cli.ts recover "Your name"      # Docker, the container named soundwave
+docker compose exec soundwave node apps/server/src/cli.ts recover "Your name"   # Docker Compose
+node apps/server/src/cli.ts recover "Your name"                           # Node, from the repository folder
 ```
 
-In Coolify, open the service's **Terminal** and run `node server/src/cli.ts recover "Your name"`.
+In Coolify, open the service's **Terminal** and run `node apps/server/src/cli.ts recover "Your name"`.
 With Node, give the command the same `SOUNDWAVE_DATA` and `SOUNDWAVE_PUBLIC_URL` the server runs
 with. It prints a link that works once, for a week. Open it on the device whose game should have the
 account (or paste it into the Online tab, under **I've been here before**): the account takes that game's identity.
 Back that one up this time.
 
-Forgot your exact name? `node server/src/cli.ts admins` lists the server's admins.
+Forgot your exact name? `node apps/server/src/cli.ts admins` lists the server's admins.
 
 ## 8. Troubleshooting
 

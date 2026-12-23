@@ -1,0 +1,14 @@
+{
+  "name": "@soundwave/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the game and its server share: charts, judging and scoring, replays, the messages between them and the .soundwave file",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  }
+}

@@ -10,7 +10,7 @@
 # "Re-run failed jobs": the builds are kept.
 #
 # Needs the repository secret TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD if
-# the key has one): the private half of the key whose public half is in src-tauri/tauri.conf.json.
+# the key has one): the private half of the key whose public half is in apps/desktop/src-tauri/tauri.conf.json.
 name: Release
 
 on:
@@ -107,9 +107,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # The Discord application the profile status belongs to (src-tauri/src/discord.rs); unset = no status.
+          # The Discord application the profile status belongs to (apps/desktop/src-tauri/src/discord.rs); unset = no status.
           SOUNDWAVE_DISCORD_CLIENT_ID: ${{ vars.SOUNDWAVE_DISCORD_CLIENT_ID }}
         with:
+          projectPath: apps/desktop
           tauriScript: pnpm tauri
           # Release builds also make the signed update bundles the installed apps download.
           args: ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
@@ -188,7 +189,7 @@ jobs:
       # a run that holds two artifacts of the same name.
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: apps/web/dist
           name: github-pages-${{ github.run_attempt }}
       # The deploy can ask for the artifact before GitHub lists it ("No artifacts named ... were
       # found"): it tries once more after a moment.

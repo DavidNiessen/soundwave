@@ -11,13 +11,13 @@ Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome
 
 ## Where to start
 
-| You would like to…                        | Look at                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| Make charts follow the music better       | [How analysis works](docs/analysis.md), `src/analysis/` and `src/chart/` |
-| Work on menus and screens                 | [DESIGN.md](DESIGN.md) and `src/ui/`                                     |
-| Change how a song plays or looks          | `src/game/` and `src/render/`, and [The 3D stage](docs/stage.md)         |
-| Work on parties, Showdown or leaderboards | [server/README.md](server/README.md), `server/` and `src/net/`           |
-| Add a character                           | [The players](docs/stage.md#the-players)                                 |
+| You would like to…                        | Look at                                                                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Make charts follow the music better       | [How analysis works](docs/analysis.md), `packages/analysis/` and `apps/web/src/analysis/`                        |
+| Work on menus and screens                 | [DESIGN.md](DESIGN.md) and `apps/web/src/ui/`                                                                    |
+| Change how a song plays or looks          | `apps/web/src/game/` and `apps/web/src/render/`, and [The 3D stage](docs/stage.md)                               |
+| Work on parties, Showdown or leaderboards | [apps/server/README.md](apps/server/README.md), `apps/server/`, `packages/core/src/net/` and `apps/web/src/net/` |
+| Add a character                           | [The players](docs/stage.md#the-players)                                                                         |
 
 No good test song at hand? Any audio file on your computer works, and it never leaves it.
 
@@ -41,7 +41,7 @@ pnpm format         # fixes formatting (Prettier)
 pnpm lint:fix       # fixes what the linter can fix (oxlint)
 ```
 
-For the Rust code in `src-tauri/`:
+For the Rust code in `apps/desktop/src-tauri/`:
 
 ```bash
 cargo fmt
@@ -49,7 +49,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test --lib
 ```
 
-New behaviour comes with tests (`tests/`, run with Vitest). The existing ones show how: audio is synthesized in the test, never loaded from a file.
+New behaviour comes with tests (the `tests/` folder of each app and package, run with Vitest). The existing ones show how: audio is synthesized in the test, never loaded from a file.
 
 ## Style
 

@@ -47,4 +47,4 @@ A marked stretch can be copied, cut, repeated after itself (the quick way to wri
 - **Listening**: a click on every note and a metronome, three slower speeds, looping the marked stretch, and any of the song's separated stems on its own.
 - **Step entry**: with _After a note: Move on a step_, the cursor moves on after each note, so a run is written by pressing lanes one after another.
 
-The code is in `src/editor` (the grid, the chart being edited, the canvas, the controller behind the screen) and `src/ui/Editor*.tsx`.
+The code is in `apps/web/src/editor` (the grid, the chart being edited, the canvas, the controller behind the screen) and `apps/web/src/ui/Editor*.tsx`.

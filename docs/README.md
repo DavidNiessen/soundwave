@@ -7,7 +7,7 @@ New here? [Play in your browser](https://soundwave.niessen.dev) or [get the app]
 - [Playing](playing.md): menus, keyboard, controller and touch, sound output, replays and video export
 - [Track editor](track-editor.md): change any chart, or write one from nothing
 - [Playing together](playing-together.md): parties, Showdown, leaderboards, and Join from Discord
-- [Running a server](server-setup.md): a place for you and your friends, in about ten minutes ([reference](../server/README.md))
+- [Running a server](server-setup.md): a place for you and your friends, in about ten minutes ([reference](../apps/server/README.md))
 
 ## How it works
 

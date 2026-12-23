@@ -1,7 +1,7 @@
 """
 Builds the scenery around the Moonrise stage: the land, the lake and the festival grounds.
 
-    blender -b --factory-startup -P tools/stage/aurora/build_scenery.py -- --out public/stage/aurora
+    blender -b --factory-startup -P tools/stage/aurora/build_scenery.py -- --out apps/web/public/stage/aurora
 
 The stage stands on a point of land in a lake. This file makes the ground (a gentle amphitheatre in
 front, banks falling into the water behind the stage and in a cove beside each wing), the lake, a

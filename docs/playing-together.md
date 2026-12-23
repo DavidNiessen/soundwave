@@ -29,7 +29,7 @@ In the desktop app, Discord friends can join your party from your status, from a
 
 ## Running a server
 
-A server is one small Node program with everything in one folder: on Coolify, with Docker Compose behind HTTPS, or on your own PC for your own network. **[docs/server-setup.md](server-setup.md)** walks through it step by step: installing it, becoming its admin with the set-up code it prints, getting back in if you lose your identity, inviting friends, its settings, updates, backups and troubleshooting. [server/README.md](../server/README.md) is the reference for every setting and the API.
+A server is one small Node program with everything in one folder: on Coolify, with Docker Compose behind HTTPS, or on your own PC for your own network. **[docs/server-setup.md](server-setup.md)** walks through it step by step: installing it, becoming its admin with the set-up code it prints, getting back in if you lose your identity, inviting friends, its settings, updates, backups and troubleshooting. [apps/server/README.md](../apps/server/README.md) is the reference for every setting and the API.
 
 ## Discord status and Join from Discord
 

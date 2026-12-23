@@ -1,0 +1,15 @@
+{
+  "name": "@soundwave/desktop",
+  "version": "3.0.0",
+  "private": true,
+  "description": "The desktop app: the game in a window of its own, with native sound, haptics and analysis (Tauri)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "tauri:alt": "tauri dev --config src-tauri/tauri.dev-alt.conf.json"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

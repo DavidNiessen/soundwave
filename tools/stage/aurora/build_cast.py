@@ -2,7 +2,7 @@
 Builds the crowd from openly licensed characters and bakes them for the game.
 
     blender -b --factory-startup -P tools/stage/aurora/build_cast.py -- \
-        --src local-audio/open-characters --out public/stage/aurora
+        --src local-audio/open-characters --out apps/web/public/stage/aurora
 
 Everything that goes in is CC0 (public domain), so the result is part of the repository:
 
@@ -45,7 +45,7 @@ from mathutils import Matrix, Quaternion, Vector
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument('--src', default='local-audio/open-characters')
-ap.add_argument('--out', default='public/stage/aurora')
+ap.add_argument('--out', default='apps/web/public/stage/aurora')
 ap.add_argument('--near', type=int, default=1700, help='triangles of a crowd figure near a camera')
 ap.add_argument('--far', type=int, default=520, help='triangles of a crowd figure far away')
 args = ap.parse_args(argv)

@@ -49,12 +49,12 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: apps/desktop/src-tauri
       # The desktop app embeds the built web app; an empty folder is enough to compile against.
-      - run: mkdir -p dist
+      - run: mkdir -p apps/web/dist
       - run: cargo fmt --check
-        working-directory: src-tauri
+        working-directory: apps/desktop/src-tauri
       - run: cargo clippy --all-targets -- -D warnings
-        working-directory: src-tauri
+        working-directory: apps/desktop/src-tauri
       - run: cargo test --lib
-        working-directory: src-tauri
+        working-directory: apps/desktop/src-tauri

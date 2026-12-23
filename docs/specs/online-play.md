@@ -18,7 +18,7 @@ Decisions made while building, which override what follows:
   first place. Rests need no rule of their own: charge only comes from completing phrases, which a rest has none of. "The server's rotation" is
   a song list the owner and moderators set (`GET`/`POST /showdown/rotation`). Showdown runs are not posted to the
   leaderboards, since hits shape them. Players level at a cut all stay.
-- **Avatars, as built:** a player picks one of 24 characters (`public/players`), who plays every part with that
+- **Avatars, as built:** a player picks one of 24 characters (`apps/web/public/players`), who plays every part with that
   part's instrument, and may give them colours of their own (top, trousers and skirt, instrument finish). The look
   editor (Play together → Your look) shows them playing, at any part. Stored as `{ character, top, bottom, finish }`,
   all of them optional (`GET`/`PUT /me/profile`); without a character, the part's own band member stands there. The profile has no line of text: dropped,
@@ -191,7 +191,7 @@ Notes:
 
 ### 2.7 How it's built
 
-- **Session server:** it lives in the desktop app's Rust side (`src-tauri/src/session/`), using `tokio`, a
+- **Session server:** it lives in the desktop app's Rust side (`apps/desktop/src-tauri/src/session/`), using `tokio`, a
   WebSocket library, a UPnP/NAT-PMP crate and a WebRTC crate. JSON messages are spelled out in
   [section 6](#6-protocol-sketch).
 - **Browser clients:** joiners use the same protocol from the page, with a plain `WebSocket` or a WebRTC data
@@ -368,7 +368,7 @@ what it hands out. So the server gives its owner the tools to run it responsibly
 
 ### 3.5 How it's built
 
-- **Language (decided): TypeScript on Node**, in this repository under `server/`, as a pnpm workspace package. It
+- **Language (decided): TypeScript on Node**, in this repository under `apps/server/`, as a pnpm workspace package. It
   shares the protocol types, the chart code and the judging code with the game, so a leaderboard score is checked
   by exactly the rules the game played it by. It's small to host (tens of MB of memory, quick to start) and needs
   no toolchain beyond the one the game already uses. Rust and Kotlin were considered: Rust would share code with
@@ -389,7 +389,7 @@ what it hands out. So the server gives its owner the tools to run it responsibly
     brought back on any installation. The game asks for one after the first join.
   - A lost identity with no backup: an admin makes a one-time **recovery link** (a week) that gives the account
     the identity of the game it is opened in, and ends the old one's sign-ins. An admin's own, when there are
-    several admins, comes from the server's command line (`node server/src/cli.ts recover <name>`), so no admin
+    several admins, comes from the server's command line (`node apps/server/src/cli.ts recover <name>`), so no admin
     can take over another.
 - **Security:**
   - **Keys:** the server keeps only public keys, never anything secret.
@@ -489,7 +489,7 @@ All numbers (durations, protection, the 2× cap) are starting values to tune in 
 ### 4.2 Accounts and avatars (decided: the band's 3D characters)
 
 - **Profile:** a display name, an avatar, and a short line of text.
-- **Avatar:** built from the game's own characters (`public/players`). You pick a character,
+- **Avatar:** built from the game's own characters (`apps/web/public/players`). You pick a character,
   outfit colours and an instrument finish, and see a preview turning on the stage.
 - **On stage:** when you play a part, **your** avatar stands at that part's place on the stage. In a party, every
   player's avatar stands at their part, sharing the stage as one band.
@@ -565,7 +565,7 @@ The calm counterpart to Showdown: up to four players, one per part (lead, vocals
 
 When connected to a server, the Discord status's large picture becomes the song's cover, from
 `https://<server>/covers/<song id>.jpg`, with the game icon as the small badge. This is the "later, with a
-backend" note in `src-tauri/src/discord.rs`. The server only serves covers of songs shared with it, and only on
+backend" note in `apps/desktop/src-tauri/src/discord.rs`. The server only serves covers of songs shared with it, and only on
 public servers or if the owner allows it, because the cover link becomes visible to Discord friends.
 
 ### 5.4 Join from Discord
