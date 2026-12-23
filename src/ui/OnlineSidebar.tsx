@@ -6,7 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { online } from '../net/client';
 import type { Online } from '../net/protocol';
 import { serverSongs } from '../net/serverSongs';
-import { Cover } from './Cover';
+import { ServerCover } from './ServerCover';
 
 export function OnlineSidebar({ onBoards }: { onBoards(): void }) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
@@ -79,14 +79,11 @@ export function OnlineSidebar({ onBoards }: { onBoards(): void }) {
         <>
           <h4 className="pane-label">Newest songs</h4>
           <div className="online-new">
-            {songs.list.slice(0, 4).map((x) => {
-              const url = x.cover ? online.coverUrl(x.id) : undefined;
-              return (
-                <span key={x.id} title={`${x.title}, ${x.artist}`}>
-                  {url ? <img className="cover" src={url} alt={x.title} draggable={false} /> : <Cover title={x.title} />}
-                </span>
-              );
-            })}
+            {songs.list.slice(0, 4).map((x) => (
+              <span key={x.id} title={`${x.title}, ${x.artist}`}>
+                <ServerCover song={x} />
+              </span>
+            ))}
           </div>
         </>
       )}

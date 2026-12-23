@@ -44,11 +44,11 @@ import {
 } from '../net/protocol';
 import type { SongMeta } from '../storage/db';
 import { EscHint, Hint, useActions, useHints, type Action } from './actions';
-import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import { notify } from './notify';
 import { PageHead } from './PageHead';
-import { ServerCover, ServerLibrary } from './ServerLibrary';
+import { ServerCover, SongCover } from './ServerCover';
+import { ServerLibrary } from './ServerLibrary';
 import { ICON_STROKE } from './icons';
 import { Grooves } from './MatchArt';
 
@@ -977,7 +977,7 @@ function Rotation({ rotation, setlist, onChange }: { rotation: SetSong[] | null;
           {rotation.map((x, i) => (
             <li key={x.id} className="admin-row">
               <span className="admin-rank">{i + 1}</span>
-              <Cover title={x.title} className="admin-row-cover" />
+              <SongCover id={x.id} title={x.title} className="admin-row-cover" />
               <span className="admin-row-text">
                 <span className="admin-row-title">{x.title}</span>
                 <span className="admin-row-sub">{x.artist || 'Unknown artist'}</span>
@@ -1056,7 +1056,7 @@ function ReportedSongs({ reports, onChange }: { reports: Report[] | null; onChan
         <ol className="admin-rows scroll">
           {reports.map((r) => (
             <li key={r.id} className="admin-row report">
-              <Cover title={r.title} className="admin-row-cover" />
+              <SongCover id={r.songId} title={r.title} className="admin-row-cover" />
               <span className="admin-row-text">
                 <span className="admin-row-title">
                   {r.title} <span className="dim">· {r.artist}</span>

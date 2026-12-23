@@ -22,6 +22,7 @@ import { EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import { ICON_STROKE } from './icons';
+import { ServerCover } from './ServerCover';
 
 type Sort = 'new' | 'title' | 'artist';
 const SORTS: [Sort, string][] = [
@@ -33,27 +34,6 @@ const SORTS: [Sort, string][] = [
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const hours = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.round(s / 60)} min`);
 const bytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(0.1, n / 1e6).toFixed(1)} MB`);
-
-/** Covers fetched from the server, by song and by the cover's hash (kept while the game runs). */
-const covers = new Map<string, Promise<Blob | null>>();
-function useServerCover(song: SharedSong) {
-  const [blob, setBlob] = useState<Blob | undefined>();
-  useEffect(() => {
-    if (!song.cover) return setBlob(undefined);
-    let live = true;
-    const key = `${song.id}:${song.coverHash ?? ''}`;
-    if (!covers.has(key))
-      covers.set(
-        key,
-        online.songCover(song.id, song.coverHash).catch(() => null),
-      );
-    void covers.get(key)!.then((b) => live && setBlob(b ?? undefined));
-    return () => {
-      live = false;
-    };
-  }, [song.id, song.cover, song.coverHash]);
-  return blob;
-}
 
 const songsOf = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
@@ -78,10 +58,6 @@ function useDiffs(library: SongMeta[], list: SharedSong[]) {
     };
   }, [library, list]);
   return diffs;
-}
-
-export function ServerCover({ song, className }: { song: SharedSong; className?: string }) {
-  return <Cover blob={useServerCover(song)} title={song.title} className={className} />;
 }
 
 export function ServerLibrary({

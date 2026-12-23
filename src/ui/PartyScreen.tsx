@@ -65,7 +65,7 @@ import {
 import type { SongMeta } from '../storage/db';
 import { EnterHint, EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Calibration } from './Calibration';
-import { Cover } from './Cover';
+import { SongCover } from './ServerCover';
 import { Dialog } from './Dialog';
 import { IdentityDialog } from './IdentityDialog';
 import { notify } from './notify';
@@ -1365,7 +1365,7 @@ function ModeLobby({
               <ol className="sd-songs">
                 {party.set.map((song, i) => (
                   <li key={song.id} className={!watching && i === nextIndex ? 'next' : ''} title={`${song.title}, ${song.artist}`}>
-                    <Cover blob={library.get(song.id)?.cover} title={song.title} />
+                    <SongCover id={song.id} blob={library.get(song.id)?.cover} title={song.title} />
                     <span className="num-tag">{i + 1}</span>
                     <span className="sr-only">{song.title}</span>
                   </li>
@@ -1414,7 +1414,7 @@ function ModeLobby({
                     <span className="set-n" aria-hidden>
                       {i + 1}
                     </span>
-                    <Cover blob={library.get(song.id)?.cover} title={song.title} />
+                    <SongCover id={song.id} blob={library.get(song.id)?.cover} title={song.title} />
                     <span className="two">
                       <span className="two-title">{song.title}</span>
                       <span className="two-sub">{by ? `Picked by ${by}` : song.artist}</span>
@@ -1996,7 +1996,7 @@ function ShowdownBetween({
               <>
                 <h2 className="sdb-heading">Next song</h2>
                 <div className="sdb-card sdb-song">
-                  <Cover title={nextSong.title} />
+                  <SongCover id={nextSong.id} title={nextSong.title} />
                   <span className="song-text">
                     <span className="song-title">{nextSong.title}</span>
                     <span className="song-artist">{nextSong.artist}</span>

@@ -25,6 +25,7 @@ import type { BestScore, SongMeta } from '../storage/db';
 import type { SharedSong } from '../net/protocol';
 import { Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
+import { ServerCover, SongCover } from './ServerCover';
 import { useLeftPlace, useListPlace } from './listPlace';
 import { PageHead } from './PageHead';
 import { useNarrow } from './useNarrow';
@@ -649,7 +650,7 @@ export function LibraryScreen({
                       onPointerEnter={(e) => e.pointerType === 'mouse' && rest(x)}
                       onPointerLeave={() => clearTimeout(restTimer.current)}
                     >
-                      <Cover title={x.title} />
+                      <ServerCover song={x} />
                       <Hex value={undefined} />
                       <span className="song-text">
                         <span className="song-title">{x.title}</span>
@@ -705,7 +706,7 @@ export function LibraryScreen({
                         <span className="slot-num" aria-hidden>
                           {i + 1}
                         </span>
-                        <Cover blob={s.cover} title={s.title} />
+                        <SongCover id={s.id} blob={s.cover} title={s.title} />
                         <span className="song-text">
                           <span className="song-title">{s.title}</span>
                           <span className="song-artist">{s.artist}</span>

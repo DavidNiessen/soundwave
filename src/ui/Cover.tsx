@@ -1,13 +1,13 @@
-import { memo } from 'react';
+import { memo, type Ref } from 'react';
 import { coverArt } from './coverArt';
 import { useObjectUrl } from './useObjectUrl';
 
 /** Cover art, or for songs without one, a picture of cut-paper shapes made from the title. */
-export function Cover({ blob, title, className = '' }: { blob?: Blob; title: string; className?: string }) {
+export function Cover({ blob, title, className = '', ref }: { blob?: Blob; title: string; className?: string; ref?: Ref<HTMLElement> }) {
   const url = useObjectUrl(blob);
-  if (url) return <img className={`cover ${className}`} src={url} alt="" draggable={false} />;
+  if (url) return <img ref={ref as Ref<HTMLImageElement>} className={`cover ${className}`} src={url} alt="" draggable={false} />;
   return (
-    <div className={`cover generated ${className}`} aria-hidden>
+    <div ref={ref as Ref<HTMLDivElement>} className={`cover generated ${className}`} aria-hidden>
       <PaperCover title={title} />
     </div>
   );
