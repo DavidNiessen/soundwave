@@ -122,7 +122,7 @@ import { BoardsScreen } from './Boards';
 import { AdminScreen } from './ServerAdmin';
 import { decodeRun, encodeRun } from '../net/runs';
 import { replayResults } from '../game/replay';
-import { joinSecret, online, partyId, parseInvite, parseJoinSecret, parseRecovery, type PartyStart } from '../net/client';
+import { joinSecret, online, partyId, parseInvite, parseJoinSecret, parseRecovery, type Invitation, type PartyStart } from '../net/client';
 import { partySongs } from '../net/partySongs';
 import { serverSongs, sharedMeta } from '../net/serverSongs';
 import { identity } from '../net/identity';
@@ -159,8 +159,10 @@ interface Run {
 
 /** A link from outside the game, waiting to be opened (see takeLinkRef in App). */
 interface OutsideLink {
-  kind: 'invite' | 'recover' | 'discord';
+  kind: 'invite' | 'recover' | 'party';
   server: string;
+  /** The code of the party it leads into. */
+  party?: string;
   open(): void;
 }
 
@@ -670,7 +672,7 @@ export function App() {
     });
   useEffect(() => watchOpenedFiles((files) => openedRef.current(files)), []);
   // Links from outside the game (an invite, a recovery link, a Discord Join). Anyone can send one,
-  // so one that would move the player to another server, or give an account this game's identity,
+  // so one that would move the player to another server or out of their party, or give an account this game's identity,
   // is asked about first; one that comes during a song waits for the menus.
   const [linkAsk, setLinkAsk] = useState<OutsideLink | null>(null);
   const laterLink = useRef<OutsideLink | null>(null);
@@ -681,7 +683,8 @@ export function App() {
       return void notify.info('The link you opened waits until you are back in the menus.');
     }
     const now = online.snapshot();
-    if (!asked && (link.kind === 'recover' || (now.account && now.server !== link.server))) return setLinkAsk(link);
+    const leaves = (now.account && now.server !== link.server) || (now.party && link.party && now.party.code !== link.party);
+    if (!asked && (link.kind === 'recover' || leaves)) return setLinkAsk(link);
     link.open();
   };
   useEffect(() => {
@@ -690,8 +693,36 @@ export function App() {
     laterLink.current = null;
     takeLinkRef.current(link);
   }, [view.name]);
+  /**
+   * An invite followed, from a link, Discord or a paste: asks first where it means leaving another
+   * server. Signing in may come first, on the party screen; an invite to a party opens its lobby as
+   * soon as the server has let this player in, and one to a server alone the Online tab.
+   */
+  const acceptRef = useRef<(invite: Invitation) => void>(() => {});
+  acceptRef.current = (invite) =>
+    takeLinkRef.current({
+      kind: invite.party ? 'party' : 'invite',
+      server: invite.server,
+      party: invite.party,
+      open: () => {
+        joiningRef.current = invite.party ?? null;
+        void online.accept(invite).then(
+          () => {
+            if (['play', 'replay', 'export', 'editor'].includes(viewRef.current.name)) return;
+            if (!online.signedInTo(invite.server)) setView({ name: 'party' });
+            else if (!invite.party) {
+              notify.info(`You are already on ${online.snapshot().info?.name ?? hostOf(invite.server)}.`);
+              goOnline();
+            }
+            // Already in it: the server says nothing new, so its lobby is opened here.
+            else if (online.snapshot().party?.code === invite.party) setView({ name: 'party' });
+          },
+          (e: Error) => notify.error(e.message),
+        );
+      },
+    });
   // Invite links: the desktop app opens soundwave://join links, and the web game is opened with
-  // ?server=…&invite=… by a server's join page. Either lands on Play together, ready to join.
+  // ?server=…&invite=…&party=… by a server's join page.
   const inviteRef = useRef<(text: string) => void>(() => {});
   inviteRef.current = (text) => {
     // A recovery link: the account it is for takes this game's identity.
@@ -710,18 +741,7 @@ export function App() {
           ),
       });
     const invite = parseInvite(text);
-    if (!invite) return;
-    takeLinkRef.current({
-      kind: 'invite',
-      server: invite.server,
-      open: () =>
-        void online.useInvite(invite).then(
-          () => {
-            if (!['play', 'replay', 'export', 'editor'].includes(viewRef.current.name)) setView({ name: 'party' });
-          },
-          (e: Error) => notify.error(e.message),
-        ),
-    });
+    if (invite) acceptRef.current(invite);
   };
   const invitesWatched = useRef(false);
   useEffect(() => {
@@ -729,11 +749,12 @@ export function App() {
     invitesWatched.current = true;
     if (!inDesktopApp()) {
       const here = new URL(location.href);
-      if (!here.searchParams.has('invite') && !here.searchParams.has('recover')) return;
+      if (!['invite', 'recover', 'party'].some((kind) => here.searchParams.has(kind))) return;
       inviteRef.current(here.href);
       // The invite is not left in the address, where a reload or a shared tab would carry it on.
       here.searchParams.delete('invite');
       here.searchParams.delete('recover');
+      here.searchParams.delete('party');
       here.searchParams.delete('server');
       history.replaceState(history.state, '', here.pathname + here.search + here.hash);
       return;
@@ -1807,27 +1828,13 @@ export function App() {
     // Discord refuses a status whose party id is its join secret: the id only names the party.
     setDiscordJoin({ secret, id: partyId(onlineState.server, partyCode), size: partySize, max: PARTY_MAX });
   }, [joinable, partyCode, partySize, onlineState.server]);
-  /** A friend's party on a server, from Discord or an invite pasted in: asks first where it means leaving another. */
-  const joinInvitedRef = useRef<(server: string, code: string) => void>(() => {});
-  joinInvitedRef.current = (server, code) =>
-    takeLinkRef.current({
-      kind: 'discord',
-      server,
-      open: () => {
-        // The party screen opens once the party is there (signing in to its server may come first).
-        joiningRef.current = code;
-        online.joinFrom(server, code);
-        if (!online.snapshot().account && !['play', 'replay', 'export', 'editor'].includes(viewRef.current.name))
-          setView({ name: 'party' });
-      },
-    });
   // A friend's party, joined from their Discord status: Play together opens, signed in or to sign in.
   useEffect(
     () =>
       onDiscordJoin((secret) => {
         const party = parseJoinSecret(secret);
         if (!party) return notify.error('Discord sent a party this game cannot read. Update Soundwave, or join with the party’s code.');
-        joinInvitedRef.current(party.server, party.code);
+        acceptRef.current({ server: party.server, party: party.code });
       }),
     [],
   );
@@ -1847,7 +1854,7 @@ export function App() {
         : `The host lost their connection, so ${name ?? 'another player'} hosts the party now.`,
     );
   }, [onlineState.party, onlineState.account]);
-  // A party joined from Discord: its lobby opens as soon as the server has let this player in.
+  // A party joined from an invite: its lobby opens as soon as the server has let this player in.
   const joiningRef = useRef<string | null>(null);
   useEffect(() => {
     const code = onlineState.party?.code;
@@ -2132,7 +2139,7 @@ export function App() {
           settings={settings}
           onBack={goOnline}
           onLeft={goOnline}
-          onPartyInvite={(server, code) => joinInvitedRef.current(server, code)}
+          onPartyInvite={(invite) => acceptRef.current(invite)}
           lastRun={lastRun}
           partsOf={(id) => songParts(id, thin)}
           onPickSongs={() => setView({ name: 'library', from: 'party' })}
@@ -2207,7 +2214,7 @@ export function App() {
           onSet={(ids) => setView({ name: 'lobby', ids, from: 'home' })}
           online={{
             onParty: () => setView({ name: 'party' }),
-            onPartyInvite: (server, code) => joinInvitedRef.current(server, code),
+            onPartyInvite: (invite) => acceptRef.current(invite),
             onBoards: () => setView({ name: 'boards' }),
             onAdmin: () => setView({ name: 'admin' }),
             part: pick.part,
@@ -2316,16 +2323,20 @@ export function App() {
             {(close) => {
               const there = hostOf(linkAsk.server);
               const here = onlineState.account && onlineState.server !== linkAsk.server ? hostOf(onlineState.server!) : null;
+              const leavesParty = !here && !!onlineState.party && !!linkAsk.party;
               return (
                 <div className="pause-card">
-                  <h2 className="display">{linkAsk.kind === 'recover' ? 'Use this recovery link?' : `Go to ${there}?`}</h2>
+                  <h2 className="display">
+                    {linkAsk.kind === 'recover' ? 'Use this recovery link?' : leavesParty ? 'Go to another party?' : `Go to ${there}?`}
+                  </h2>
                   <p className="hint">
                     {linkAsk.kind === 'recover'
                       ? `It is for an account on ${there}: that account signs in with this game’s identity from now on. Open it only if an admin of ${there} sent it to you.`
-                      : linkAsk.kind === 'discord'
+                      : linkAsk.kind === 'party'
                         ? `The party you are joining plays on ${there}.`
                         : `The invite you opened is for ${there}.`}
                     {here && ` You are signed out of ${here}; your account there stays, to go back to any time.`}
+                    {leavesParty && ' You leave the party you are in.'}
                   </p>
                   <button
                     type="button"

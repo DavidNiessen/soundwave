@@ -9,6 +9,8 @@
  * React follows it through `online.subscribe` / `online.snapshot` (useSyncExternalStore).
  */
 import {
+  joinQuery,
+  PARTY_CODE,
   HEARTBEAT_MISSES,
   HEARTBEAT_MS,
   PROTOCOL_VERSION,
@@ -29,6 +31,7 @@ import {
   type DuplicatePair,
   type Invite,
   type Part,
+  type PartyInvite,
   type PartyMode,
   type PartyState,
   type Played,
@@ -49,8 +52,9 @@ import { identity } from './identity';
 import { wellFormed } from './check';
 
 /** A server from before players could be removed has no such address: said as what to do about it. */
+const isOlderServer = (e: unknown) => e instanceof ServerRefusal && e.status === 404 && e.message === 'There is nothing here.';
 function olderServer(e: unknown): never {
-  if (e instanceof ServerRefusal && e.status === 404 && e.message === 'There is nothing here.')
+  if (isOlderServer(e))
     throw new ServerRefusal(404, 'This server is an older version that cannot remove players. Update it, then try again.');
   throw e;
 }
@@ -178,7 +182,7 @@ export function partyId(server: string, code: string) {
 export function parseJoinSecret(secret: string): { server: string; code: string } | null {
   const [code, server, ...rest] = secret.trim().split(' ');
   // A party's code as the server makes it (five letters and digits, server/src/parties.ts).
-  if (!code || !server || rest.length || !/^[A-Z0-9]{4,12}$/.test(code)) return null;
+  if (!code || !server || rest.length || !PARTY_CODE.test(code)) return null;
   try {
     return { server: serverAddress(server), code };
   } catch {
@@ -186,18 +190,31 @@ export function parseJoinSecret(secret: string): { server: string; code: string 
   }
 }
 
-/** A party's invite as a line to send a friend: who reads it understands it, and the game does too. */
-export const partyInvite = (server: string, code: string) => `Join my Soundwave party: ${joinSecret(server, code)}`;
-/** The party named somewhere in a pasted text (partyInvite, or a chat message around it), or null. */
-export function parsePartyInvite(text: string): { server: string; code: string } | null {
+/** What an invite brings a player to: a server, past its door if it carries an `invite`, and a `party` there. */
+export interface Invitation {
+  server: string;
+  /** The code that makes an account on the server. */
+  invite?: string;
+  /** The code of the party to join once signed in. */
+  party?: string;
+}
+
+/**
+ * A party's invite as a line to paste into the game: what games before party links send, and this
+ * one on a server from before them (its join page knows no parties).
+ */
+export const partyLine = (server: string, code: string) => `Join my Soundwave party: ${joinSecret(server, code)}`;
+/** The party such a line names, somewhere in a pasted text, or null. */
+function parsePartyLine(text: string): Invitation | null {
   const found = /\b([A-Z0-9]{5}) +(https?:\/\/[^\s<>"]+)/.exec(text);
-  return found && parseJoinSecret(`${found[1]} ${found[2].replace(/[.,;:!?)]+$/, '')}`);
+  const party = found && parseJoinSecret(`${found[1]} ${found[2].replace(/[.,;:!?)]+$/, '')}`);
+  return party && { server: party.server, party: party.code };
 }
 
 /** What a text typed or pasted as the way onto a server is, read before anything is sent. */
 export type WayIn =
-  | { kind: 'recovery' | 'invite'; server: string; code: string }
-  | { kind: 'party'; server: string; code: string }
+  | { kind: 'recovery'; server: string; code: string }
+  | ({ kind: 'invite' } & Invitation)
   /** A party's code alone, which says nothing of its server. */
   | { kind: 'code'; code: string }
   | { kind: 'address'; server: string };
@@ -205,9 +222,7 @@ export function readWayIn(text: string): WayIn | null {
   const recovery = parseRecovery(text);
   if (recovery) return { kind: 'recovery', ...recovery };
   const invite = parseInvite(text);
-  if (invite) return { kind: 'invite', server: invite.server, code: invite.invite };
-  const party = parsePartyInvite(text);
-  if (party) return { kind: 'party', ...party };
+  if (invite) return { kind: 'invite', ...invite };
   if (/^\s*[A-Z0-9]{5}\s*$/.test(text)) return { kind: 'code', code: text.trim() };
   try {
     return { kind: 'address', server: serverAddress(text) };
@@ -245,11 +260,16 @@ export const dropServer = (server: string) => keepServers(knownServers().filter(
 /**
  * An invite in any of the shapes it reaches the game: a server's join page
  * (https://play.example.com/join?invite=…), a soundwave://join?server=…&invite=… link, or the
- * web game's own address with ?server=…&invite=…. Null when the text is none of them.
+ * web game's own address with ?server=…&invite=…. Each may name a party (party=…), with the invite or
+ * alone; a party also comes as a line of text (partyLine). Null when the text holds none of them.
  */
-export function parseInvite(text: string): { server: string; invite: string } | null {
-  const found = parseJoinLink(text, 'invite');
-  return found && { server: found.server, invite: found.code };
+export function parseInvite(text: string): Invitation | null {
+  const link = parseJoinLink(text);
+  if (!link) return parsePartyLine(text);
+  const invite = link.query.get('invite');
+  const party = link.query.get('party')?.toUpperCase();
+  const found = { server: link.server, ...(invite ? { invite } : {}), ...(party && PARTY_CODE.test(party) ? { party } : {}) };
+  return found.invite || found.party ? found : null;
 }
 
 /**
@@ -257,23 +277,27 @@ export function parseInvite(text: string): { server: string; invite: string } | 
  * soundwave:// and web game forms of it, as an invite has): its server and code, or null.
  */
 export function parseRecovery(text: string): { server: string; code: string } | null {
-  return parseJoinLink(text, 'recover');
+  const link = parseJoinLink(text);
+  const code = link?.query.get('recover');
+  return link && code ? { server: link.server, code } : null;
 }
 
-function parseJoinLink(text: string, kind: 'invite' | 'recover'): { server: string; code: string } | null {
+/** The link to a server's join page in a text (alone, or in the chat message it came in): the server, and what it carries. */
+function parseJoinLink(text: string): { server: string; query: URLSearchParams } | null {
+  const found = /\b(?:https?|soundwave):\/\/[^\s<>"]+/i.exec(text);
+  if (!found) return null;
   let url: URL;
   try {
-    url = new URL(text.trim());
+    url = new URL(found[0].replace(/[.,;:!?)]+$/, ''));
   } catch {
     return null;
   }
-  const code = url.searchParams.get(kind);
-  if (!code) return null;
+  const query = url.searchParams;
   const named = url.searchParams.get('server');
   try {
-    if (named) return { server: serverAddress(named), code };
+    if (named) return { server: serverAddress(named), query };
     if (url.pathname.replace(/\/+$/, '') === '/join' && (url.protocol === 'https:' || url.protocol === 'http:'))
-      return { server: serverAddress(url.origin), code };
+      return { server: serverAddress(url.origin), query };
   } catch {
     return null;
   }
@@ -510,7 +534,8 @@ class OnlineClient {
     this.access = s.access;
     this.refreshToken = s.refresh;
     this.save();
-    this.set({ account: s.user, error: null, signedOut: false });
+    // An account needs no invite any more, whether it was made with one or was there before.
+    this.set({ account: s.user, error: null, signedOut: false, invite: null });
     const { server, info } = this.state;
     if (server) {
       const known = knownServers();
@@ -538,10 +563,39 @@ class OnlineClient {
     return info;
   }
 
-  /** An invite link opened or pasted: its server is chosen, and its code waits for the sign-up. */
-  async useInvite(invite: { server: string; invite: string }) {
-    await this.choose(invite.server);
-    this.set({ invite: invite.invite });
+  /**
+   * An invite opened or pasted (a link, a Discord Join). Signed in to its server, the player goes to
+   * its party at once. Else the server is chosen: its code waits for the sign-up it lets in, and its
+   * party for the sign-in.
+   */
+  async accept({ server, invite, party }: Invitation) {
+    if (this.signedInTo(server)) {
+      if (party) this.joinParty(party);
+      return;
+    }
+    // Another server is left first: leaving forgets what waits, so this invite is kept after.
+    if (this.state.server && server !== this.state.server) this.forget();
+    this.waitingParty = party ?? null;
+    this.set({ invite: invite ?? null });
+    try {
+      await this.choose(server);
+    } catch (e) {
+      // Another invite may have been opened meanwhile: what waits is that one's.
+      if (this.state.server === server && this.waitingParty === (party ?? null)) {
+        this.waitingParty = null;
+        this.set({ invite: null });
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Whether the player is signed in to `server` (its connection may be gone for a moment). An account
+   * whose sign-in the server ended (signed in elsewhere, say) is still known, but is not.
+   */
+  signedInTo(server: string): boolean {
+    const { account, status } = this.state;
+    return this.state.server === server && !!account && (status === 'online' || status === 'reconnecting');
   }
 
   /** This game's proof for the server chosen: its identity's key for the server, signing a fresh challenge. */
@@ -581,7 +635,6 @@ class OnlineClient {
     if (!identity.snapshot()?.name) await identity.setName(req.name);
     const session = await this.request<Session>('/auth/signup', { body: { ...req, ...(await this.proof()) } });
     if (!this.signedIn(session, attempt)) return;
-    this.set({ invite: null });
     this.connect();
   }
 
@@ -640,7 +693,7 @@ class OnlineClient {
   forget() {
     this.signOut();
     this.out = false;
-    this.set({ server: null, info: null, status: 'off', error: null, signedOut: false });
+    this.set({ server: null, info: null, status: 'off', error: null, signedOut: false, invite: null });
     this.save();
   }
 
@@ -823,6 +876,22 @@ class OnlineClient {
   /** `uses` and `hours`: null for no limit (the owner's and moderators' choice; a player's invite is one use, a week). */
   makeInvite(uses: number | null = 1, hours: number | null = 24 * 7) {
     return this.request<Invite>('/invites', { body: { uses, hours }, auth: true });
+  }
+
+  /**
+   * What a player sends a friend to bring them to the party: a link that opens the game, lets them
+   * onto the server and into the party, with no code to type.
+   */
+  async partyLink(): Promise<string> {
+    const { server, party } = this.state;
+    if (!server || !party) throw new Error('You are not in a party.');
+    try {
+      const carries = await this.request<PartyInvite>('/party/invite', { body: {}, auth: true });
+      return `${server}/join?${joinQuery(carries)}`;
+    } catch (e) {
+      if (isOlderServer(e)) return partyLine(server, party.code);
+      throw e;
+    }
   }
 
   /* The connection ------------------------------------------------------------------------------ */
@@ -1138,21 +1207,11 @@ class OnlineClient {
   setPrivate(on: boolean) {
     this.send({ type: 'private', on });
   }
-  /**
-   * A friend's party, joined from Discord: at once when signed in to its server, else once signed
-   * in there (the server is chosen, and its sign-in shown).
-   */
-  joinFrom(server: string, code: string) {
-    if (this.state.server === server && this.state.account) return this.joinParty(code);
-    // Another server is left first: leaving forgets a party that waits, so this one is kept after.
-    if (this.state.server && server !== this.state.server) this.forget();
+  /** A party to join as soon as the player is signed in to the server chosen. */
+  waitForParty(code: string) {
     this.waitingParty = code;
-    void this.choose(server).catch((e: Error) => {
-      this.waitingParty = null;
-      this.set({ error: e.message });
-    });
   }
-  /** A party to join once signed in (from Discord). */
+  /** The party that waits for the sign-in (see accept). */
   private waitingParty: string | null = null;
   quit(songIndex: number) {
     this.sendOrKeep({ type: 'quit', songIndex });
