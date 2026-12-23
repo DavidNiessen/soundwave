@@ -4,7 +4,7 @@ once and stay out of the way. A soft key click with a small tuned bar under it, 
 theme (B minor / D major), so nothing clashes with the music underneath. (The sounds
 around a song, the hold, the launch, pausing and the finale, stay with the orchestra: sfx.py.)
 
-    python tools/audio/ui.py            -> public/audio/sfx/*.ogg
+    python tools/audio/ui.py            -> apps/web/public/audio/sfx/*.ogg
     python tools/audio/ui.py select     only the named sounds
 """
 from __future__ import annotations

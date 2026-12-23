@@ -1,5 +1,5 @@
 /**
- * Writes src/input/padArt.ts from Kenney's "Input Prompts" pack (kenney.nl, CC0 1.0): the drawings
+ * Writes apps/web/src/input/padArt.ts from Kenney's "Input Prompts" pack (kenney.nl, CC0 1.0): the drawings
  * of the controller buttons the game shows. The pack is not in the repository.
  *
  *   node tools/input/build_pad_art.mjs <folder of the unpacked pack>
@@ -118,7 +118,7 @@ for (const [style, [folder, set]] of Object.entries(SETS)) {
   for (const name of Object.values(set)) drawings[name] ??= read(folder, name);
 }
 writeFileSync(
-  new URL('../../src/input/padArt.ts', import.meta.url),
+  new URL('../../apps/web/src/input/padArt.ts', import.meta.url),
   `/**
  * Drawings of controller buttons from Kenney's "Input Prompts" (kenney.nl, CC0 1.0), written by
  * tools/input/build_pad_art.mjs. Change that, not this.

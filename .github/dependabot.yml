@@ -1,6 +1,7 @@
 # Keeps dependencies current: one grouped pull request per ecosystem each week.
 version: 2
 updates:
+  # Every package of the workspace: they share the root's pnpm-lock.yaml.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -13,17 +14,8 @@ updates:
       # TensorFlow, and the model it is handed no longer fits it (two backends, two tensor types).
       - dependency-name: '@tensorflow/tfjs'
         update-types: ['version-update:semver-major']
-  # The server's Docker image installs from its own lockfile (server/package-lock.json, npm ci),
-  # which the root's pnpm lockfile does not keep current.
-  - package-ecosystem: npm
-    directory: /server
-    schedule:
-      interval: weekly
-    groups:
-      server:
-        patterns: ['*']
   - package-ecosystem: cargo
-    directory: /src-tauri
+    directory: /apps/desktop/src-tauri
     schedule:
       interval: weekly
     groups:
@@ -33,6 +25,11 @@ updates:
       # cpal is still 0.x, where a minor version breaks the API (0.18 changed sample rates, device
       # names and timestamps). It drives the app's sound and the PS5 haptics: moved by hand, and tested.
       - dependency-name: cpal
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # windows-core must be the version webview2-com (and so Tauri) is built on: its traits do not
+      # apply to the webview's types otherwise, which only a Windows release build shows. Raised by
+      # hand, together with webview2-com.
+      - dependency-name: windows-core
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
   - package-ecosystem: github-actions
     directory: /

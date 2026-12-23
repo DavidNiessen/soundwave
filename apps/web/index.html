@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0c0a11" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Soundwave</title>
+    <!-- The app's own icon in the browser tab and on home screens (made from apps/desktop/src-tauri/icons; see the README). -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The loading screen: drawn by the page itself, before any script or stylesheet has arrived.
+         src/ui/boot.ts moves its progress line and takes it away once the game and its stage are ready. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0c0a11;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-end;
+        padding: clamp(1.5rem, 2.8vw, 2.5rem);
+        box-sizing: border-box;
+        color: #0b0a0f;
+        font:
+          600 16px/1.35 'Bai Jamjuree',
+          system-ui,
+          sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: progress;
+      }
+      /* The backdrop is a layer of its own, so it can dissolve into the menu behind on its own time. */
+      #boot::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background:
+          radial-gradient(circle at 16% 62%, #fff 9vmax, #e3dafd 30vmax, transparent 60vmax), linear-gradient(200deg, #6a3df0, #b7a0fb 70%);
+      }
+      /* Leaving (see bootDone): the record, the line and the words lift towards the player and blur
+         away, the title flies up to become the menu's own, and the backdrop dissolves into the menu. */
+      #boot.leaving {
+        cursor: auto;
+      }
+      /* The menu takes clicks once it can be seen, not before (see lockInput in boot.ts). */
+      #boot.open {
+        pointer-events: none;
+      }
+      #boot.leaving::before {
+        animation: boot-dissolve 0.62s cubic-bezier(0.4, 0, 0.2, 1) 0.14s forwards;
+      }
+      #boot.leaving > :not(.flying) {
+        animation: boot-lift 0.4s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+      }
+      #boot.leaving > .boot-line,
+      #boot.leaving > .boot-step {
+        animation-delay: 0.04s;
+      }
+      @keyframes boot-dissolve {
+        to {
+          opacity: 0;
+        }
+      }
+      @keyframes boot-lift {
+        to {
+          opacity: 0;
+          transform: translateY(-1.4rem) scale(1.07);
+          filter: blur(8px);
+        }
+      }
+
+      /* A record, turning while the game loads. Its light stays where it is while the grooves go round,
+         as on a real one; the label's notch shows that it turns. */
+      .boot-record {
+        position: absolute;
+        top: 50%;
+        right: 0;
+        width: min(125vh, max(78vw, 38rem));
+        aspect-ratio: 1;
+        margin: 1vh 0 0;
+        border-radius: 50%;
+        overflow: hidden;
+        translate: 39% -56%;
+      }
+      .boot-record::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: conic-gradient(
+          from 20deg,
+          rgb(255 255 255 / 0.14),
+          transparent 12% 48%,
+          rgb(255 255 255 / 0.1) 54%,
+          transparent 64% 94%,
+          rgb(255 255 255 / 0.14)
+        );
+      }
+      .boot-record span {
+        position: absolute;
+        inset: 0;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Ccircle cx='200' cy='200' r='198' fill='%230b0a0f'/%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.17'%3E%3Ccircle cx='200' cy='200' r='186' stroke-width='2.4' stroke-dasharray='372 93.0'/%3E%3Ccircle cx='200' cy='200' r='176' stroke-width='1' stroke-dasharray='528 88.0'/%3E%3Ccircle cx='200' cy='200' r='164' stroke-width='1' stroke-dasharray='656 82.0'/%3E%3Ccircle cx='200' cy='200' r='154' stroke-width='2.4' stroke-dasharray='770 77.0'/%3E%3Ccircle cx='200' cy='200' r='140' stroke-width='1' stroke-dasharray='280 70.0'/%3E%3Ccircle cx='200' cy='200' r='130' stroke-width='1' stroke-dasharray='390 65.0'/%3E%3Ccircle cx='200' cy='200' r='118' stroke-width='2.4' stroke-dasharray='472 59.0'/%3E%3Ccircle cx='200' cy='200' r='106' stroke-width='1' stroke-dasharray='530 53.0'/%3E%3Ccircle cx='200' cy='200' r='94' stroke-width='1' stroke-dasharray='188 47.0'/%3E%3C/g%3E%3Ccircle cx='200' cy='200' r='72' fill='%237b4dff'/%3E%3Cpath d='M200 128a72 72 0 0 1 72 72h-34a38 38 0 0 0-38-38z' fill='%23cdbbff'/%3E%3Ccircle cx='200' cy='200' r='13' fill='%23fff'/%3E%3C/svg%3E")
+          center / 100% 100%;
+        /* Spelled out: the build's CSS minifier reads a shorthand without a name as "none". */
+        animation-name: boot-turn;
+        animation-duration: 6s;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+      }
+      @keyframes boot-turn {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+
+      .boot-word {
+        position: relative;
+        margin: 0;
+        font-size: clamp(3.2rem, 9.6vw, 9.4rem);
+        font-weight: 700;
+        letter-spacing: -0.05em;
+        line-height: 0.82;
+        text-transform: uppercase;
+      }
+      .boot-line {
+        position: relative;
+        margin-top: 2.1rem;
+        width: min(35rem, 100%);
+        height: 8px;
+        border-radius: 4px;
+        background: rgb(11 10 15 / 0.18);
+        overflow: hidden;
+      }
+      .boot-line span {
+        display: block;
+        height: 100%;
+        border-radius: 4px;
+        background: #0b0a0f;
+        transform-origin: 0 50%;
+        transform: scaleX(var(--boot-p, 0.05));
+        transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+      }
+      .boot-step {
+        position: relative;
+        margin: 0.75rem 0 0;
+        min-height: 1.35em;
+        font-size: 1.06rem;
+        font-weight: 700;
+      }
+      /* The words wait for the game's typeface (see bootFonts). */
+      .boot-word,
+      .boot-step {
+        opacity: 0;
+        transition: opacity 0.4s ease;
+      }
+      .fonts .boot-word,
+      .fonts .boot-step {
+        opacity: 1;
+      }
+
+      /* Calm motion: the record stands still. */
+      [data-motion='reduced'] .boot-record span {
+        animation-play-state: paused;
+      }
+      [data-motion='reduced'] .boot-line span {
+        transition-duration: 0.01s;
+      }
+      [data-motion='reduced'] #boot.leaving > *,
+      [data-motion='reduced'] #boot.leaving::before {
+        animation: boot-dissolve 0.2s linear forwards;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        :root:not([data-motion='full']) .boot-record span {
+          animation-play-state: paused;
+        }
+        :root:not([data-motion='full']) .boot-line span {
+          transition-duration: 0.01s;
+        }
+        :root:not([data-motion='full']) #boot.leaving > *,
+        :root:not([data-motion='full']) #boot.leaving::before {
+          animation: boot-dissolve 0.2s linear forwards;
+        }
+      }
+    </style>
+    <script>
+      // The stored choice for menu motion counts on the loading screen too.
+      try {
+        var m = JSON.parse(localStorage.getItem('soundwave.settings.v1') || '{}').motion;
+        if (m === 'reduced' || m === 'full') document.documentElement.dataset.motion = m;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-live="polite">
+      <div class="boot-record" aria-hidden="true"><span></span></div>
+      <p class="boot-word">Soundwave</p>
+      <div class="boot-line" aria-hidden="true"><span></span></div>
+      <p class="boot-step">Loading the game</p>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

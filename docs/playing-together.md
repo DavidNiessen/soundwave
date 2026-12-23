@@ -2,6 +2,8 @@
 
 Playing with friends on a self-hosted Soundwave server: joining, your identity, parties, Showdown, leaderboards, and Join from Discord in the desktop app. Running a server of your own is in [docs/server-setup.md](server-setup.md).
 
+![A Showdown about to start: six players, each with their own character, part and difficulty](images/showdown.webp)
+
 ## On a server
 
 The **Online** tab of the main menu plays with friends on a Soundwave server. Anyone can run one ([docs/server-setup.md](server-setup.md)); every server is self-hosted by someone, and none is run by the project. Signed out, it has three doors: **I was invited** takes the invite you were sent (an invite link also opens the game by itself, in the app or the browser), **I know the address** takes the server's address, and **I've been here before** brings you back. Then the game asks for the name you want there and, only if the server wants one, its password. You need no password of your own. Your game has an **identity**, a key it keeps on your device (Windows Credential Manager or the macOS keychain in the app, the browser's storage in the web game), and signs you in with it, on every server, from then on. Each server sees a key of its own, made for the address you reach it by, so servers cannot tell they see the same player and no server can sign in as you anywhere else. The last four servers you were on stand behind **I've been here before**, so going back to one takes a press. Keep to one address for a server: reached by another one (its IP instead of its name, say), it sees a new player. Signing out holds it back until you sign in again.
@@ -10,7 +12,7 @@ Back your identity up when the game asks (or any time in Settings → Online →
 
 Signed in, the Online tab is your place on the server: start a party (`C`) or join one with its code (like `B7KQX`, `J`), the leaderboards (`G`), your look on stage (`V`, edited right there on your band member), invites, and for the server's owner and moderators the **Admin** page (`M`). Your character stands beside it under your nametag.
 
-**Copy invite** (`I`) in a party copies a line with its code and its server. A friend pastes it into the Online tab, under **I was invited** or in the code field: they join the server first if they have to, and then your party.
+**Copy invite** (`I`) in a party copies a link that brings a friend all the way in: it opens the game, in the app or the browser, asks a friend who is new to the server for a name, and joins your party, with no code to type. (A server with a password still asks for it, unless an admin or moderator copied the link.) It can also be pasted into the Online tab, under **I was invited** or in the code field. On an invite-only server the link lets friends make an account for a day, so send it to people you want there. **Invite** (`F`) on the Online tab makes a link to the server, which leads into your party too while you are in one.
 
 A party picks a mode:
 
@@ -27,7 +29,7 @@ In the desktop app, Discord friends can join your party from your status, from a
 
 ## Running a server
 
-A server is one small Node program with everything in one folder: on Coolify, with Docker Compose behind HTTPS, or on your own PC for your own network. **[docs/server-setup.md](server-setup.md)** walks through it step by step: installing it, becoming its admin with the set-up code it prints, getting back in if you lose your identity, inviting friends, its settings, updates, backups and troubleshooting. [server/README.md](../server/README.md) is the reference for every setting and the API.
+A server is one small Node program with everything in one folder: on Coolify, with Docker Compose behind HTTPS, or on your own PC for your own network. **[docs/server-setup.md](server-setup.md)** walks through it step by step: installing it, becoming its admin with the set-up code it prints, getting back in if you lose your identity, inviting friends, its settings, updates, backups and troubleshooting. [apps/server/README.md](../apps/server/README.md) is the reference for every setting and the API.
 
 ## Discord status and Join from Discord
 

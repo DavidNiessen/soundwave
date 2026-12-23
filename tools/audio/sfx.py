@@ -2,7 +2,7 @@
 The sounds around a song (the hold before it, its launch, pausing and going on, and the finale), played
 by the same orchestra as the menu theme and in its key (B minor / D major). The everyday sounds are in ui.py.
 
-    python tools/audio/sfx.py            -> public/audio/sfx/*.ogg
+    python tools/audio/sfx.py            -> apps/web/public/audio/sfx/*.ogg
     python tools/audio/sfx.py launch     only the named sounds
 
 Each file is levelled to its place in LEVELS, so the game plays them all at the same gain.

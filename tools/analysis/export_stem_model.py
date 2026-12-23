@@ -1,12 +1,12 @@
 """Makes the stem-separation model file the game downloads for advanced analysis.
 
-    ml-service/.venv/Scripts/python tools/analysis/export_stem_model.py --prepared out/htdemucs-v2.onnx
-    ml-service/.venv/Scripts/python tools/analysis/export_stem_model.py out/htdemucs-v1.onnx
-    ml-service/.venv/Scripts/python tools/analysis/export_stem_model.py --fp16 out/htdemucs-v1-fp16.onnx
+    python tools/analysis/export_stem_model.py --prepared out/htdemucs-v2.onnx
+    python tools/analysis/export_stem_model.py out/htdemucs-v1.onnx
+    python tools/analysis/export_stem_model.py --fp16 out/htdemucs-v1-fp16.onnx
 
-Needs the packages of `ml-service/requirements-full.txt` plus `onnx`. It exports Demucs `htdemucs`
+Needs PyTorch and the packages of `tools/analysis/requirements.txt`. It exports Demucs `htdemucs`
 (one model, four stems) to ONNX with the short-time Fourier transform left out of the graph: the
-game computes that itself (src/analysis/separation/stft.ts), which keeps the graph to operators
+game computes that itself (apps/web/src/analysis/separation/stft.ts), which keeps the graph to operators
 every ONNX Runtime backend has, WebGPU included.
 
 Graph, one 7.8 s stereo segment at 44.1 kHz. Names, shapes and meaning are those of the copy Intel

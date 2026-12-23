@@ -68,9 +68,10 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The Discord application the profile status belongs to (src-tauri/src/discord.rs); unset = no status.
+          # The Discord application the profile status belongs to (apps/desktop/src-tauri/src/discord.rs); unset = no status.
           SOUNDWAVE_DISCORD_CLIENT_ID: ${{ vars.SOUNDWAVE_DISCORD_CLIENT_ID }}
         with:
+          projectPath: apps/desktop
           tauriScript: pnpm tauri
           args: ${{ matrix.args }}
           tagName: v${{ needs.version.outputs.version }}

@@ -22,7 +22,7 @@ runs:
         targets: ${{ startsWith(inputs.os, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
     - uses: Swatinem/rust-cache@v2
       with:
-        workspaces: src-tauri
+        workspaces: apps/desktop/src-tauri
     - name: System libraries
       if: startsWith(inputs.os, 'ubuntu')
       shell: bash

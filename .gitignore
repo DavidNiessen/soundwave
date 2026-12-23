@@ -4,34 +4,41 @@ coverage/
 *.log
 .DS_Store
 .vite/
-src-tauri/target/
-src-tauri/gen/
-ml-service/.venv/
-ml-service/venv/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+.venv/
+venv/
 __pycache__/
 *.pyc
 test-results/
 playwright-report/
 .claude/
-public/draco/
-public/ort/
+apps/web/public/draco/
+apps/web/public/ort/
 local-audio/
 debug-annotations/
 
 # Characters built from downloaded files (tools/stage/aurora/build_people.py): not redistributable
-public/stage/aurora/local/
+apps/web/public/stage/aurora/local/
 
 # Private tuning tools that compare charts with recordings and charts from elsewhere: kept on the
 # machine they were made on, not published.
-scripts/dev/compare.dev.ts
-scripts/dev/compareVideo.dev.ts
-scripts/dev/beatPos.dev.ts
-scripts/dev/isolatedVocals.dev.ts
-scripts/dev/laneStats.dev.ts
-scripts/dev/reference.ts
-scripts/dev/align.py
-scripts/dev/video_notes.py
+tools/charts/compare.dev.ts
+tools/charts/compareVideo.dev.ts
+tools/charts/beatPos.dev.ts
+tools/charts/isolatedVocals.dev.ts
+tools/charts/laneStats.dev.ts
+tools/charts/reference.ts
+tools/charts/align.py
+tools/charts/video_notes.py
 
-# A Soundwave server run from the repository (server/README.md): its database and secret.
-server/data/
+# A Soundwave server run from the repository (apps/server/README.md): its database and secret.
 data/
+
+# Where the folders above were before the monorepo. A working copy from then may still hold private
+# files, build output and characters that must not be published there.
+/public/
+/scripts/dev/
+/src-tauri/target/
+/src-tauri/gen/
+/ml-service/

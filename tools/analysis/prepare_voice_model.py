@@ -1,7 +1,7 @@
 """Makes the singing pitch model file from SwiftF0 (github.com/lars76/swift-f0, MIT).
 
     pip install --no-deps swift-f0==0.3.0 && pip install onnx onnxruntime numpy
-    python tools/analysis/prepare_voice_model.py public/models/swift-f0/swift-f0.onnx
+    python tools/analysis/prepare_voice_model.py apps/web/public/models/swift-f0/swift-f0.onnx
 
 The network and its weights stay as published in the `swift-f0` package. Three things around them
 change, so that the browser's runtime and the desktop app (src-tauri/src/models.rs, which passes
@@ -10,7 +10,7 @@ float32 tensors only) run the same file:
   - the range of pitches looked for is fixed to a singer's (65 to 1100 Hz, C2 to C6);
   - the last few steps, which turn the scores into a pitch in float64, are done in float32 (the
     browser's runtime has no float64), which moves no pitch by more than a hundredth of a percent;
-  - the input has a fixed length, one window (src/analysis/pitch/voiceModel.ts cuts the song).
+  - the input has a fixed length, one window (packages/analysis/src/pitch/voiceModel.ts cuts the song).
 
 Graph:
   input    audio       [1, 485376]  mono, 16 kHz

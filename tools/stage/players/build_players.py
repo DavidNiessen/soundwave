@@ -1,14 +1,14 @@
 """
 Builds the players for the game: every character of the cast on every part, rigged and playing.
 
-    blender -b --factory-startup -P tools/stage/players/build_players.py -- [id[:part] ...] [--out public/players]
+    blender -b --factory-startup -P tools/stage/players/build_players.py -- [id[:part] ...] [--out apps/web/public/players]
 
 The characters are modelled by the files beside this one (cast.py and goofy.py say who they are,
 people.py puts them together), each in the pose they play in. That pose is the rest pose here: a
 hand already lies on its strings, so a loop only has to move the figure a little round it.
 
 One file per character and part, <id>-<part>.figure (gzip): a JSON head, then plain arrays. See
-src/render/players/figure.ts for the reader. A vertex knows its place, its normal, its colour in the
+apps/web/src/render/players/figure.ts for the reader. A vertex knows its place, its normal, its colour in the
 figure's palette and up to three joints; the loop is one 3x4 matrix per joint and frame, in half
 floats, that the vertex shader skins with.
 
@@ -617,7 +617,7 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     ap = argparse.ArgumentParser()
     ap.add_argument('who', nargs='*', help='character ids, or id:part (all of them when none are named)')
-    ap.add_argument('--out', default='public/players')
+    ap.add_argument('--out', default='apps/web/public/players')
     args = ap.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
     jobs = []

@@ -6,7 +6,7 @@ Please do not report security problems in public issues. Use GitHub's private re
 
 ## Supported versions
 
-Only the newest full release gets fixes. The desktop app updates itself to it (Settings › Advanced › Updates), and the website always runs it.
+Only the newest full release gets fixes. The desktop app updates itself to it (Settings › Library and updates), and the website always runs it.
 
 ## What matters most
 

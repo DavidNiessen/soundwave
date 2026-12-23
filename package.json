@@ -3,22 +3,22 @@
   "version": "3.0.0",
   "description": "Rhythm game that charts your own songs",
   "scripts": {
-    "dev": "node scripts/copy-models.mjs && vite",
-    "build": "node scripts/copy-models.mjs && tsc --noEmit && vite build && node scripts/check-dist.mjs",
-    "preview": "vite preview",
+    "dev": "pnpm --filter @soundwave/web dev",
+    "dev:alt": "pnpm --filter @soundwave/web dev:alt",
+    "dev:analyze": "pnpm --filter @soundwave/chart-tools analyze",
+    "build": "pnpm --filter @soundwave/web build",
+    "preview": "pnpm --filter @soundwave/web preview",
+    "server": "pnpm --filter @soundwave/server start",
+    "tauri": "pnpm --filter @soundwave/desktop tauri",
+    "tauri:alt": "pnpm --filter @soundwave/desktop tauri:alt",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit && tsc -p server && tsc -p server/tests",
+    "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
-    "tauri": "tauri",
-    "postinstall": "node scripts/copy-models.mjs",
-    "dev:analyze": "vitest run --config vitest.dev.config.ts",
-    "dev:alt": "node scripts/copy-models.mjs && vite --port 5180",
-    "tauri:alt": "tauri dev --config src-tauri/tauri.dev-alt.conf.json"
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "repository": {
     "type": "git",
@@ -30,38 +30,15 @@
     "url": "https://github.com/DavidNiessen/soundwave/issues"
   },
   "homepage": "https://github.com/DavidNiessen/soundwave#readme",
-  "dependencies": {
-    "@tauri-apps/api": "^2.12.5",
-    "@tauri-apps/plugin-deep-link": "^2.6.3",
-    "@tauri-apps/plugin-process": "^2.4.0",
-    "@tauri-apps/plugin-updater": "^2.14.1",
-    "fft.js": "^4.0.4",
-    "idb": "^8.0.4",
-    "lucide-react": "^1.74.0",
-    "mediabunny": "1.65.2",
-    "music-metadata": "^12.5.0",
-    "onnxruntime-web": "^1.31.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "three": "^0.187.0"
-  },
   "devDependencies": {
-    "@spotify/basic-pitch": "^1.0.1",
-    "@tauri-apps/cli": "^2.12.5",
-    "@tensorflow/tfjs": "^3.21.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "oxlint": "1.94.0",
-    "prettier": "3.10.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.0"
+    "oxlint": "1.98.0",
+    "prettier": "3.10.3",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "private": true,
   "engines": {
-    "node": ">=22",
-    "pnpm": ">=10"
+    "node": ">=24.7",
+    "pnpm": ">=12"
   }
 }

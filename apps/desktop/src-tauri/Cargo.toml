@@ -1,0 +1,52 @@
+[package]
+name = "soundwave"
+version = "3.0.0"
+description = "Rhythm game that charts your own songs"
+authors = []
+license = "Apache-2.0"
+repository = "https://github.com/DavidNiessen/soundwave"
+edition = "2024"
+rust-version = "1.94"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+name = "soundwave_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-deep-link = "2"
+cpal = "0.16"
+# Shared on macOS: by default hidapi seizes a device there, and the web view would stop
+# seeing the controller it reads the touchpad and sets the light bar of.
+hidapi = { version = "2", features = ["macos-shared-device"] }
+discord-rich-presence = "1.1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
+
+# The player's identity is kept in the system's store for secrets (src/identity.rs; a file on Linux).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+keyring = { version = "3.6", features = ["apple-native", "windows-native"] }
+
+# The analysis models, run by the app itself on Apple silicon, with Core ML (models.rs). The prebuilt
+# library is fetched when the app is built. (Its Linux build needs a newer glibc than Ubuntu 22.04's.)
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "copy-dylibs", "api-31", "coreml"] }
+
+# The Windows webview's own settings (browser shortcuts off in release builds: see lib.rs).
+# windows-core has to be the version webview2-com is built on.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
