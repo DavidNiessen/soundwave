@@ -2936,7 +2936,7 @@ input.text {
   max-width: min(46rem, 62%);
   overflow: hidden;
   border-radius: 1rem;
-  background: var(--panel-hud);
+  /* No colour of its own: white here would show as a hairline round the dark and violet corners. */
   color: var(--ink-hud);
 }
 .hud-bar-row {
@@ -2957,6 +2957,7 @@ input.text {
   gap: 0.3rem;
   min-width: 0;
   padding: 0 1.25rem 0 0.9rem;
+  background: var(--panel-hud);
   white-space: nowrap;
 }
 .hud-title,
@@ -3006,12 +3007,17 @@ input.text {
 .hud-timeline {
   position: relative;
   height: 0.38rem;
-  background: #e9e4f5;
 }
-.hud-timeline::before {
+/* The pale track starts where the violet ends: under it, it would show as a hairline at the corners. */
+.hud-timeline::before,
+.hud-timeline::after {
   content: '';
   position: absolute;
   inset: 0;
+  background: #e9e4f5;
+  clip-path: inset(0 0 0 calc(var(--song-p, 0) * 100% - 1px));
+}
+.hud-timeline::after {
   background: #bdb3dc;
   -webkit-mask: var(--segments, linear-gradient(#000 0 0)) center / 100% 100% no-repeat;
   mask: var(--segments, linear-gradient(#000 0 0)) center / 100% 100% no-repeat;
@@ -11904,7 +11910,8 @@ button.color-own {
   }
 }
 @supports (animation-timeline: scroll(self)) {
-  .pick-list {
+  .pick-list,
+  .page.library .song-grid {
     mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-foot)), transparent);
     animation:
       list-fade-top 1ms linear both,
@@ -12805,9 +12812,12 @@ button.color-own {
   grid-template-columns: repeat(auto-fill, minmax(13.2rem, 1fr));
   gap: 0.75rem;
   min-height: 0;
-  /* Room for a card's frame and its lift, which the scrolling would cut at the edges. */
-  margin: -0.6rem;
-  padding: 0.6rem 0.6rem 1rem;
+  /* Room for a card's frame and its lift, which the scrolling would cut at the edges. At the top it
+     is not taken back, so the cards never scroll up against the tabs. */
+  margin: 0 -0.6rem -0.6rem;
+  padding: 0.5rem 0.6rem 1rem;
+  /* A card moved to by key stops clear of the soft edges. */
+  scroll-padding-block: 1.6rem;
   overflow-y: auto;
   border: 0;
   box-shadow: none;

@@ -111,8 +111,9 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   ctx.save();
   roundRect(ctx, edge, edge, barW, barH + lineH, 19 * u);
   ctx.clip();
+  // White only behind the name: under the rest it would show as a hairline round the corners.
   ctx.fillStyle = PANEL;
-  ctx.fillRect(edge, edge, barW, barH);
+  ctx.fillRect(edge + artW, edge, barW - artW - scoreW - leftW, barH);
   if (f.art) ctx.drawImage(f.art, edge, edge, barH, barH);
   const nameX = edge + artW + 17 * u;
   font(ctx, 22 * u);
@@ -135,10 +136,11 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
   ctx.textAlign = 'center';
   ctx.fillText(clock(f.duration - f.t), edge + barW - leftW / 2, edge + barH / 2 + 8 * u);
   ctx.textAlign = 'left';
+  const played = barW * (f.duration > 0 ? Math.max(0, Math.min(1, f.t / f.duration)) : 0);
   ctx.fillStyle = '#bdb3dc';
-  ctx.fillRect(edge, edge + barH, barW, lineH);
+  ctx.fillRect(edge + Math.max(0, played - 1), edge + barH, barW - Math.max(0, played - 1), lineH);
   ctx.fillStyle = '#4a22c4';
-  ctx.fillRect(edge, edge + barH, barW * (f.duration > 0 ? Math.max(0, Math.min(1, f.t / f.duration)) : 0), lineH);
+  ctx.fillRect(edge, edge + barH, played, lineH);
   ctx.restore();
 
   // The stars and the streak: a card at the lower left, or under the bar of an upright video, whose
