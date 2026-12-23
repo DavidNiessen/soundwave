@@ -11282,318 +11282,406 @@ button.color-own {
 }
 
 /* ------------------------------------------------------------------------------------------- */
-/* Headliner: the way onto a server (WayIn.tsx): one bright scene, the words and fields at the left  */
-/* and the band at the right.                                                                    */
+/* Headliner: the way onto a server (WayIn.tsx): three doors from edge to edge, behind the page's    */
+/* head and the action bar. The open one takes the room and asks one thing at a time.             */
 
 .way-page {
-  --ink: #0b0a0f;
-  --ink-2: #514c5e;
-  --ink-3: #6a6478;
-  color: var(--ink);
+  color: #fff;
 }
 .way-page > .page-head {
   position: relative;
   z-index: 2;
+  /* The doors under the head take presses wherever it has nothing. */
+  pointer-events: none;
 }
-.way-page .home-tabs .tab.on {
-  color: #fff;
-}
-.way-page .head-btn,
-.way-page .page-back:not(.plain) {
-  background: #1a1822;
-  color: #fff;
+.way-page > .page-head :is(button, a, .tab-row) {
+  pointer-events: auto;
 }
 .way-page .wordmark::before {
-  border-color: #0b0a0f;
+  border-color: #fff;
 }
-.online-panel.signed-out {
-  flex: 1;
-  display: flex;
-  min-height: 0;
+/* The tabs stand over doors of any colour, so they bring a ground along. */
+.way-page .home-tabs {
+  padding: 0.25rem 0.6rem;
+  border-radius: 1rem;
+  background: #0b0a0f;
 }
-.way-scene {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  min-height: 0;
-  min-width: 0;
+.way-page :is(.head-btn, .page-back) {
+  background: #2a2638;
+  color: #fff;
 }
-.way-page .home-body[data-tab='online'],
+/* What scrolls or slides would hold the doors in its own box. */
+.way-page .home-body[data-tab='online'] {
+  overflow: visible;
+  animation: none;
+}
 .way-page .online-panel {
+  position: static;
   overflow: visible;
 }
-.home.way-page .way-title {
-  font-size: min(clamp(3.2rem, 7.4vw, 6.7rem), 13vh);
+.way-page > .party-error {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  background: #fbe4e8;
+  color: #a3112b;
 }
-.way-page .page-back.plain .keycap-hint {
+.doors {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  overflow: hidden;
+}
+.door {
+  --door-act: var(--act);
+  --door-act-ink: #fff;
+  --door-bad: #ff9dac;
+  position: relative;
+  flex: 1 1 0;
+  /* Shut, a door is still wide enough for what stands over it in the page's head. */
+  min-width: min(15rem, 20%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(6.4rem, 13vh) 1.4rem calc(var(--bar-h) + var(--safe-b));
+  overflow: hidden;
+  text-align: center;
+  transition: flex-grow 0.5s var(--ease-out);
+}
+.door[data-door='invited'] {
+  --door-act: #0b0a0f;
+  --door-bad: #fff;
+  background: var(--act-hi);
+}
+.door[data-door='address'] {
+  --door-bad: #a3112b;
+  background: #fff;
+  color: #0b0a0f;
+}
+.door[data-door='before'] {
+  background: #15121d;
+}
+.door.open {
+  flex-grow: 3.4;
+}
+.doors[data-open] .door:not(.open) {
+  flex-grow: 0.6;
+}
+.door > .figure {
+  top: auto;
+  bottom: -30%;
+  height: 84%;
+  transition:
+    translate 0.25s var(--ease-out),
+    bottom 0.5s var(--ease-out);
+}
+.door.open > .figure {
+  bottom: -56%;
+}
+:root[data-input='mouse'] .door:has(.door-press:hover) > .figure,
+.door:has(.door-press:focus-visible) > .figure {
+  translate: 0 -2.5%;
+}
+.door-title {
+  position: relative;
+  flex: none;
+  max-width: 8em;
+  margin: 0;
+  font-size: clamp(1.7rem, 3.7vw, 3.9rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+.door.open .door-title {
+  max-width: none;
+}
+.doors[data-open] .door:not(.open) .door-title {
+  font-size: clamp(1.1rem, 1.9vw, 2rem);
+}
+.door-cap {
+  position: relative;
+  flex: none;
+  max-width: 25em;
+  margin: 0.8rem 0 0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.doors[data-open] .door:not(.open) .door-cap {
+  display: none;
+}
+/* With the server found, what it is stands there instead. */
+.door:has(.door-server) .door-cap {
+  display: none;
+}
+.door .btn:not(.primary, .dark) .keycap-hint {
   background: #0b0a0f;
   color: #fff;
 }
-.way-page > .party-error {
-  background: #fbe4e8;
-  color: #a3112b;
+.door-press {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
 }
-.way-scene > .figure {
-  left: 47%;
-  right: auto;
-  top: auto;
-  bottom: calc(-1 * var(--bar-h) - 2rem);
-  height: 82%;
-  max-width: none;
-  transform: none;
+.door-press:focus-visible {
+  outline-offset: -0.5rem;
 }
-.way-text {
+.door-in {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.85rem;
-  width: min(38rem, 100%);
-  max-height: 100%;
-  overflow-y: auto;
+  container-type: inline-size;
+  flex: 0 1 auto;
+  min-height: 0;
+  width: min(46rem, 100%);
+  margin-top: clamp(0.9rem, 3.4vh, 2.4rem);
+  padding: 0.4rem;
+  overflow: hidden auto;
   scrollbar-width: none;
+  animation: door-in 0.35s var(--ease-out) 0.08s backwards;
 }
-.way-title {
-  flex: none;
+@keyframes door-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.7rem);
+  }
+}
+.door-form,
+.door-in:not(:has(> .door-form)) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.5rem, 1.6vh, 1rem);
+}
+.door-server {
   margin: 0;
-
-  font-size: min(clamp(3.2rem, 8.4vw, 7.6rem), 15vh);
-  font-weight: 700;
-  line-height: 0.84;
-  letter-spacing: -0.045em;
-  text-transform: uppercase;
-  overflow-wrap: break-word;
-}
-.way-title[data-long] {
-  max-width: none;
-  font-size: clamp(2.2rem, 5vw, 4.4rem);
-}
-.way-lead {
-  margin: 0.4rem 0 0.3rem;
-  font-size: 1.12rem;
+  max-width: 34em;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
-.way-text > :not(.way-title) {
-  max-width: 32.5rem;
+.door-server b {
+  display: block;
+  font-size: 1.7rem;
+  line-height: 1.15;
 }
-.way-form {
+.door-ask {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.8rem;
-  width: 100%;
-}
-.way-field {
-  display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 0.35rem;
   width: 100%;
-  min-width: 0;
+  animation: door-in 0.3s var(--ease-out);
 }
-.way-pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.8rem;
-  width: 100%;
-}
-.way-pair > .way-field {
-  flex: 1 1 12rem;
-}
-.way-label {
-  color: var(--ink-2);
+.door-ask > label {
+  font-size: 1.15rem;
   font-weight: 600;
 }
-.way-bar {
-  display: flex;
-}
-.way-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.door-line {
+  position: relative;
   width: 100%;
-  order: 1;
 }
-.way-buttons .btn {
-  flex: 1 1 14rem;
-  justify-content: space-between;
-  min-height: 3rem;
+.door-line::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.3rem;
+  border-radius: 0.15rem;
+  background: currentColor;
+  opacity: 0.4;
+  transition: opacity 0.15s;
 }
-.way-input {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-  min-height: 3rem;
-  padding: 0 0.4rem 0 0.9rem;
-  border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: inset 0 0 0 1.5px #b9b0d0;
+/* The line itself says it is written on: a ring round type this large would only box it in. */
+.door-line:focus-within::after {
+  opacity: 1;
 }
-.way-input:focus-within {
-  box-shadow: inset 0 0 0 2px #6b3ff2;
+:root:has(.door-line .is-focus) .focus-ring {
+  opacity: 0;
 }
-.way-input input {
-  flex: 1;
-  min-width: 0;
-  align-self: stretch;
+.door-line input {
+  width: 100%;
+  padding: 0 0.3rem 0.7rem;
   border: 0;
   outline: none;
   background: none;
-  color: #0b0a0f;
-  caret-color: var(--act);
-  font-size: 1.05rem;
-  font-weight: 600;
+  color: inherit;
+  caret-color: var(--act-hi);
+  /* A line of --len letters just fits the door, within what can be read and what leaves room. */
+  font-size: clamp(1.6rem, min(calc(150cqw / var(--len)), 11vh), 5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  text-align: center;
   user-select: text;
   -webkit-user-select: text;
 }
-.way-input input::placeholder {
-  color: #6a6478;
-  font-weight: 500;
-  opacity: 1;
+.door[data-door='invited'] .door-line input {
+  caret-color: #0b0a0f;
 }
-.way-in-btn {
-  flex: none;
-  display: flex;
+.door-line input::placeholder {
+  color: currentColor;
+  opacity: 0.45;
+}
+.door-small {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 0.35rem;
-  min-width: 2.25rem;
-  min-height: 2.25rem;
-  padding: 0 0.6rem;
-  border-radius: var(--r-s);
-  background: #e9e5f3;
-  color: #0b0a0f;
-  font-weight: 700;
-}
-.way-in-btn svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-.way-own-link {
-  order: 2;
-}
-.way-form .way-known {
-  order: 3;
-}
-.way-read {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--ink-2);
-  font-size: 0.95rem;
+  min-height: var(--target);
+  padding: 0 0.8rem;
+  border-radius: var(--r-m);
+  color: inherit;
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
-.way-read svg {
-  flex: none;
+.door-small svg {
   width: 1.1rem;
   height: 1.1rem;
 }
-.way-read.warn {
-  color: #8a3b00;
-}
-.way-problem {
-  width: 100%;
-  padding: 0.65rem 0.9rem;
-  border-radius: 0.75rem;
-  background: #fbe4e8;
-  color: #a3112b;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.way-note {
-  color: var(--ink-2);
-  font-size: 0.95rem;
+.door-said {
+  min-height: 1.45em;
+  margin: 0;
+  max-width: 34em;
+  font-size: 1.06rem;
+  font-weight: 600;
   line-height: 1.45;
-}
-.way-scene .connect-wait {
-  background: #e9e4f5;
-}
-.way-scene .connect-wait svg {
-  color: var(--act);
-}
-.way-server {
-  display: flex;
-  flex-direction: column;
-  font-weight: 600;
-}
-.way-server-name {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.1;
   overflow-wrap: anywhere;
 }
-.way-known {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  width: 100%;
+.door-said.problem {
+  color: var(--door-bad);
 }
-.way-known ul {
+.door-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.door .btn {
+  min-height: 3.1rem;
+}
+.door .btn.primary {
+  background: var(--door-act);
+  color: var(--door-act-ink);
+}
+.door .btn:not(.primary, .dark) {
+  background: #fff;
+  color: #0b0a0f;
+}
+.door:not([data-door='address']) .btn.dark {
+  background: rgb(11 10 15 / 0.32);
+}
+.door[data-door='before'] .btn.dark {
+  background: #2a2638;
+}
+.door .text-link {
+  align-self: center;
+  color: inherit;
+}
+.door-note {
+  margin: 0;
+  max-width: 38em;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.door .connect-wait {
+  background: rgb(11 10 15 / 0.32);
+  color: #fff;
+}
+.door[data-door='address'] .connect-wait {
+  background: #e9e4f5;
+  color: #0b0a0f;
+}
+.door-known {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
-.way-known li {
+.door-known li {
   display: flex;
   max-width: 100%;
-  border-radius: var(--r-m);
-  background: rgb(11 10 15 / 0.28);
+  border-radius: var(--r-l);
+  background: var(--act-hi);
 }
-.way-known-go {
-  min-width: 0;
+.door-known li > button:first-child {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   justify-content: center;
-  min-height: var(--target);
-  padding: 0.3rem 0.3rem 0.3rem 0.9rem;
-  border-radius: var(--r-m);
+  min-width: 0;
+  min-height: 4.2rem;
+  padding: 0.5rem 0.4rem 0.5rem 1.2rem;
+  border-radius: var(--r-l);
+  text-align: left;
   line-height: 1.2;
 }
-.way-known :is(.way-known-name, .way-known-host) {
-  max-width: 100%;
+.door-known :is(b, span) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.way-known-name {
-  font-weight: 700;
+.door-known b {
+  font-size: 1.35rem;
 }
-.way-known-host {
-  font-size: 0.85rem;
-}
-.way-known-drop {
+.door-drop {
   flex: none;
   display: grid;
   place-items: center;
   width: var(--target);
-  border-radius: var(--r-m);
+  border-radius: var(--r-l);
 }
-.way-known-drop svg {
+.door-drop svg {
   width: 1rem;
   height: 1rem;
 }
-
-.way-known li {
-  background: #1a1822;
-  color: #fff;
-}
-@media (max-width: 900px) {
-  .way-scene {
-    align-items: flex-start;
+/* A low screen has no room for both: what is asked comes first. */
+@media (max-height: 760px) {
+  .door {
+    padding-top: 5.4rem;
   }
-  .way-text {
-    max-height: none;
+  .door.open > .figure {
+    display: none;
+  }
+}
+/* Narrow: the doors stand one over the other, and the page scrolls through them. */
+@media (max-width: 900px) {
+  .doors {
+    flex-direction: column;
+    overflow: hidden auto;
+    padding-top: var(--door-top, 7.4rem);
+    background: var(--act-hi);
+  }
+  .door,
+  .door.open,
+  .doors[data-open] .door:not(.open) {
+    flex: 1 0 auto;
+    min-width: 0;
+    min-height: 7rem;
+    padding: 1.4rem 1rem;
+    transition: none;
+  }
+  .page.party .doors {
+    --door-top: 3.6rem;
+  }
+  .door:last-child {
+    padding-bottom: calc(1.4rem + var(--bar-h) + var(--safe-b)) !important;
+  }
+  .doors[data-open] .door:not(.open) .door-title {
+    font-size: 1.5rem;
+  }
+  .door > .figure {
+    left: 89%;
+    bottom: -45%;
+    height: 12rem;
+  }
+  .door.open > .figure {
+    display: none;
+  }
+  .door-in {
     overflow: visible;
   }
-  .way-scene > .figure {
-    display: none;
+  .door-line input {
+    font-size: clamp(1.5rem, calc(150cqw / var(--len)), 3.4rem);
   }
 }
 
@@ -11604,20 +11692,6 @@ button.color-own {
 .seats.full .party-copy {
   align-self: center;
   margin: 0 0 0 auto;
-}
-
-@media (max-width: 900px) {
-  .way {
-    max-height: none;
-    overflow: hidden auto;
-    border-radius: var(--r-l);
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: max-content;
-  }
-  .way-text {
-    width: min(100%, 34rem);
-    max-height: none;
-  }
 }
 
 .home-body[data-tab='online'] {
@@ -16331,15 +16405,20 @@ button.color-own {
   margin: 1.3rem 0 0;
   font-size: 1rem;
 }
+.app:has(.way-page) .act:not(.primary) {
+  padding: 0.3rem 0.8rem;
+  background: #0b0a0f;
+  color: #fff;
+}
 .app:has(:is(.page.results, .first-start, .way-page, .podium-page)) .action-bar {
   background: none;
 }
 /* The bar over a bright scene: dark words with dark keys, and nothing around them. */
-.app:has(:is(.page.results, .first-start, .way-page)) .act {
+.app:has(:is(.page.results, .first-start)) .act {
   background: none;
   color: #0b0a0f;
 }
-.app:has(:is(.page.results, .first-start, .way-page)) .act .keycap-hint {
+.app:has(:is(.page.results, .first-start)) .act .keycap-hint {
   background: #0b0a0f;
   color: #fff;
 }
@@ -17256,11 +17335,6 @@ button.color-own {
 }
 .overlay.card .identity-form .meta-field input:focus {
   border-color: #6b3ff2;
-}
-@media (max-width: 900px) {
-  .page.home.way-page .home-body[data-tab='online'] {
-    overflow: hidden auto;
-  }
 }
 /* On a phone the search has a row of its own, under the way back and the title. */
 @media (max-width: 640px) {

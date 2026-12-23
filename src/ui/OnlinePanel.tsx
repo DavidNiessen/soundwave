@@ -4,7 +4,7 @@
  * songs, the player's look, who is online and their account. The party itself (its lobby and
  * songs) and making an account are on the Play together screen, which this opens.
  */
-import { ArrowLeft, Download, Gavel, KeyRound, LogIn, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound } from 'lucide-react';
+import { Download, Gavel, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
@@ -23,7 +23,7 @@ import { Figure, Grooves, type Who } from './MatchArt';
 import { OnlineSidebar } from './OnlineSidebar';
 import { MODES } from './PartyScreen';
 import { download, InviteCard } from './ServerAdmin';
-import { KnownServers, leaveDraft, takeWayIn, WayFields, WayInField, WayScene, type WayDraft } from './WayIn';
+import { hostOf, WhereDoors } from './WayIn';
 import { FitTitle } from './FitTitle';
 
 /** A role as players read it: the server's owner is its admin. */
@@ -67,160 +67,30 @@ function openExternal(url: string) {
 }
 
 /**
- * Signed out: the Online tab is one bright scene with the way in on it: a server's address or an
- * invite and the name to play under, or the server the player was on.
+ * Signed out: the three doors onto a server. A player who has been on one finds the door to it open.
  */
 function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
-  const [address, setAddress] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  /** A server is known (the player was on it): the way back in, unless they chose to type another. */
-  const [other, setOther] = useState(false);
-  const [draft, setDraft] = useState<WayDraft>({ name: '', password: '', code: '' });
-  const [bringing, setBringing] = useState(false);
-  const me = useSyncExternalStore(identity.subscribe, identity.snapshot);
   useEffect(() => void identity.load().catch(() => {}), []);
-  useEffect(() => {
-    if (me?.name) setDraft((d) => (d.name ? d : { ...d, name: me.name! }));
-  }, [me?.name]);
-  const field = useRef<HTMLInputElement>(null);
-  const known = !other && s.server ? s.server.replace(/^https?:\/\//, '') : null;
-  /** The player has an account there, as far as this device knows: else they only chose the server. */
-  const been = s.signedOut || knownServers().some((k) => k.server === s.server);
-  const name = s.info?.name ?? knownServers().find((k) => k.server === s.server)?.name ?? known;
-  const waiting = s.status === 'connecting' || s.status === 'reconnecting';
-  /** Back to the server known: a player who signed out asked to sign in, so the identity may again. */
-  const signIn = () => {
-    online.letIdentitySignIn();
-    onParty();
-  };
-
-  const connect = async (to = address) => {
-    if (!to.trim()) {
-      setProblem('Type or paste the server’s address first.');
-      return field.current?.focus();
-    }
-    setBusy(true);
-    setProblem(null);
-    try {
-      await takeWayIn(to, onPartyInvite);
-      leaveDraft(draft);
-      onParty();
-    } catch (e) {
-      setProblem((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  useActions([
-    ...base,
-    // From another server's address back to the one known, not out of the game.
-    ...(other
-      ? [
-          {
-            id: 'online-known',
-            label: 'Back',
-            icon: ArrowLeft,
-            kbd: 'Escape',
-            sfx: 'back' as const,
-            bar: false,
-            run: () => setOther(false),
-          },
-        ]
-      : []),
-    {
-      id: 'online-connect',
-      label: known ? (been ? 'Sign in' : 'Go on') : 'Connect',
-      icon: LogIn,
-      ...keysOf('party.create'),
-      bar: false,
-      run: () => (known ? signIn() : void connect()),
-    },
-    {
-      id: 'online-identity',
-      label: 'Bring back an identity',
-      icon: KeyRound,
-      ...keysOf('party.backup'),
-      bar: false,
-      run: () => setBringing(true),
-    },
-  ]);
-
+  const [been] = useState(() => knownServers().length > 0);
   return (
     <div className="online-panel signed-out">
-      <WayScene
-        title="Play together"
-        lead={
-          known
-            ? been
-              ? 'You have been here before. Sign in and pick up where you left off.'
-              : 'You found the server. Next you pick the name the others see.'
-            : 'Parties, leaderboards and shared songs live on a server that you or a friend runs.'
+      <WhereDoors
+        hints={hints}
+        base={base}
+        onPartyInvite={onPartyInvite}
+        onServer={onParty}
+        first={been ? 'before' : null}
+        address={s.server && !knownServers().some((k) => k.server === s.server) ? hostOf(s.server) : ''}
+        foot={
+          !been && (
+            <button type="button" className="text-link" onClick={() => openExternal(SERVER_GUIDE_URL)}>
+              Nobody has a server yet? Run your own
+            </button>
+          )
         }
-      >
-        {known ? (
-          <>
-            <div className="way-server">
-              <span className="way-server-name">{name}</span>
-              {(waiting || name !== known) && <span>{waiting ? 'Connecting…' : known}</span>}
-            </div>
-            <div className="way-buttons">
-              <button type="button" className="btn primary way-go" data-action="online-connect" data-autofocus onClick={signIn}>
-                {been ? 'Sign in' : 'Go on'}
-                <Hint {...keysOf('party.create')} {...hints} />
-              </button>
-              <button type="button" className="btn dark" onClick={() => setOther(true)}>
-                Use another server
-              </button>
-            </div>
-          </>
-        ) : (
-          <form
-            className="way-form"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              void connect();
-            }}
-          >
-            <WayInField
-              value={address}
-              onChange={(v) => (setAddress(v), setProblem(null), s.error && online.clearError())}
-              inputRef={field}
-            />
-            <WayFields value={draft} onChange={setDraft} />
-            <div className="way-buttons">
-              <button type="submit" className="btn primary way-go" data-action="online-connect" disabled={busy}>
-                {busy ? 'Connecting…' : 'Connect'}
-                {!busy && <Hint {...keysOf('party.create')} {...hints} />}
-              </button>
-              <button type="button" className="btn dark" data-action="online-identity" onClick={() => setBringing(true)}>
-                Bring back an identity
-                <Hint {...keysOf('party.backup')} {...hints} />
-              </button>
-            </div>
-            <KnownServers busy={busy} onPick={(server) => (setAddress(server), void connect(server))} />
-            {other && (
-              <button type="button" className="btn dark" onClick={() => setOther(false)}>
-                Back to {s.info?.name ?? s.server?.replace(/^https?:\/\//, '')}
-              </button>
-            )}
-          </form>
-        )}
-        {(problem || s.error) && (
-          <p className="way-problem" role="alert">
-            {problem ?? s.error}
-          </p>
-        )}
-        {!known && !knownServers().length && (
-          <button type="button" className="text-link" onClick={() => openExternal(SERVER_GUIDE_URL)}>
-            Nobody has a server yet? Run your own
-          </button>
-        )}
-      </WayScene>
-      {bringing && <IdentityDialog kind="import" onClose={() => setBringing(false)} onDone={(m) => notify.success(m)} />}
+      />
     </div>
   );
 }

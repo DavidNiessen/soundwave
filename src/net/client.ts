@@ -849,6 +849,8 @@ class OnlineClient {
     const done = () => {
       if (this.opening === attempt) this.opening = -1;
     };
+    /** The identity is new to this server: nobody was signed in here, so nobody was signed out. */
+    let stranger = false;
     try {
       if (!this.state.info) {
         const info = await this.request<ServerInfo>('/info');
@@ -856,12 +858,14 @@ class OnlineClient {
         checkProtocol(info);
         this.set({ info });
       }
+      const kept = !!this.refreshToken;
       if (!this.access)
         await this.renew().catch(async (e: Error) => {
           // The sign-in ran out (or there was none kept): the identity signs in again by itself,
           // unless the player signed out.
           if (attempt !== this.attempt || this.out || /could not be reached/.test(e.message) || !(await identity.load())) throw e;
           const session = await this.keySession();
+          stranger = !session && !kept;
           if (!session || !this.signedIn(session, attempt)) throw e;
         });
     } catch (e) {
@@ -870,7 +874,7 @@ class OnlineClient {
       if (this.refreshToken) return this.again();
       // Signed out after all: what waited for the connection (a party to join) is not sent later.
       this.pending = [];
-      this.set({ status: 'signed-out', error: (e as Error).message });
+      this.set({ status: 'signed-out', error: stranger ? null : (e as Error).message });
       return;
     }
     done();

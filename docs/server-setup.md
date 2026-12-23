@@ -163,9 +163,10 @@ and enter this set-up code as the invite before you press Join. It works once.
   Set-up code: 7c1fQ2-…
 ```
 
-1. In Soundwave, open the **Online** tab and type your server's address (`play.example.com`), then
-   press **Connect**.
-2. Type the name you want on your server, and enter the **set-up code** in the invite field.
+1. In Soundwave, open the **Online** tab, choose **I know the address**, type your server's address
+   (`play.example.com`) and press **Next**.
+2. Type the name you want on your server. An invite-only server asks for the **set-up code** next;
+   on any other, press **I have an invite or set-up code** and enter it there.
 3. Press **Join**. You are signed in as the server's **admin** (its owner). The code is spent:
    nobody else can use it.
 
@@ -294,7 +295,7 @@ node server/src/cli.ts recover "Your name"                           # Node, fro
 In Coolify, open the service's **Terminal** and run `node server/src/cli.ts recover "Your name"`.
 With Node, give the command the same `SOUNDWAVE_DATA` and `SOUNDWAVE_PUBLIC_URL` the server runs
 with. It prints a link that works once, for a week. Open it on the device whose game should have the
-account (or paste it into the Online tab's address field): the account takes that game's identity.
+account (or paste it into the Online tab, under **I've been here before**): the account takes that game's identity.
 Back that one up this time.
 
 Forgot your exact name? `node server/src/cli.ts admins` lists the server's admins.

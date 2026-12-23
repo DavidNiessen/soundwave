@@ -344,7 +344,7 @@ export function HomeScreen({
       className={`page home ${tab === 'play' && empty ? 'first-start' : ''} ${tab === 'online' && !account ? 'way-page' : ''}`}
       data-nav-bar
     >
-      {((tab === 'play' && empty) || (tab === 'online' && !account)) && <SceneGround />}
+      {tab === 'play' && empty && <SceneGround />}
       <header className="page-head home-head">
         <h1 className="wordmark">Soundwave</h1>
         <div className="tabs home-tabs">

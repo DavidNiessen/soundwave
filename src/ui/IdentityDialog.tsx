@@ -11,6 +11,16 @@ import { Dialog } from './Dialog';
 
 const MIN = 8;
 
+/** Reads a backed up identity, which takes the place of the one here. Throws a sentence for the player. */
+export async function bringBackIdentity(file: File, pass: string) {
+  const me = await identity.import(file, pass);
+  // Signed in on a server now with another identity: sign in again with this one.
+  online.signOut();
+  online.letIdentitySignIn();
+  online.resume();
+  return me;
+}
+
 export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'import'; onClose(): void; onDone(message: string): void }) {
   const [pass, setPass] = useState('');
   const [again, setAgain] = useState('');
@@ -36,11 +46,7 @@ export function IdentityDialog({ kind, onClose, onDone }: { kind: 'export' | 'im
         close();
         onDone('Your identity is backed up. Keep the file and the passphrase: both are needed to bring it back.');
       } else {
-        const me = await identity.import(file!, pass);
-        // Signed in on a server now with another identity: sign in again with this one.
-        online.signOut();
-        online.letIdentitySignIn();
-        online.resume();
+        const me = await bringBackIdentity(file!, pass);
         close();
         onDone(`Welcome back${me.name ? `, ${me.name}` : ''}. Your accounts sign in with this identity now.`);
       }

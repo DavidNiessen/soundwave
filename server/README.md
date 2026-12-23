@@ -40,8 +40,8 @@ _Docker Compose_ resource from this repository): it keeps everything in the name
 `soundwave-data`, checks the server's health at `GET /health`, and takes the domain Coolify gives the
 service as the server's public address.
 
-The first start prints a **set-up code**. Join with it (in the game: the Online tab, connect, type
-your name and put the code in the invite field) and that account becomes the server's admin (role
+The first start prints a **set-up code**. Join with it (in the game: the Online tab, **I know the
+address**, your name, then the code where it asks for an invite) and that account becomes the server's admin (role
 `owner`). It works once, and is printed on every start until the server has an admin.
 
 ## Settings
