@@ -10,6 +10,6 @@
     "tauri:alt": "tauri dev --config src-tauri/tauri.dev-alt.conf.json"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.5"
+    "@tauri-apps/cli": "^2.13.1"
   }
 }

@@ -6,8 +6,8 @@ packages:
 # Versions more than one package uses, written down once.
 catalog:
   '@spotify/basic-pitch': ^1.0.1
-  '@tauri-apps/api': ^2.12.5
-  '@types/node': ^24.10.1
+  '@tauri-apps/api': ^2.13.0
+  '@types/node': ^26.6.12
   fft.js: ^4.0.4
 
 allowBuilds:
