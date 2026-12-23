@@ -1,10 +1,10 @@
 import { useEffect, useState, type RefObject } from 'react';
-import band from './band/live/band.webp';
-import bass from './band/live/bass.webp';
-import drums from './band/live/drums.webp';
-import duo from './band/live/duo.webp';
-import lead from './band/live/lead.webp';
-import vocals from './band/live/vocals.webp';
+import band from '@soundwave/brand/band/live/band.webp';
+import bass from '@soundwave/brand/band/live/bass.webp';
+import drums from '@soundwave/brand/band/live/drums.webp';
+import duo from '@soundwave/brand/band/live/duo.webp';
+import lead from '@soundwave/brand/band/live/lead.webp';
+import vocals from '@soundwave/brand/band/live/vocals.webp';
 import type { Who } from './MatchArt';
 
 /**

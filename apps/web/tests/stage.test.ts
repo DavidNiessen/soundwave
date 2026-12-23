@@ -4,7 +4,7 @@ import { normalizeSettings } from '../src/game/settings';
 import { barAt, barIntensity, LightShow, type ShowFrame } from '../src/render/stage/LightShow';
 import { buildShots, Director } from '../src/render/stage/Director';
 import { MAX_SEATS, ringLayout, SEAT_RADIUS } from '../src/render/aurora/ring';
-import type { Chart } from '../src/chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 
 describe('graphics settings', () => {
   it('maps GPUs to tiers', () => {

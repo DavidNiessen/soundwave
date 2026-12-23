@@ -3,7 +3,7 @@
  * moves them with the grid and every step, snap and comparison is exact. The document knows nothing
  * about the screen: the editor asks it to change and it remembers how to undo each change.
  */
-import type { Note } from '../chart/types';
+import type { Note } from '@soundwave/core/chart/types';
 import { MIN_LONG } from './edits';
 import { quantize, samePos, settle, type EditorGrid } from './grid';
 

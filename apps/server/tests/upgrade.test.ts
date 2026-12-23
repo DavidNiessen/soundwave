@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, expect, it } from 'vitest';
-import type { Session } from '../../src/net/protocol.ts';
+import type { Session } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';

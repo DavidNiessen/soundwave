@@ -3,8 +3,8 @@
  * players, who is online and what they do, and the songs shared last.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { online } from '../net/client';
-import type { Online } from '../net/protocol';
+import { online } from '@soundwave/client/client';
+import type { Online } from '@soundwave/core/net/protocol';
 import { serverSongs } from '../net/serverSongs';
 import { ServerCover } from './ServerCover';
 

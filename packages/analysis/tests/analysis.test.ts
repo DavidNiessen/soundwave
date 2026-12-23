@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { barsOnGrid, estimateTempo, trackBeats } from '../src/analysis/dsp/beats';
-import { onsetEnvelope } from '../src/analysis/dsp/onsets';
-import { stft } from '../src/analysis/dsp/stft';
-import { hpss } from '../src/analysis/dsp/hpss';
-import { analyzeSignal, standOutKicks } from '../src/analysis/pipeline';
-import { ANALYSIS_SAMPLE_RATE as SR } from '../src/analysis/types';
+import { barsOnGrid, estimateTempo, trackBeats } from '../src/dsp/beats.ts';
+import { onsetEnvelope } from '../src/dsp/onsets.ts';
+import { stft } from '../src/dsp/stft.ts';
+import { hpss } from '../src/dsp/hpss.ts';
+import { analyzeSignal, standOutKicks } from '../src/pipeline.ts';
+import { ANALYSIS_SAMPLE_RATE as SR } from '../src/types.ts';
 
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 type Add = (t0: number, dur: number, fn: (t: number) => number) => void;

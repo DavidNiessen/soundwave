@@ -12,11 +12,11 @@
  * the hits.
  *
  * This holds no sockets: it is given a way to send a message to a player and a clock, so it can be
- * tested on its own (server/tests).
+ * tested on its own (apps/server/tests).
  */
 import { randomInt } from 'node:crypto';
-import type { Chart } from '../../src/chart/types.ts';
-import { GameSession } from '../../src/game/GameSession.ts';
+import type { Chart } from '@soundwave/core/chart/types';
+import { GameSession } from '@soundwave/core/game/GameSession';
 import {
   BOARD_INTERVAL_MS,
   HIT_MAX_MS,
@@ -41,8 +41,8 @@ import {
   type ShowdownOptions,
   type SongScore,
   type WireChart,
-} from '../../src/net/protocol.ts';
-import { survivors } from '../../src/net/showdown.ts';
+} from '@soundwave/core/net/protocol';
+import { survivors } from '@soundwave/core/net/showdown';
 
 /** How long after a song should have ended its results wait for a player's final score, ms. */
 const FINISH_GRACE_MS = 30_000;
@@ -54,7 +54,7 @@ const STRIKE_EVERY_MS = 2_000;
 const SONG_CLOCK_SLACK_S = 1;
 /** The countdown before a song's first moment, which starts at the start's `at` (PlayController's LEAD_IN), seconds. */
 const COUNTDOWN_S = 3;
-/** The overdrive meter a completed phrase fills (src/game/GameSession.ts, PHRASE_REWARD). */
+/** The overdrive meter a completed phrase fills (packages/core/src/game/GameSession.ts, PHRASE_REWARD). */
 const PHRASE_CHARGE = 0.25;
 
 /** How long a Strike's hit lasts: 6 s for a quarter meter, 14 s for a full one, half for a repeat. */
@@ -157,7 +157,7 @@ export class Parties {
   private readonly now: () => number;
   /** The server's Showdown rotation: the set a Showdown plays when the host does not pick one. */
   private readonly rotation: () => SetSong[];
-  /** Whether the server holds a song for parties (server/src/partySongs.ts). */
+  /** Whether the server holds a song for parties (apps/server/src/partySongs.ts). */
   private readonly cached: (songId: string) => boolean;
 
   private readonly sendAll: SendAll;

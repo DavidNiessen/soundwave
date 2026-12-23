@@ -4,7 +4,7 @@
  * the part of the next. The player's own setlist is stored between visits; the home screen also
  * offers a few made from the library.
  */
-import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
+import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 
 export const SET_MAX = 4;
 

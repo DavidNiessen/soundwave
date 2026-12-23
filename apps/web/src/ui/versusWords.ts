@@ -1,5 +1,5 @@
 /** What a Versus lobby says about the set: who took each song, how everyone stands, and the whole of it in a line. */
-import { picksPerPlayer, type PartyState } from '../net/protocol';
+import { picksPerPlayer, type PartyState } from '@soundwave/core/net/protocol';
 
 type Played = Pick<PartyState, 'results'>;
 

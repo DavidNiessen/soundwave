@@ -12,7 +12,7 @@ import {
   type ClientMessage,
   type ServerMessage,
   type WireChart,
-} from '../../src/net/protocol.ts';
+} from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';
@@ -28,7 +28,7 @@ Object.assign(globalThis, {
     removeItem: (k: string) => void storage.delete(k),
   },
 });
-const { online } = await import('../../src/net/client.ts');
+const { online } = await import('@soundwave/client/client');
 
 const SONG = 'a'.repeat(64);
 const SONG2 = 'b'.repeat(64);

@@ -7,8 +7,8 @@ import {
   type SetSong,
   type ShowdownOptions,
   type WireChart,
-} from '../../src/net/protocol.ts';
-import { survivors } from '../../src/net/showdown.ts';
+} from '@soundwave/core/net/protocol';
+import { survivors } from '@soundwave/core/net/showdown';
 import { hitLength, Parties } from '../src/parties.ts';
 
 const SONG = 'a'.repeat(64);

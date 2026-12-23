@@ -3,7 +3,7 @@ Builds the Moonrise stage (the hero piece of the new festival venue) in Blender 
 the game.
 
     blender -b --factory-startup -P tools/stage/aurora/build_venue.py -- \
-        --out public/stage/aurora [--save local-audio/stage/moonrise.blend] [--preview local-audio/stage/moonrise.png]
+        --out apps/web/public/stage/aurora [--save local-audio/stage/moonrise.blend] [--preview local-audio/stage/moonrise.png]
 
 The stage: a moon rising out of a breaking tide. A shell of five nested arches (the barrel of the
 wave) frames a round screen (the moon); crests curl outward on both wings, a ribbon climbs from the

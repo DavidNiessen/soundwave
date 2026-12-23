@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Avatar, CharacterId } from '../../net/protocol';
+import type { Avatar, CharacterId } from '@soundwave/core/net/protocol';
 import { COMMON, OUTPUT, shared } from '../aurora/shared';
 import type { Vec3 } from '../stage/Director';
 import { FLAT, INSTRUMENT, SKIN, figureHere, loadFigure, type Figure } from './figure';

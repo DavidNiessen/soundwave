@@ -5,7 +5,7 @@
  */
 import { Crosshair, Swords } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { online } from '../net/client';
+import { online } from '@soundwave/client/client';
 import { standing } from '../net/standing';
 import { ICON_STROKE } from './icons';
 import { ordinal } from './ordinal';

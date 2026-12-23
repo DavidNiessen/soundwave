@@ -1,6 +1,6 @@
-import type { Chart } from '../chart/types';
-import { gradeFor, WINDOWS, type Grade } from './judge';
-import { goldThreshold, multiplierFor, NOTE_POINTS, OVERDRIVE_FACTOR, starProgress, starsFor, SUSTAIN_POINTS_PER_BEAT } from './scoring';
+import type { Chart } from '../chart/types.ts';
+import { gradeFor, WINDOWS, type Grade } from './judge.ts';
+import { goldThreshold, multiplierFor, NOTE_POINTS, OVERDRIVE_FACTOR, starProgress, starsFor, SUSTAIN_POINTS_PER_BEAT } from './scoring.ts';
 
 export type GameEvent =
   /** `delta`: how far off the press was, in seconds (negative = early, positive = late). */

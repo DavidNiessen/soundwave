@@ -1,5 +1,5 @@
 //! What the player is doing, shown on their Discord profile ("Playing Soundwave", the song, the part
-//! and how long is left). The page says what to show (src/app/discord.ts); a thread of its own talks
+//! and how long is left). The page says what to show (apps/web/src/app/discord.ts); a thread of its own talks
 //! to the Discord app on this computer, so a Discord that is closed, slow or restarting never holds
 //! the game up. While Discord is not running nothing happens, and the thread looks for it again now
 //! and then.
@@ -29,7 +29,8 @@ use tauri::{AppHandle, Emitter};
 
 /// The Discord application whose name and picture the status shows.
 const BUILT_CLIENT_ID: Option<&str> = option_env!("SOUNDWAVE_DISCORD_CLIENT_ID");
-/// The picture beside the status: the game's icon.
+/// The picture beside the status: the game's icon. Discord fetches it from the repository, at a fixed
+/// commit: a game already installed keeps its pictures however the repository changes.
 ///
 /// Later, with a backend: show the song's own cover while it plays. Discord only takes pictures by a
 /// public https address (or art uploaded to the application), and covers live on the player's
@@ -37,11 +38,9 @@ const BUILT_CLIENT_ID: Option<&str> = option_env!("SOUNDWAVE_DISCORD_CLIENT_ID")
 /// large picture and this icon the small one. Looking covers up by title and artist (the iTunes
 /// Search API, say) was left out: it sends what is played to a third party and can find the wrong
 /// release.
-const ICON_URL: &str =
-    "https://raw.githubusercontent.com/DavidNiessen/soundwave/main/src-tauri/icons/128x128@2x.png";
-/// The part badges: the same pictures for each part, in the repository (src-tauri/icons/discord/).
-const BADGE_URL: &str =
-    "https://raw.githubusercontent.com/DavidNiessen/soundwave/main/src-tauri/icons/discord";
+const ICON_URL: &str = "https://raw.githubusercontent.com/DavidNiessen/soundwave/dacbbc35a58d4ab05bba39ee179f35fe108d1eda/src-tauri/icons/128x128@2x.png";
+/// The part badges: the same pictures for each part, in the repository (apps/desktop/src-tauri/icons/discord/).
+const BADGE_URL: &str = "https://raw.githubusercontent.com/DavidNiessen/soundwave/dacbbc35a58d4ab05bba39ee179f35fe108d1eda/src-tauri/icons/discord";
 /// Where the button under the status leads: the game's site, to play it or download it.
 const SITE_URL: &str = "https://soundwave.niessen.dev";
 /// How often a closed Discord is looked for, and the status sent again (so a restarted Discord shows it).
@@ -92,7 +91,7 @@ pub struct Join {
 /// Discord's limit for a party id and a join secret.
 const MAX_SECRET: usize = 128;
 
-/// The badge picture for a part (src-tauri/icons/discord/), for the parts there are.
+/// The badge picture for a part (apps/desktop/src-tauri/icons/discord/), for the parts there are.
 fn part_badge(part: &str) -> Option<String> {
     ["lead", "bass", "drums", "vocals"]
         .contains(&part)

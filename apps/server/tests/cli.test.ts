@@ -1,5 +1,5 @@
 /**
- * The server's command line (server/src/cli.ts), run as whoever runs the server would: on its data
+ * The server's command line (apps/server/src/cli.ts), run as whoever runs the server would: on its data
  * folder, with no account. Its recovery link is what an admin who lost their identity gets back in by.
  */
 import { execFileSync } from 'node:child_process';
@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Session } from '../../src/net/protocol.ts';
+import type { Session } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';

@@ -5,7 +5,7 @@
  *
  * In the dev page's console, with the song in the library (its id from __analysis.snapshot()):
  *
- *   const h = await import('/scripts/dev/stemAgreement.ts');
+ *   const h = await import('/src/debug/stemAgreement.ts');
  *   await h.record(id, 'base');            // analyzes it as the switches now say, and keeps the result
  *   // change localStorage['soundwave.dev.stem-model' | 'soundwave.dev.stem-overlap' |
  *   // 'soundwave.dev.analysis-device'], reload, import again, then:
@@ -15,10 +15,10 @@
  * Results are kept in the page's IndexedDB (soundwave-dev-variants), so they outlive reloads.
  */
 import { openDB } from 'idb';
-import type { AnalysisResult, StemName } from '../../src/analysis/types';
-import { generateAll } from '../../src/chart/generator';
-import { PARTS, type Difficulty, type Note, type Part } from '../../src/chart/types';
-import { getStem } from '../../src/storage/db';
+import type { AnalysisResult, StemName } from '@soundwave/analysis/types';
+import { generateAll } from '@soundwave/analysis/chart/generator';
+import { PARTS, type Difficulty, type Note, type Part } from '@soundwave/core/chart/types';
+import { getStem } from '../storage/db';
 
 const STEMS: StemName[] = ['drums', 'bass', 'vocals', 'other'];
 const LEVELS: Difficulty[] = ['expert', 'hard'];

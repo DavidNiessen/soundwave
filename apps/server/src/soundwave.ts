@@ -1,9 +1,9 @@
 /**
- * Reading the `.soundwave` files players send (src/storage/soundwaveFile.ts) without holding more
+ * Reading the `.soundwave` files players send (packages/core/src/storage/soundwaveFile.ts) without holding more
  * copies of them than needed: a shared song can be 100 MB, and several may arrive at once.
  */
 import { createHash } from 'node:crypto';
-import { readSoundwave, soundwaveAudio, type SoundwaveContents } from '../../src/storage/soundwaveFile.ts';
+import { readSoundwave, soundwaveAudio, type SoundwaveContents } from '@soundwave/core/storage/soundwaveFile';
 import { Refusal } from './accounts.ts';
 
 /** A request's body as a Blob, which the file format reads (one copy, which a Blob always makes). */

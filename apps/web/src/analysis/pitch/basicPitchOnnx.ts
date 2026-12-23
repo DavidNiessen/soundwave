@@ -1,7 +1,7 @@
 import type * as Ort from 'onnxruntime-web';
 import { nudgeCollector } from '../runtime';
-import type { PitchedNote } from '../types';
-import { addPitchBends, bendActivity, CONTOUR_BINS, decodeNotes, notesToTime, PITCHES } from './noteEvents';
+import type { PitchedNote } from '@soundwave/analysis/types';
+import { addPitchBends, bendActivity, CONTOUR_BINS, decodeNotes, notesToTime, PITCHES } from '@soundwave/analysis/pitch/noteEvents';
 
 /**
  * Basic Pitch (Spotify, Apache-2.0) on ONNX Runtime: the same network as the TF.js transcriber in

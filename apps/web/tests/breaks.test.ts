@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Chart, Note } from '../src/chart/types';
+import type { Chart, Note } from '@soundwave/core/chart/types';
 import { barsLeft, findBreaks, highwayAway, interludes } from '../src/game/breaks';
 
 const chart = (notes: Partial<Note>[]): Chart => ({

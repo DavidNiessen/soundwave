@@ -22,7 +22,7 @@ import { canPlay, type AnalysisStatus } from '../analysis/manager';
 import type { Settings } from '../game/settings';
 import { bestAccuracies, formatTime, SET_MAX } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
-import type { SharedSong } from '../net/protocol';
+import type { SharedSong } from '@soundwave/core/net/protocol';
 import { Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
 import { ServerCover, SongCover } from './ServerCover';

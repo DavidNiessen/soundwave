@@ -1,4 +1,4 @@
-import type { Difficulty } from './types';
+import type { Difficulty } from '@soundwave/core/chart/types';
 
 /**
  * Per-difficulty reduction rules, following common five-lane authoring practice:

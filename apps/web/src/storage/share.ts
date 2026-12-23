@@ -7,7 +7,7 @@ import { listen } from '@tauri-apps/api/event';
 import { inDesktopApp } from '../game/displayMode';
 import { PatchedFile } from '../game/videoRender';
 import { BACKUP_EXT, BACKUP_MIME } from './backup';
-import { SOUNDWAVE_EXT, SOUNDWAVE_MIME } from './soundwaveFile';
+import { SOUNDWAVE_EXT, SOUNDWAVE_MIME } from '@soundwave/core/storage/soundwaveFile';
 
 export type SaveKind = 'song' | 'backup' | 'video-mp4' | 'video-webm' | 'identity';
 

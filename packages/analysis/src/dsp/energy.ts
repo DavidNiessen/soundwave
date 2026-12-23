@@ -1,5 +1,5 @@
-import type { Section } from '../types';
-import { percentile, smooth } from './onsets';
+import type { Section } from '../types.ts';
+import { percentile, smooth } from './onsets.ts';
 
 /** RMS per hop, normalized so the 95th percentile is 1. */
 export function rmsCurve(signal: Float32Array, hop: number): Float32Array {

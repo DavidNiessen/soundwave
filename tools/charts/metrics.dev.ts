@@ -9,13 +9,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import type { AnalysisResult, PitchedNote } from '../../src/analysis/types';
-import { generateAll, Grid } from '../../src/chart/generator';
-import type { Part } from '../../src/chart/types';
+import type { AnalysisResult, PitchedNote } from '@soundwave/analysis/types';
+import { generateAll, Grid } from '@soundwave/analysis/chart/generator';
+import type { Part } from '@soundwave/core/chart/types';
 
 const song = process.env.SONG ?? 'my-song';
 const file = process.env.FILE ?? 'hybrid';
-const dir = join(process.cwd(), 'local-audio');
+const dir = join(import.meta.dirname, '../..', 'local-audio');
 
 it(`metrics ${song}.${file}`, () => {
   const a = JSON.parse(readFileSync(join(dir, `${song}.${file}.json`), 'utf8')) as AnalysisResult;

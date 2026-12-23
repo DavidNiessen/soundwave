@@ -2,7 +2,7 @@
 //! the system's full screen behind the game's back: the Display mode setting would no longer say what
 //! the window is, and from windowed fullscreen (the system's simple fullscreen) it leaves the window
 //! in a state neither mode can undo. Here Control+Command+F asks the page instead, which switches the
-//! mode the same way Alt+Enter does (src/game/displayMode.ts). There is no Close Window item: with
+//! mode the same way Alt+Enter does (apps/web/src/game/displayMode.ts). There is no Close Window item: with
 //! one window, Command+W would quit the game in the middle of a song.
 
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};

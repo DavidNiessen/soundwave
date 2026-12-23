@@ -1,12 +1,12 @@
 # A Soundwave server, for Docker Compose or Coolify (a "Docker Compose" resource pointing at this
 # repository; Coolify reads this file). Everything the server keeps (accounts, scores, shared
 # songs, the party song cache, its signing secret) is in the named volume `soundwave-data`, so it
-# stays across redeploys and updates. Settings: server/README.md.
+# stays across redeploys and updates. Settings: apps/server/README.md.
 services:
   soundwave:
     build:
       context: .
-      dockerfile: server/Dockerfile
+      dockerfile: apps/server/Dockerfile
     restart: unless-stopped
     environment:
       # Coolify fills SERVICE_FQDN_SOUNDWAVE_7420 with the domain it gives the service (and routes

@@ -4,14 +4,14 @@
  * holds a best accuracy.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { Part } from '../chart/types';
+import type { Part } from '@soundwave/core/chart/types';
 import type { SongMeta } from '../storage/db';
-import band from './band/band.webp';
-import bass from './band/bass.webp';
-import drums from './band/drums.webp';
-import duo from './band/duo.webp';
-import lead from './band/lead.webp';
-import vocals from './band/vocals.webp';
+import band from '@soundwave/brand/band/band.webp';
+import bass from '@soundwave/brand/band/bass.webp';
+import drums from '@soundwave/brand/band/drums.webp';
+import duo from '@soundwave/brand/band/duo.webp';
+import lead from '@soundwave/brand/band/lead.webp';
+import vocals from '@soundwave/brand/band/vocals.webp';
 import { Cover } from './Cover';
 import { coverArt } from './coverArt';
 import { useLiveFigure } from './liveFigures';

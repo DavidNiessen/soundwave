@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coarseEnergy, likeness, nameKey, type Fingerprint } from '../src/net/similarity';
+import { coarseEnergy, likeness, nameKey, type Fingerprint } from '../src/net/similarity.ts';
 
 /** A song's loudness every 0.1 s: verses and choruses, the same every run for a seed. */
 function loudness(seconds: number, seed: number): number[] {

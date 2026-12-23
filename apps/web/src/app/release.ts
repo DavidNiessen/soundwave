@@ -1,6 +1,6 @@
 /**
  * Where Soundwave is published, and which version this build is. The desktop app's updater reads
- * the same repository's releases (`plugins.updater.endpoints` in src-tauri/tauri.conf.json).
+ * the same repository's releases (`plugins.updater.endpoints` in apps/desktop/src-tauri/tauri.conf.json).
  */
 export const REPOSITORY = 'DavidNiessen/soundwave';
 export const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;

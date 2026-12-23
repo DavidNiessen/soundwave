@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { Chart } from '../chart/types';
-import type { GameEvent, GameSession } from '../game/GameSession';
-import { MAX_MULTIPLIER, multiplierFor } from '../game/scoring';
+import type { Chart } from '@soundwave/core/chart/types';
+import type { GameEvent, GameSession } from '@soundwave/core/game/GameSession';
+import { MAX_MULTIPLIER, multiplierFor } from '@soundwave/core/game/scoring';
 import { DRIVE_KIND, PHRASE_KIND, TILE_BANDS, TILE_PALETTES, tileColour, type TileBand } from './tilePalette';
 
 export const LANE_COLORS = [0x3ddc5a, 0xff3b4e, 0xffd23d, 0x3a8bff, 0xff8a1f];

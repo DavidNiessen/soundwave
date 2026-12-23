@@ -4,7 +4,7 @@
  * closing the game. They are not in the library: nothing here is the player's, and the oldest go
  * once more than `KEEP` are kept. Where the browser has no Cache Storage, nothing is kept.
  */
-import type { StreamQuality } from './protocol';
+import type { StreamQuality } from '@soundwave/core/net/protocol';
 
 const NAME = 'soundwave-stream';
 /** How many streamed songs are kept on the device. */

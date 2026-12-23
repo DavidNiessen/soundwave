@@ -7,10 +7,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import type { AnalysisResult, StemNotes } from '../../src/analysis/types';
+import type { AnalysisResult, StemNotes } from '@soundwave/analysis/types';
 
 const song = process.env.SONG ?? 'my-song';
-const dir = join(process.cwd(), 'local-audio');
+const dir = join(import.meta.dirname, '../..', 'local-audio');
 const WIN = Number(process.env.WIN ?? 2);
 
 function wavMono(path: string): { x: Float32Array; sr: number } {

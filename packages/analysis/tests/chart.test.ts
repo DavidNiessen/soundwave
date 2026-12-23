@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AnalysisResult } from '../src/analysis/types';
-import { CHORD_SHARE, detectFeel, generateChart, thumbOf } from '../src/chart/generator';
-import { PROFILES } from '../src/chart/profiles';
-import { DIFFICULTIES, PARTS, lanesFor } from '../src/chart/types';
+import type { AnalysisResult } from '../src/types.ts';
+import { CHORD_SHARE, detectFeel, generateChart, thumbOf } from '../src/chart/generator.ts';
+import { PROFILES } from '../src/chart/profiles.ts';
+import { DIFFICULTIES, PARTS, lanesFor } from '@soundwave/core/chart/types';
 
 function fakeAnalysis(): AnalysisResult {
   const spb = 0.5;
@@ -188,7 +188,7 @@ describe('empty parts', () => {
 
 describe('local feel', () => {
   it('switches to triplets for a triplet passage inside a straight part', async () => {
-    const { localFeel } = await import('../src/chart/generator');
+    const { localFeel } = await import('../src/chart/generator.ts');
     const straight = Array.from({ length: 64 }, (_, i) => i * 0.25 + 0.25 * (i % 2));
     const triplets = Array.from({ length: 12 }, (_, i) => 32 + i / 3);
     const feel = localFeel([...straight.filter((p) => p < 30 || p > 38), ...triplets]);

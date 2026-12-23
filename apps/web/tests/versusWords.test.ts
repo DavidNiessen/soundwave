@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PARTY_MAX, type Member, type PartyState } from '../src/net/protocol';
+import { PARTY_MAX, type Member, type PartyState } from '@soundwave/core/net/protocol';
 import { panelOrder, rowGrid, tookSong, totalsOf, versusLead } from '../src/ui/versusWords';
 
 const names = ['Ada', 'Bo', 'Cy'];

@@ -7,12 +7,12 @@
 import { formatTime } from '../game/setlist';
 import { commandFor, mouseCommandFor, padCommandFor } from '../input/bindings';
 import { analysisManager } from '../analysis/manager';
-import type { AnalysisResult, StemName } from '../analysis/types';
+import type { AnalysisResult, StemName } from '@soundwave/analysis/types';
 import { getEngine } from '../audio/engine';
 import { playSfx, type Sfx } from '../audio/sfx';
 import { loadSongBuffer } from '../audio/songAudio';
-import { PROFILES } from '../chart/profiles';
-import { DIFFICULTIES, lanesFor, PARTS, type Chart, type Difficulty, type Note, type Part } from '../chart/types';
+import { PROFILES } from '@soundwave/analysis/chart/profiles';
+import { DIFFICULTIES, lanesFor, PARTS, type Chart, type Difficulty, type Note, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { getInputMode, isTextField, usesFocus } from '../input/inputMode';
 import { confirmInput, pads, PAUSE_INPUT, resolveStyle, type PadEvent } from '../input/pads';

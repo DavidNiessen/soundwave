@@ -1,5 +1,5 @@
 /**
- * The desktop app plays the game's sound itself, not the webview (src-tauri/src/audio_out.rs). All of
+ * The desktop app plays the game's sound itself, not the webview (apps/desktop/src-tauri/src/audio_out.rs). All of
  * the sound is still made with Web Audio; here the finished mix (everything that reaches the
  * engine's master gain) is taken off the end of the graph and streamed to the app:
  *

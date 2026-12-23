@@ -5,10 +5,10 @@
  * move by this, so the video moves as the game does.
  */
 import { BandMeter, type BandLevels } from '../audio/bands';
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import { barAt, barIntensity } from '../render/stage/LightShow';
 import type { StageInput } from '../render/stage/protocol';
-import type { GameEvent } from './GameSession';
+import type { GameEvent } from '@soundwave/core/game/GameSession';
 
 export type Beat = 'none' | 'beat' | 'downbeat';
 

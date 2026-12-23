@@ -5,7 +5,7 @@
  * start, as the game connects by itself. Only the shape is checked here: the fields the game reads
  * are there and of their kind. Charts get their own, closer look (cleanChart, chart/clean.ts).
  */
-import type { ServerMessage } from './protocol';
+import type { ServerMessage } from '@soundwave/core/net/protocol';
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);

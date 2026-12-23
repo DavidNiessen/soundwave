@@ -1,6 +1,6 @@
 import type { BandLevels } from '../../audio/bands';
 import type { GraphicsSettings } from '../../game/graphics';
-import type { Part } from '../../chart/types';
+import type { Part } from '@soundwave/core/chart/types';
 import type { RingPlace, RingSeat } from '../aurora/ring';
 import type { Avatars, StageCast, StageOptions } from './Stage';
 import type { StageLook } from './look';

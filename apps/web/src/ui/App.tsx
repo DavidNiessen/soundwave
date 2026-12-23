@@ -20,11 +20,11 @@ import { menuMusicStatus, setMenuMusic, setMusicVolume } from '../audio/menuMusi
 import { isPreviewing, previewSong, previewStatus, setPreviewVolume, watchPreview } from '../audio/preview';
 import { loadSfx, playSfx, setSfxVolume, sfxStatus } from '../audio/sfx';
 import { forgetSongBuffer, loadSongBuffer } from '../audio/songAudio';
-import type { Chart, Part } from '../chart/types';
+import type { Chart, Part } from '@soundwave/core/chart/types';
 import { detectGrid } from '../editor/detect';
 import { emptyEdits } from '../editor/edits';
-import type { Results } from '../game/GameSession';
-import type { ReplayInputs } from '../game/replay';
+import type { Results } from '@soundwave/core/game/GameSession';
+import type { ReplayInputs } from '@soundwave/core/game/replay';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   applyDisplayMode,
@@ -76,7 +76,7 @@ import {
 } from '../storage/db';
 import { getMedia } from '../storage/stageMedia';
 import { cleanChart, newReplayId, type ReplayData, type ReplayMeta, type ReplayMode } from '../storage/replays';
-import { soundwaveFileName, isSoundwaveFile } from '../storage/soundwaveFile';
+import { soundwaveFileName, isSoundwaveFile } from '@soundwave/core/storage/soundwaveFile';
 import { chooseSaveTarget, saveSongFile, watchOpenedFiles, type SaveTarget } from '../storage/share';
 import { videoFileName, type VideoClip, type VideoExportSettings } from '../game/videoExport';
 import { songSamples, type VideoPlan } from '../game/videoRender';
@@ -121,14 +121,14 @@ import type { RingSeat } from '../render/aurora/ring';
 import { BoardsScreen } from './Boards';
 import { AdminScreen } from './ServerAdmin';
 import { decodeRun, encodeRun } from '../net/runs';
-import { replayResults } from '../game/replay';
-import { joinSecret, online, partyId, parseInvite, parseJoinSecret, parseRecovery, type PartyStart } from '../net/client';
+import { replayResults } from '@soundwave/core/game/replay';
+import { joinSecret, online, partyId, parseInvite, parseJoinSecret, parseRecovery, type PartyStart } from '@soundwave/client/client';
 import { partySongs } from '../net/partySongs';
 import { serverSongs, sharedMeta } from '../net/serverSongs';
-import { identity } from '../net/identity';
+import { identity } from '@soundwave/client/identity';
 import { IdentityDialog } from './IdentityDialog';
 import { RejoinDialog } from './Reconnect';
-import { PARTY_MAX, type SharedSong, type WireChart } from '../net/protocol';
+import { PARTY_MAX, type SharedSong, type WireChart } from '@soundwave/core/net/protocol';
 import { notify } from './notify';
 import { Notifications } from './Notifications';
 import { VirtualKeyboard } from './VirtualKeyboard';

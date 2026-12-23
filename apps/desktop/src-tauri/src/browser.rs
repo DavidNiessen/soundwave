@@ -1,5 +1,5 @@
 //! Opens a web page in the player's own browser (not in the game's window), such as the guide to
-//! running a server from the Online tab (src/ui/OnlinePanel.tsx, `openExternal`).
+//! running a server from the Online tab (apps/web/src/ui/OnlinePanel.tsx, `openExternal`).
 //! Only http and https addresses are opened, handed to the system as they are, never through a
 //! shell that would read them.
 

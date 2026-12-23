@@ -1,9 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { StemName } from '../analysis/types';
-import type { Difficulty, Part } from '../chart/types';
+import type { StemName } from '@soundwave/analysis/types';
+import type { Difficulty, Part } from '@soundwave/core/chart/types';
 import type { SongEdits } from '../editor/edits';
 import { replaysToPrune, type Replay, type ReplayData, type ReplayMeta } from './replays';
-import { soundwaveAudio } from './soundwaveFile';
+import { soundwaveAudio } from '@soundwave/core/storage/soundwaveFile';
 
 export interface SongMeta {
   id: string;
@@ -39,7 +39,7 @@ export interface BestScore {
 interface SoundwaveDB extends DBSchema {
   songs: { key: string; value: SongMeta; indexes: { addedAt: number } };
   /**
-   * Each song's .soundwave file (src/storage/soundwaveFile.ts): its details, cover, analysis and
+   * Each song's .soundwave file (packages/core/src/storage/soundwaveFile.ts): its details, cover, analysis and
    * audio in one. Libraries from before the format hold the bare audio file here until they are
    * converted (src/storage/songFile.ts).
    */

@@ -1,5 +1,5 @@
-import type { Spectrogram } from './stft';
-import { medianFilter } from './median';
+import type { Spectrogram } from './stft.ts';
+import { medianFilter } from './median.ts';
 
 export interface Hpss {
   harmonic: Float32Array;

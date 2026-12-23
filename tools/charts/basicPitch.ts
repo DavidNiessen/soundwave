@@ -1,5 +1,5 @@
-import type { PitchedNote } from '../types';
-import { bendActivity } from './noteEvents';
+import type { PitchedNote } from '@soundwave/analysis/types';
+import { bendActivity } from '@soundwave/analysis/pitch/noteEvents';
 
 export { bendActivity };
 

@@ -1,20 +1,10 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2023",
     "lib": ["ES2023"],
-    "module": "Preserve",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true,
-    "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "../src/net/protocol.ts", "../src/game/replay.ts", "../src/storage/soundwaveFile.ts"]
+  "include": ["src"]
 }

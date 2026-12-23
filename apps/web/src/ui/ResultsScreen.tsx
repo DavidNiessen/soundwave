@@ -1,13 +1,13 @@
 import { ArrowRight, Film, Flag, Home, ListMusic, Repeat } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { playSfx } from '../audio/sfx';
-import { PARTS, type Part } from '../chart/types';
-import type { Results } from '../game/GameSession';
+import { PARTS, type Part } from '@soundwave/core/chart/types';
+import type { Results } from '@soundwave/core/game/GameSession';
 import type { Settings } from '../game/settings';
 import { menuPulse } from '../input/rumble';
 import type { SongMeta } from '../storage/db';
 import { Hint, useActions, useHints } from './actions';
-import { shownStars, isGold } from '../game/scoring';
+import { shownStars, isGold } from '@soundwave/core/game/scoring';
 import { Figure, SceneGround, SongCard } from './MatchArt';
 import { formatTime } from '../game/setlist';
 import { confirmInput } from '../input/pads';

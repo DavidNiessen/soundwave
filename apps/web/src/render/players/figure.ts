@@ -1,5 +1,5 @@
-import type { Part } from '../../chart/types';
-import type { CharacterId } from '../../net/protocol';
+import type { Part } from '@soundwave/core/chart/types';
+import type { CharacterId } from '@soundwave/core/net/protocol';
 
 /** What a colour of a figure's palette is on: it decides how the shader draws it. */
 export const CLOTH = 0;

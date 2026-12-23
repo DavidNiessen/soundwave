@@ -1,5 +1,5 @@
 import { applyPreset, DEFAULT_GRAPHICS, type GraphicsPreset } from '../game/graphics';
-import { isCharacter, type Avatar } from '../net/protocol';
+import { isCharacter, type Avatar } from '@soundwave/core/net/protocol';
 import { Stage } from '../render/stage/Stage';
 import { DEFAULT_VENUE, isVenueId } from '../render/venues/catalog';
 

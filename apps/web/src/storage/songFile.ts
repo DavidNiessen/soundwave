@@ -1,9 +1,9 @@
 /**
- * Songs as .soundwave files: every song in the library is stored as one (src/storage/soundwaveFile.ts),
+ * Songs as .soundwave files: every song in the library is stored as one (packages/core/src/storage/soundwaveFile.ts),
  * kept up to date as it is analyzed, and that same file is what is exported and shared. The song
  * list and the analysis cache in the database are indexes of it, for listing and playing quickly.
  */
-import { ANALYSIS_VERSION, isAnalysisResult, type AnalysisResult } from '../analysis/types';
+import { ANALYSIS_VERSION, isAnalysisResult, type AnalysisResult } from '@soundwave/analysis/types';
 import { EDITS_VERSION, sanitizeEdits, type SongEdits } from '../editor/edits';
 import {
   analysisKey,
@@ -17,7 +17,7 @@ import {
   putStoredFile,
   type SongMeta,
 } from './db';
-import { readSoundwave, soundwaveAudio, writeSoundwave, type SoundwaveAnalysis } from './soundwaveFile';
+import { readSoundwave, soundwaveAudio, writeSoundwave, type SoundwaveAnalysis } from '@soundwave/core/storage/soundwaveFile';
 import { hashBytes } from './hash';
 
 /** One write of a song's file at a time, so an export and a finished analysis cannot cross. */

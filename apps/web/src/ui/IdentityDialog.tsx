@@ -1,10 +1,10 @@
 /**
- * Backing up the player's identity and bringing it back (src/net/identity.ts): a small file locked
+ * Backing up the player's identity and bringing it back (packages/client/src/identity.ts): a small file locked
  * with a passphrase, saved anywhere, and read back on another device or a new installation.
  */
 import { useRef, useState } from 'react';
-import { identity } from '../net/identity';
-import { online } from '../net/client';
+import { identity } from '@soundwave/client/identity';
+import { online } from '@soundwave/client/client';
 import { chooseSaveTarget } from '../storage/share';
 import { EnterHint, EscHint } from './actions';
 import { Dialog } from './Dialog';

@@ -43,10 +43,10 @@ import {
   type StreamQuality,
   type Topic,
   type WireChart,
-} from './protocol';
-import type { SoundwaveAnalysis, SoundwaveEdits, SoundwaveMeta } from '../storage/soundwaveFile';
-import { identity } from './identity';
-import { wellFormed } from './check';
+} from '@soundwave/core/net/protocol';
+import type { SoundwaveAnalysis, SoundwaveEdits, SoundwaveMeta } from '@soundwave/core/storage/soundwaveFile';
+import { identity } from './identity.ts';
+import { wellFormed } from './check.ts';
 
 /** A server from before players could be removed has no such address: said as what to do about it. */
 function olderServer(e: unknown): never {
@@ -177,7 +177,7 @@ export function partyId(server: string, code: string) {
 /** The party a join secret names, or null when it names none. */
 export function parseJoinSecret(secret: string): { server: string; code: string } | null {
   const [code, server, ...rest] = secret.trim().split(' ');
-  // A party's code as the server makes it (five letters and digits, server/src/parties.ts).
+  // A party's code as the server makes it (five letters and digits, apps/server/src/parties.ts).
   if (!code || !server || rest.length || !/^[A-Z0-9]{4,12}$/.test(code)) return null;
   try {
     return { server: serverAddress(server), code };

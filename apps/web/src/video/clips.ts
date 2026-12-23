@@ -2,8 +2,8 @@
  * Which stretch of a replay goes into its video: how the run went over the song, drawn as the
  * timeline of the export screen, and the stretches it offers.
  */
-import type { Chart } from '../chart/types';
-import { ReplayPlayback, type ReplayInputs } from '../game/replay';
+import type { Chart } from '@soundwave/core/chart/types';
+import { ReplayPlayback, type ReplayInputs } from '@soundwave/core/game/replay';
 import type { VideoClip } from '../game/videoExport';
 
 /** The shortest clip, seconds. */

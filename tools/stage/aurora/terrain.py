@@ -6,7 +6,7 @@ stage, a natural amphitheatre, so the back of the audience looks over the front.
 it falls away under the water, and so it does close beside both wings: there the lake comes round
 in a cove on each side, its shore swinging outward toward the back of the field to leave the
 audience its ground, and closing where the festival grounds begin. The game needs the same shape
-to stand people on it: `PARAMS` is written to scenery.json and src/render/aurora/terrain.ts
+to stand people on it: `PARAMS` is written to scenery.json and apps/web/src/render/aurora/terrain.ts
 mirrors `height`.
 
 Axes: Z up, metres; the stage is around y = 10, the audience toward -y.

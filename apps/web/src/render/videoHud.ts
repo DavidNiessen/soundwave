@@ -31,8 +31,8 @@ export interface VideoHudFrame {
 }
 
 import type { HudPiece } from '../video/protocol';
-import type { GameSession } from '../game/GameSession';
-import { MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from '../game/scoring';
+import type { GameSession } from '@soundwave/core/game/GameSession';
+import { MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from '@soundwave/core/game/scoring';
 
 const FONT = '"Bai Jamjuree", system-ui, sans-serif';
 /** The tag of how a note went: its colour and its ink, as in the game (.fb-tag in styles.css). */

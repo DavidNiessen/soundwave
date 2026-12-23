@@ -1,5 +1,5 @@
 /** Where a Showdown stands during a song, worked out from the board the server sends. */
-import type { BoardLine } from './protocol';
+import type { BoardLine } from '@soundwave/core/net/protocol';
 
 export interface Standing {
   /** Everyone playing the song, the best first. */

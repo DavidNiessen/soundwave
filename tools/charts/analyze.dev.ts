@@ -12,19 +12,19 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { analyzeSignal } from '../../src/analysis/pipeline';
-import { transcribe } from '../../src/analysis/pitch/basicPitch';
-import type { AnalysisResult, PitchedNote, StemNotes } from '../../src/analysis/types';
-import { generateChart } from '../../src/chart/generator';
-import { DIFFICULTIES, PARTS } from '../../src/chart/types';
+import { analyzeSignal } from '@soundwave/analysis/pipeline';
+import { transcribe } from './basicPitch';
+import type { AnalysisResult, PitchedNote, StemNotes } from '@soundwave/analysis/types';
+import { generateChart } from '@soundwave/analysis/chart/generator';
+import { DIFFICULTIES, PARTS } from '@soundwave/core/chart/types';
 
 const song = process.env.SONG ?? 'my-song';
-const dir = join(process.cwd(), 'local-audio');
+const dir = join(import.meta.dirname, '../..', 'local-audio');
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const nm = (m: number) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
 
 function modelHandler() {
-  const base = join(process.cwd(), 'models', 'basic-pitch-tfjs');
+  const base = join(import.meta.dirname, '../..', 'models', 'basic-pitch-tfjs');
   const json = JSON.parse(readFileSync(join(base, 'model.json'), 'utf8'));
   const buffers = json.weightsManifest.flatMap((g: { paths: string[] }) => g.paths.map((p) => readFileSync(join(base, p))));
   const all = Buffer.concat(buffers);

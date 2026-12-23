@@ -1,5 +1,5 @@
 import type { CameraMode } from '../../game/graphics';
-import type { Part } from '../../chart/types';
+import type { Part } from '@soundwave/core/chart/types';
 import type { ShowLevel } from './LightShow';
 
 /**

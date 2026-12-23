@@ -1,8 +1,8 @@
 import { Film } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import { VIDEO_GRAPHICS } from '../game/graphics';
-import type { ReplayInputs } from '../game/replay';
+import type { ReplayInputs } from '@soundwave/core/game/replay';
 import type { Settings } from '../game/settings';
 import {
   QUALITY_FPS,

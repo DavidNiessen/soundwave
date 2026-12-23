@@ -1,6 +1,6 @@
-import type { PitchedNote } from '../types';
-import { medianFilter } from '../dsp/median';
-import { binHz, type Spectrogram } from '../dsp/stft';
+import type { PitchedNote } from '../types.ts';
+import { medianFilter } from '../dsp/median.ts';
+import { binHz, type Spectrogram } from '../dsp/stft.ts';
 
 const HARMONICS = 8;
 const DECAY = 0.8;

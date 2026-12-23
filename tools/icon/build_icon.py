@@ -2,14 +2,14 @@
 Renders the app icon: the game's note highway running off into the night, tiles coming down its
 five lanes and one of them struck on the line.
 
-    blender -b --factory-startup -P tools/icon/build_icon.py -- --out src-tauri/icons/icon.png
+    blender -b --factory-startup -P tools/icon/build_icon.py -- --out apps/desktop/src-tauri/icons/icon.png
 
-The highway is built here the way the game draws it (src/render/Highway.ts): a violet glass deck
+The highway is built here the way the game draws it (apps/web/src/render/Highway.ts): a violet glass deck
 cut in facets between two lit rails, pill-shaped tiles in the lane colours, a pill outline per lane
 on the strike line, a sustain as a beam of light. It is rendered with Cycles and finished here as
 well (glow, tone, the rounded tile and its rim), so the icon comes out of this one file. `--out`
 gets a 1024 px PNG with a transparent margin round the tile, the layout the platform icon tools
-expect; run `pnpm tauri icon src-tauri/icons/icon.png` afterwards to make every size from it.
+expect; run `pnpm tauri icon apps/desktop/src-tauri/icons/icon.png` afterwards to make every size from it.
 
 Axes: the highway runs away along +Y from the strike line at y = 0, lanes are 1 wide, Z is up.
 """
@@ -28,7 +28,7 @@ from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ap = argparse.ArgumentParser()
-ap.add_argument('--out', default='src-tauri/icons/icon.png')
+ap.add_argument('--out', default='apps/desktop/src-tauri/icons/icon.png')
 ap.add_argument('--size', type=int, default=1024, help='the PNG is this many pixels square')
 ap.add_argument('--samples', type=int, default=400)
 ap.add_argument('--over', type=int, default=2, help='render this many times larger and scale down')

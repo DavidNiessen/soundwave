@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { Part } from '../../chart/types';
-import type { Avatar } from '../../net/protocol';
+import type { Part } from '@soundwave/core/chart/types';
+import type { Avatar } from '@soundwave/core/net/protocol';
 import { shared } from '../aurora/shared';
 import { loadFigure, type Figure } from './figure';
 import { Players, wornBy, type Player } from './players';

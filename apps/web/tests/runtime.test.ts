@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fitMemory, MEMORY_MAXIMA, processorThreads } from '../src/analysis/runtime';
 
-const runtime = readFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs', 'utf8');
+const runtime = readFileSync(new URL('../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs', import.meta.url), 'utf8');
 
 /** Runs the patched script's memory call with a browser that refuses shared memories above `cap` pages. */
 function memoryUnder(cap: number) {

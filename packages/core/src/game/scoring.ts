@@ -1,4 +1,4 @@
-import type { Grade } from './judge';
+import type { Grade } from './judge.ts';
 
 export const NOTE_POINTS: Record<Grade, number> = { perfect: 50, great: 40, good: 25 };
 export const SUSTAIN_POINTS_PER_BEAT = 25;

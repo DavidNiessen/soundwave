@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readWithProgress } from '../src/net/client';
+import { readWithProgress } from '../src/client.ts';
 
 /** An answer whose body comes in three pieces, with the headers given. */
 const answer = (headers: Record<string, string>) => {

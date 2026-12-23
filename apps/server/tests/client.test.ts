@@ -1,10 +1,10 @@
 /**
- * The game's own connection (src/net/client.ts) against a real server: joining with the game's
- * identity (src/net/identity.ts, WebCrypto as in a browser), the socket, the clock, a party and a
+ * The game's own connection (packages/client/src/client.ts) against a real server: joining with the game's
+ * identity (packages/client/src/identity.ts, WebCrypto as in a browser), the socket, the clock, a party and a
  * song started together, signing out and in, and a recovery link on a new installation.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WireChart } from '../../src/net/protocol.ts';
+import type { WireChart } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';
@@ -32,8 +32,8 @@ const {
   partyInvite,
   readWayIn,
   serverAddress,
-} = await import('../../src/net/client.ts');
-const { forgetLoadedIdentity } = await import('../../src/net/identity.ts');
+} = await import('@soundwave/client/client');
+const { forgetLoadedIdentity } = await import('@soundwave/client/identity');
 
 const SONG = 'c'.repeat(64);
 const chart: WireChart = {

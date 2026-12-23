@@ -3,9 +3,9 @@
  * pictures the HUD many frames at a time (see hudFilm), so the run is played back once more, on its
  * own, for the HUD alone.
  */
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import { findBreaks, highwayAway, interludes } from '../game/breaks';
-import { ReplayPlayback, showdownMarks, type ReplayInputs } from '../game/replay';
+import { ReplayPlayback, showdownMarks, type ReplayInputs } from '@soundwave/core/game/replay';
 import { feedbackFor, ShowPulse } from '../game/showPulse';
 import { REPLAY_START } from '../game/timing';
 import type { HudFrame } from './protocol';

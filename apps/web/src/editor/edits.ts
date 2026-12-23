@@ -3,8 +3,8 @@
  * they were placed on. A chart that is not in here is the one the game generates from its analysis;
  * a song that has a grid in here can be played without any analysis at all.
  */
-import type { AnalysisResult } from '../analysis/types';
-import { DIFFICULTIES, lanesFor, PARTS, type Chart, type Difficulty, type Note, type Part } from '../chart/types';
+import type { AnalysisResult } from '@soundwave/analysis/types';
+import { DIFFICULTIES, lanesFor, PARTS, type Chart, type Difficulty, type Note, type Part } from '@soundwave/core/chart/types';
 import { buildGrid, MAX_BPM, MIN_BPM, type BeatGrid, type GridSpec } from './grid';
 
 export const EDITS_VERSION = 1;

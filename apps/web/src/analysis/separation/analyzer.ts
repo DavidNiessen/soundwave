@@ -1,12 +1,12 @@
 import { loadSongBuffer } from '../../audio/songAudio';
 import { serveWorkerFetch } from '../../app/workerFetch';
 import { wavBytes } from '../../audio/wav';
-import { ANALYSIS_SAMPLE_RATE, STEM_NAMES, type StemName, type StemNotes } from '../types';
+import { ANALYSIS_SAMPLE_RATE, STEM_NAMES, type StemName, type StemNotes } from '@soundwave/analysis/types';
 import { stemModel } from './model';
 import { joinPartsOf, MODEL_RATE, MODEL_STEMS, segmentOffsets, songLevel } from './separate';
 import { storeBundledModel, storeModel, PITCH_MODEL } from '../native';
 import { analysisHold } from '../hold';
-import { Stopwatch } from '../timing';
+import { Stopwatch } from '@soundwave/analysis/timing';
 import { analysisDevice, onWebKit } from './support';
 import { HELPERS, type HelperPort } from './transform';
 import type { ModelDevice, SeparationRequest, SeparationResponse } from './worker';

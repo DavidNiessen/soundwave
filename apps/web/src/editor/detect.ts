@@ -3,7 +3,7 @@
  * closest to them, which is what the editor starts on (a number is easier to correct than a list).
  */
 import { toAnalysisSignal } from '../analysis/manager';
-import { ANALYSIS_SAMPLE_RATE } from '../analysis/types';
+import { ANALYSIS_SAMPLE_RATE } from '@soundwave/analysis/types';
 import type { GridSpec } from './grid';
 import type { HeardBeats } from './tempo';
 import type { TempoRequest, TempoResponse } from './tempoWorker';

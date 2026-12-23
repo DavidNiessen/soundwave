@@ -2,7 +2,7 @@
 <!--
   The MSI installer (bundle.windows.wix in tauri.conf.json): Tauri registers .soundwave files under
   the class Soundwave.soundwave with the app's own icon; song files get theirs
-  (src-tauri/icons/soundwave-file.ico, installed beside the app as a bundle resource).
+  (apps/desktop/src-tauri/icons/soundwave-file.ico, installed beside the app as a bundle resource).
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>

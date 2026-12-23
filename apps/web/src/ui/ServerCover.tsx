@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { SharedSong } from '../net/protocol';
+import type { SharedSong } from '@soundwave/core/net/protocol';
 import { serverCover } from '../net/serverCovers';
 import { serverSongs } from '../net/serverSongs';
 import { Cover } from './Cover';

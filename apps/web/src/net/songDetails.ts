@@ -4,10 +4,10 @@
  */
 import type { SongMeta } from '../storage/db';
 import { hashBytes } from '../storage/hash';
-import { COVER_TYPES } from '../storage/soundwaveFile';
-import type { SharedSong } from './protocol';
+import { COVER_TYPES } from '@soundwave/core/storage/soundwaveFile';
+import type { SharedSong } from '@soundwave/core/net/protocol';
 
-/** The most a server keeps of a title, an artist or an album, and the biggest cover it takes (server/src/songs.ts). */
+/** The most a server keeps of a title, an artist or an album, and the biggest cover it takes (apps/server/src/songs.ts). */
 const TEXT_MAX = 200;
 const COVER_MAX = 4 * 1024 * 1024;
 

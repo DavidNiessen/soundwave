@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { Part } from '../chart/types';
-import type { Avatar } from '../net/protocol';
+import type { Part } from '@soundwave/core/chart/types';
+import type { Avatar } from '@soundwave/core/net/protocol';
 import type { Studio } from '../render/players/studio';
 
 /**

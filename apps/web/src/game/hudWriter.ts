@@ -2,11 +2,11 @@
  * Writes a run onto the HUD's elements (see ui/PlayHud). The game and a replay's video (video/hudFilm)
  * both go through this, so the video's HUD is the game's own.
  */
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import { barsLeft, findBreaks, type Break } from './breaks';
-import type { GameSession } from './GameSession';
-import { WINDOWS } from './judge';
-import { GOLD_STARS, MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from './scoring';
+import type { GameSession } from '@soundwave/core/game/GameSession';
+import { WINDOWS } from '@soundwave/core/game/judge';
+import { GOLD_STARS, MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from '@soundwave/core/game/scoring';
 import type { Beat } from './showPulse';
 
 export interface HudRefs {

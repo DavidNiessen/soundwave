@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Chart } from '../../src/chart/types';
-import { GameSession } from '../../src/game/GameSession';
-import { OP, ReplayRecorder, replayResults, type ReplayInputs } from '../../src/game/replay';
-import type { Board, Played, Run, Session } from '../../src/net/protocol.ts';
+import type { Chart } from '@soundwave/core/chart/types';
+import { GameSession } from '@soundwave/core/game/GameSession';
+import { OP, ReplayRecorder, replayResults, type ReplayInputs } from '@soundwave/core/game/replay';
+import type { Board, Played, Run, Session } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { steadyBars, steadyBeats } from '../src/analysis/dsp/beats';
+import { steadyBars, steadyBeats } from '../src/dsp/beats.ts';
 
 const grid = (from: number, period: number, n: number) => Array.from({ length: n }, (_, i) => from + i * period);
 const gaps = (b: number[]) => b.slice(1).map((t, i) => t - b[i]);

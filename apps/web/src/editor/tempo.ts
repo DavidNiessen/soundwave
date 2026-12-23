@@ -2,10 +2,10 @@
  * Finds a song's beats by listening, for a song that is charted by hand: the same beat tracking the
  * full analysis starts with, without the minutes of stem separation and transcription around it.
  */
-import { estimateTempo, findDownbeats, refineBeats, trackBeats } from '../analysis/dsp/beats';
-import { rmsCurve } from '../analysis/dsp/energy';
-import { bandFlux, normalize, onsetEnvelope } from '../analysis/dsp/onsets';
-import { stft } from '../analysis/dsp/stft';
+import { estimateTempo, findDownbeats, refineBeats, trackBeats } from '@soundwave/analysis/dsp/beats';
+import { rmsCurve } from '@soundwave/analysis/dsp/energy';
+import { bandFlux, normalize, onsetEnvelope } from '@soundwave/analysis/dsp/onsets';
+import { stft } from '@soundwave/analysis/dsp/stft';
 import { fitFixed, MAX_BPM, MIN_BPM, type GridSpec } from './grid';
 
 export interface HeardBeats {

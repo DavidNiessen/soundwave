@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GOLD_THRESHOLD, starProgress, STAR_THRESHOLDS } from '../src/game/scoring';
+import { GOLD_THRESHOLD, starProgress, STAR_THRESHOLDS } from '@soundwave/core/game/scoring';
 import { formatTime, partForSong, pruneSetlist, SET_MAX, songParts, suggestSets, toggleSong } from '../src/game/setlist';
 import { modeForKey, modeForPointer } from '../src/input/inputMode';
 

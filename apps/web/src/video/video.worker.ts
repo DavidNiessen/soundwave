@@ -5,8 +5,8 @@
  * one paints the picture shown while a video is set up (see ReplayPreview).
  */
 import { proxyWorkerFetch } from '../app/workerFetch';
-import bold from '../ui/fonts/bai-jamjuree/bai-jamjuree-latin-700-normal.woff2?url';
-import semibold from '../ui/fonts/bai-jamjuree/bai-jamjuree-latin-600-normal.woff2?url';
+import bold from '@soundwave/brand/fonts/bai-jamjuree/bai-jamjuree-latin-700-normal.woff2?url';
+import semibold from '@soundwave/brand/fonts/bai-jamjuree/bai-jamjuree-latin-600-normal.woff2?url';
 import type { FromVideo, HudReel, ToVideo } from './protocol';
 import type { HudSource } from './replayPainter';
 import { ReplayPreview } from './replayPreview';

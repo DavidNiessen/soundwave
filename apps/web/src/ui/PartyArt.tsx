@@ -3,8 +3,8 @@
  * podium the best three end up on.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { Part } from '../chart/types';
-import type { Avatar, PartyState } from '../net/protocol';
+import type { Part } from '@soundwave/core/chart/types';
+import type { Avatar, PartyState } from '@soundwave/core/net/protocol';
 import { Figure, Grooves } from './MatchArt';
 import { usePlayerPicture } from './playerPicture';
 

@@ -2,10 +2,10 @@ import { ArrowLeft, CircleDot, Eye, EyeOff, FastForward, Film, Gauge, Pause, Pla
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getEngine } from '../audio/engine';
 import { playSfx } from '../audio/sfx';
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import { timelineShape } from '../game/hudWriter';
 import { PlayController, REPLAY_START, type PlayPhase } from '../game/PlayController';
-import { replayMisses, replayResults, type ReplayInputs } from '../game/replay';
+import { replayMisses, replayResults, type ReplayInputs } from '@soundwave/core/game/replay';
 import type { Settings } from '../game/settings';
 import { keysOf, pressed } from '../input/bindings';
 import { useInputMode } from '../input/inputMode';

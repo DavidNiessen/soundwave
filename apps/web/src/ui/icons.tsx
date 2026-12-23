@@ -1,6 +1,6 @@
 import { Drum, Guitar, KeyboardMusic, Mic, Star, type LucideIcon } from 'lucide-react';
-import type { Difficulty, Part } from '../chart/types';
-import { isGold, shownStars } from '../game/scoring';
+import type { Difficulty, Part } from '@soundwave/core/chart/types';
+import { isGold, shownStars } from '@soundwave/core/game/scoring';
 
 /** One icon per part; Lead is everything melodic that isn't bass or voice (keys, guitar, synths). */
 export const PART_ICON: Record<Part, LucideIcon> = { lead: KeyboardMusic, bass: Guitar, drums: Drum, vocals: Mic };

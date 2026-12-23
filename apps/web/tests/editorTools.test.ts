@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Note } from '../src/chart/types';
+import type { Note } from '@soundwave/core/chart/types';
 import { ChartDoc } from '../src/editor/doc';
 import { buildGrid, EditorGrid } from '../src/editor/grid';
 import { reduceNotes, type BeatNote } from '../src/editor/reduce';

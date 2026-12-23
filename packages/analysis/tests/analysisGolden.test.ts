@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeMix, analyzeParts, analyzeSignal, stemsMix } from '../src/analysis/pipeline';
-import { Stopwatch } from '../src/analysis/timing';
-import { ANALYSIS_SAMPLE_RATE as SR, type AnalysisResult, type PitchedNote, type StemNotes } from '../src/analysis/types';
-import { generateAll } from '../src/chart/generator';
-import { PARTS } from '../src/chart/types';
+import { analyzeMix, analyzeParts, analyzeSignal, stemsMix } from '../src/pipeline.ts';
+import { Stopwatch } from '../src/timing.ts';
+import { ANALYSIS_SAMPLE_RATE as SR, type AnalysisResult, type PitchedNote, type StemNotes } from '../src/types.ts';
+import { generateAll } from '../src/chart/generator.ts';
+import { PARTS } from '@soundwave/core/chart/types';
 
 /**
  * The whole analysis of a synthesized band, pinned: work that only makes the analysis faster must

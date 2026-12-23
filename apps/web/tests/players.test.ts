@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { PARTS } from '../src/chart/types';
-import { CHARACTERS } from '../src/net/protocol';
+import { PARTS } from '@soundwave/core/chart/types';
+import { CHARACTERS } from '@soundwave/core/net/protocol';
 import { unpackFigure } from '../src/render/players/figure';
 import { DEFAULT_BAND } from '../src/render/players/roster';
 
 const file = (id: string, part: string) => {
-  const b = readFileSync(`public/players/${id}-${part}.figure`);
+  const b = readFileSync(new URL(`../public/players/${id}-${part}.figure`, import.meta.url));
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
 

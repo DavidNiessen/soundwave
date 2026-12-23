@@ -9,19 +9,19 @@
  * analysis and hand-made charts) and covers/<id> (the cover, which the Discord status can show).
  * A whole song can have smaller copies for streaming, songs/<id>.medium.soundwave and
  * <id>.low.soundwave: the server cannot make them itself (it has no audio encoder), so the game of
- * whoever shared the song, or of an admin or moderator, makes and sends them (src/net/streamQuality.ts).
+ * whoever shared the song, or of an admin or moderator, makes and sends them (apps/web/src/net/streamQuality.ts).
  *
  * The same song shared twice in other files (an MP3 and a FLAC) has another id, so songs are also
- * compared by their loudness, length and name (src/net/similarity.ts): the same recording again is
+ * compared by their loudness, length and name (packages/core/src/net/similarity.ts): the same recording again is
  * refused (an admin can add it anyway), and the admin page lists what may be the same song twice.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COVER_TYPES, readSoundwave, writeSoundwave } from '../../src/storage/soundwaveFile.ts';
-import { STREAM_QUALITIES, type DuplicatePair, type SharedSong, type StreamQuality } from '../../src/net/protocol.ts';
-import { coarseEnergy, likeness, nameKey, type Fingerprint } from '../../src/net/similarity.ts';
+import { COVER_TYPES, readSoundwave, writeSoundwave } from '@soundwave/core/storage/soundwaveFile';
+import { STREAM_QUALITIES, type DuplicatePair, type SharedSong, type StreamQuality } from '@soundwave/core/net/protocol';
+import { coarseEnergy, likeness, nameKey, type Fingerprint } from '@soundwave/core/net/similarity';
 import { Refusal } from './accounts.ts';
 import type { Config } from './config.ts';
 import type { Store, UserRow } from './db.ts';

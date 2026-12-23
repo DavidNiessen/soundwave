@@ -1,5 +1,5 @@
-import type { Part } from '../../chart/types';
-import type { CharacterId } from '../../net/protocol';
+import type { Part } from '@soundwave/core/chart/types';
+import type { CharacterId } from '@soundwave/core/net/protocol';
 
 /** Who plays each part where no player has chosen: the band as it stands on every stage. */
 export const DEFAULT_BAND: Record<Part, CharacterId> = { lead: 'blaze', bass: 'pixel', vocals: 'nova', drums: 'rook' };

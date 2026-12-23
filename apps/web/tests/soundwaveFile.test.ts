@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANALYSIS_VERSION } from '../src/analysis/types';
+import { ANALYSIS_VERSION } from '@soundwave/analysis/types';
 import { readSongPackage } from '../src/storage/songFile';
 import {
   soundwaveAudio,
@@ -10,7 +10,7 @@ import {
   readSoundwave,
   writeSoundwave,
   type SoundwaveContents,
-} from '../src/storage/soundwaveFile';
+} from '@soundwave/core/storage/soundwaveFile';
 
 const audioBytes = Uint8Array.from({ length: 5000 }, (_, i) => (i * 7) & 255);
 const coverBytes = Uint8Array.from({ length: 300 }, (_, i) => (i * 13) & 255);

@@ -1,10 +1,10 @@
 import { ArrowLeft, CircleDot, Clapperboard, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getEngine } from '../audio/engine';
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import { PlayController, REPLAY_START } from '../game/PlayController';
 import { VIDEO_GRAPHICS } from '../game/graphics';
-import type { ReplayInputs } from '../game/replay';
+import type { ReplayInputs } from '@soundwave/core/game/replay';
 import type { Settings } from '../game/settings';
 import { videoBitrate, VideoRecorder, videoSize, type VideoExportSettings } from '../game/videoExport';
 import { composeVideoFrame, videoHudFrame } from '../render/videoHud';

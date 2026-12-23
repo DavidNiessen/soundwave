@@ -2,9 +2,10 @@
  * The page an invite link opens (`/join?invite=…`). Every server serves its own, so an invite works
  * with nothing hosted anywhere else: it opens the desktop app on a soundwave:// link, or the web
  * game with the invite filled in, and says how to paste the link in by hand. It looks like the game's
- * own way in (src/ui/WayIn.tsx): the words large on the near-black, and the door beside them.
+ * own way in (apps/web/src/ui/WayIn.tsx): the words large on the near-black, and the door beside them.
  */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { Config } from './config.ts';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -13,13 +14,13 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export const joinQuery = (server: string, code: string, kind: 'invite' | 'recover' = 'invite') =>
   `server=${encodeURIComponent(server)}&${kind}=${encodeURIComponent(code)}`;
 
-/** The game's own files on the page (the server's image copies them in: server/Dockerfile). */
+/** The game's own files on the page, from packages/brand (the server's image copies them in: apps/server/Dockerfile). */
 export const JOIN_FILES = [
-  'src/ui/band/duo.webp',
-  'src/ui/band/bass.webp',
-  'src/ui/fonts/bai-jamjuree/bai-jamjuree-latin-600-normal.woff2',
-  'src/ui/fonts/bai-jamjuree/bai-jamjuree-latin-700-normal.woff2',
-  'src/ui/fonts/bai-jamjuree/bai-jamjuree-latin-ext-700-normal.woff2',
+  'band/duo.webp',
+  'band/bass.webp',
+  'fonts/bai-jamjuree/bai-jamjuree-latin-600-normal.woff2',
+  'fonts/bai-jamjuree/bai-jamjuree-latin-700-normal.woff2',
+  'fonts/bai-jamjuree/bai-jamjuree-latin-ext-700-normal.woff2',
 ] as const;
 
 /**
@@ -28,11 +29,12 @@ export const JOIN_FILES = [
  * without the file still has a page that works, so what is missing is left out.
  */
 const files = new Map<string, string>();
+const { resolve } = createRequire(import.meta.url);
 function dataUrl(type: string, path: (typeof JOIN_FILES)[number]): string {
   let url = files.get(path);
   if (url === undefined) {
     try {
-      url = `data:${type};base64,${readFileSync(new URL(`../../${path}`, import.meta.url)).toString('base64')}`;
+      url = `data:${type};base64,${readFileSync(resolve(`@soundwave/brand/${path}`)).toString('base64')}`;
     } catch {
       url = '';
     }
@@ -68,7 +70,7 @@ export function joinPage(config: Config, code: string, valid: boolean, kind: 'in
   const link = `${config.publicUrl}/join?${kind}=${encodeURIComponent(code)}`;
   const recover = kind === 'recover';
   // The door the link belongs to in the game: the pair for an invite, the bass player for coming back.
-  const figure = dataUrl('image/webp', recover ? 'src/ui/band/bass.webp' : 'src/ui/band/duo.webp');
+  const figure = dataUrl('image/webp', recover ? 'band/bass.webp' : 'band/duo.webp');
   const lead = !valid ? 'Your invite to' : recover ? 'Welcome back to' : 'You’re invited to';
   const about = !valid
     ? 'It has run out or was used up. Ask whoever sent it for a new link.'

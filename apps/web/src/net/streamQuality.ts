@@ -14,8 +14,8 @@
  */
 import type { AudioCodec } from 'mediabunny';
 import { lagBetween } from '../audio/align';
-import { readSoundwave, writeSoundwave, type SoundwaveContents } from '../storage/soundwaveFile';
-import { QUALITY_BITRATE, type StreamQuality } from './protocol';
+import { readSoundwave, writeSoundwave, type SoundwaveContents } from '@soundwave/core/storage/soundwaveFile';
+import { QUALITY_BITRATE, type StreamQuality } from '@soundwave/core/net/protocol';
 
 type Copy = Exclude<StreamQuality, 'high'>;
 

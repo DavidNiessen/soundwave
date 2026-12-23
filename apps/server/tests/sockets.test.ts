@@ -1,7 +1,7 @@
 /** The WebSocket's limits: what a connection may send before it says who it is, and how much after. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import type { ServerMessage } from '../../src/net/protocol.ts';
+import type { ServerMessage } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';

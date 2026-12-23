@@ -1,6 +1,6 @@
 import { addPitchBendsToNoteEvents, noteFramesToTime, outputToNotesPoly } from '@spotify/basic-pitch/esm/toMidi.js';
 import { describe, expect, it } from 'vitest';
-import { addPitchBends, CONTOUR_BINS, decodeNotes, notesToTime, PITCHES } from '../src/analysis/pitch/noteEvents';
+import { addPitchBends, CONTOUR_BINS, decodeNotes, notesToTime, PITCHES } from '../src/pitch/noteEvents.ts';
 
 /** A small deterministic random source, so a failure can be reproduced. */
 function random(seed: number) {

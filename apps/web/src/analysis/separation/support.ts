@@ -42,7 +42,7 @@ async function detect(): Promise<AnalysisDevice> {
       /* storage unavailable */
     }
   }
-  const nav = navigator as Navigator & {
+  const nav = navigator as Omit<Navigator, 'gpu'> & {
     gpu?: { requestAdapter(): Promise<{ isFallbackAdapter?: boolean; info?: { isFallbackAdapter?: boolean } } | null> };
   };
   let webview: 'gpu' | 'cpu' = 'cpu';

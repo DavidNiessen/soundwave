@@ -1,6 +1,6 @@
-import type { AnalysisResult, DrumKind, PitchedNote } from '../analysis/types';
-import { atLeastAt120, barCap, PROFILES, sustainMinBeats, type DifficultyProfile } from './profiles';
-import { DIFFICULTIES, type Chart, type Difficulty, type Note, type Part } from './types';
+import type { AnalysisResult, DrumKind, PitchedNote } from '../types.ts';
+import { atLeastAt120, barCap, PROFILES, sustainMinBeats, type DifficultyProfile } from './profiles.ts';
+import { DIFFICULTIES, type Chart, type Difficulty, type Note, type Part } from '@soundwave/core/chart/types';
 
 export const CHART_VERSION = 2;
 

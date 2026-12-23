@@ -3,7 +3,7 @@ Imports the downloaded characters (FBX with a skeleton, skin weights and an anim
 for the game.
 
     blender -b --factory-startup -P tools/stage/aurora/build_people.py -- \
-        --src local-audio/mixamo --out public/stage/aurora/local
+        --src local-audio/mixamo --out apps/web/public/stage/aurora/local
 
 Neither the source files nor the baked result are part of the repository: the characters' licence
 allows shipping them inside a game, not passing them on. The output folder is ignored by git; when
@@ -32,7 +32,7 @@ from mathutils import Matrix, Vector
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument('--src', default='local-audio/mixamo')
-ap.add_argument('--out', default='public/stage/aurora/local')
+ap.add_argument('--out', default='apps/web/public/stage/aurora/local')
 ap.add_argument('--texture', type=int, default=1024, help='largest texture side read into the vertex colours')
 ap.add_argument('--crowd-step', type=int, default=3)
 ap.add_argument('--near', type=int, default=1700, help='triangles of a crowd figure near a camera')

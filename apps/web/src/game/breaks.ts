@@ -1,4 +1,4 @@
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 
 /** Gaps without notes at least this long (seconds) get a countdown. */
 export const BREAK_MIN = 5;

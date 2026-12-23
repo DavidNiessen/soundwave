@@ -1,8 +1,8 @@
 """
 The main-menu theme: a cinematic piece in B minor, 40 bars at 100 BPM, written to loop.
 
-    python tools/audio/theme.py            -> public/audio/menu-theme.ogg (the loop)
-                                              public/audio/menu-theme-intro.ogg (heard once)
+    python tools/audio/theme.py            -> apps/web/public/audio/menu-theme.ogg (the loop)
+                                              apps/web/public/audio/menu-theme-intro.ogg (heard once)
     python tools/audio/theme.py --stems    also prints how loud each group is in each section
 
 How it is built: big drums and low strings drive straight eighth notes, a line of snares and
@@ -27,7 +27,7 @@ import numpy as np
 from scipy import signal
 
 import synth
-from orchestra import OUT, SR, Mix, Orchestra, Seat, _k_weight, db, hall_ir, highpass, limit, lufs, midi, ride_gain, shelf, write
+from orchestra import ROOT, SR, Mix, Orchestra, Seat, _k_weight, db, hall_ir, highpass, limit, lufs, midi, ride_gain, shelf, write
 
 BPM = 100
 BEAT = 60 / BPM
@@ -35,7 +35,7 @@ BARS = 40
 LOOP = BARS * 4 * BEAT
 PRE = 1.0  # room before bar 1 for notes that start early; folded onto the end of the loop
 INTRO = 2 * 4 * BEAT  # the bars before bar 1 that are heard once
-#: Bars of the loop that the intro file also holds. src/audio/menuMusic.ts joins the loop at
+#: Bars of the loop that the intro file also holds. apps/web/src/audio/menuMusic.ts joins the loop at
 #: this point (HANDOVER there, in seconds), so change the two together.
 HEAD_BARS = 4
 
@@ -555,8 +555,8 @@ def main():
     if "--wav" in sys.argv:
         import soundfile as sf
 
-        sf.write(str(OUT.parents[1] / "local-audio" / "menu-theme.wav"), out, SR, subtype="PCM_24")
-        sf.write(str(OUT.parents[1] / "local-audio" / "menu-theme-intro.wav"), head, SR, subtype="PCM_24")
+        sf.write(str(ROOT / "local-audio" / "menu-theme.wav"), out, SR, subtype="PCM_24")
+        sf.write(str(ROOT / "local-audio" / "menu-theme-intro.wav"), head, SR, subtype="PCM_24")
 
 
 if __name__ == "__main__":

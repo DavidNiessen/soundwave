@@ -8,15 +8,15 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, Share2, Trash2, Trop
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { analysisManager } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
-import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
+import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { partAmong, songParts, type Pick, type ThinParts } from '../game/setlist';
 import { keysOf } from '../input/bindings';
 import { TAB_EVENT } from '../input/menuNav';
 import { menuPulse } from '../input/rumble';
-import { online } from '../net/client';
+import { online } from '@soundwave/client/client';
 import { serverSongs } from '../net/serverSongs';
-import type { Board, RankLine } from '../net/protocol';
+import type { Board, RankLine } from '@soundwave/core/net/protocol';
 import { chartId } from '../net/runs';
 import type { SongMeta } from '../storage/db';
 import { EscHint, Hint, useActions, useHints } from './actions';

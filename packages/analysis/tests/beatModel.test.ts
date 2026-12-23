@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FPS, logMel, MELS } from '../src/analysis/beat/spectrogram';
-import { beatsAndBars, WINDOW, type BeatModel } from '../src/analysis/beat/track';
+import { FPS, logMel, MELS } from '../src/beat/spectrogram.ts';
+import { beatsAndBars, WINDOW, type BeatModel } from '../src/beat/track.ts';
 
 const SR = 22050;
 

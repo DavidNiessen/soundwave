@@ -3,7 +3,7 @@
  * stepping and naming that goes with them. A grid either follows a list of beats (found by
  * listening to the song) or runs at one fixed tempo from a first beat.
  */
-import { Grid } from '../chart/generator';
+import { Grid } from '@soundwave/analysis/chart/generator';
 
 export type GridSpec =
   /** One tempo for the whole song. `offset` is the time of a first beat of a bar, in seconds. */

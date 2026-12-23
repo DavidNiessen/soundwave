@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BackupError, packBackup, preferenceKeys, readBackup } from '../src/storage/backup';
-import { readSoundwave, writeSoundwave } from '../src/storage/soundwaveFile';
+import { readSoundwave, writeSoundwave } from '@soundwave/core/storage/soundwaveFile';
 import { readReplay, writeReplay, type Replay } from '../src/storage/replays';
 
 const song = (title: string, n: number) =>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const songCover = vi.fn<(id: string, hash?: string) => Promise<Blob>>();
-vi.mock('../src/net/client', () => ({ online: { songCover, snapshot: () => ({ server: 'https://a.example' }) } }));
+vi.mock('@soundwave/client/client', () => ({ online: { songCover, snapshot: () => ({ server: 'https://a.example' }) } }));
 const { serverCover } = await import('../src/net/serverCovers');
 
 describe('covers of server songs', () => {

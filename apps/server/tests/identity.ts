@@ -1,10 +1,10 @@
 /**
  * Players for the server's tests, each with an identity of their own: an Ed25519 key, as the game
- * makes one from its secret for each server (src/net/identity.ts). They join and sign in as the game
+ * makes one from its secret for each server (packages/client/src/identity.ts). They join and sign in as the game
  * does: a challenge from the server, signed with the key.
  */
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { signInMessage, type KeyProof, type ServerInfo, type Session } from '../../src/net/protocol.ts';
+import { signInMessage, type KeyProof, type ServerInfo, type Session } from '@soundwave/core/net/protocol';
 
 export interface TestKey {
   /** The raw public key, base64url (a JWK's `x`), as the game sends it. */

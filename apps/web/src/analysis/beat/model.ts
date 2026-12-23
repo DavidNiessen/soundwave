@@ -1,8 +1,8 @@
 import type * as Ort from 'onnxruntime-web/webgpu';
 import { BEAT_MODEL, nativeSession } from '../native';
 import { nudgeCollector, openOnDevice } from '../runtime';
-import { MELS } from './spectrogram';
-import { WINDOW, type BeatModel } from './track';
+import { MELS } from '@soundwave/analysis/beat/spectrogram';
+import { WINDOW, type BeatModel } from '@soundwave/analysis/beat/track';
 
 export interface OpenBeatModel extends BeatModel {
   /** What it ended up running on. */

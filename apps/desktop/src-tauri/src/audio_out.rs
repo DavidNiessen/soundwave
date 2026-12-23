@@ -1,7 +1,7 @@
 //! The game's sound, played by the app itself instead of by the webview.
 //!
-//! The page still makes all of its sound with Web Audio (src/audio/AudioEngine.ts), but in the
-//! desktop app it does not play it: the finished mix is streamed here (src/audio/native/) and played
+//! The page still makes all of its sound with Web Audio (apps/web/src/audio/AudioEngine.ts), but in the
+//! desktop app it does not play it: the finished mix is streamed here (apps/web/src/audio/native/) and played
 //! through the system's audio output from this process. So the sound belongs to the game's own
 //! process, `soundwave.exe`, not to a webview helper process: the system's volume mixer, per-app
 //! output routing (SteelSeries Sonar, Boom3D, Windows' own "App volume and device preferences") and

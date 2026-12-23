@@ -1,6 +1,6 @@
 /**
  * What the game and a Soundwave server say to each other (docs/specs/online-play.md, section 6).
- * Shared by both: the server (server/) imports this file as it is, so it holds only types and
+ * Shared by both: the server (apps/server/) imports this file as it is, so it holds only types and
  * plain constants, nothing that needs the game's code or a bundler.
  *
  * Over HTTP, the server answers JSON (accounts, invites, moderation). Over one WebSocket per
@@ -74,7 +74,7 @@ export interface ServerInfo {
    * the server keeps it for a while, and the player's game downloads it by itself.
    */
   partySongs: boolean;
-  /** This server's own id, which a player's key for it is made from (server/src/identity.ts). */
+  /** This server's own id, which a player's key for it is made from (apps/server/src/identity.ts). */
   id: string;
 }
 
@@ -124,7 +124,7 @@ export interface SharedSong {
   audio: boolean;
   /**
    * Smaller copies the server keeps for streaming, besides the song as shared ('high'): empty until
-   * a game has made them, and for a song without its audio (see src/net/streamQuality.ts).
+   * a game has made them, and for a song without its audio (see apps/web/src/net/streamQuality.ts).
    */
   qualities: StreamQuality[];
   cover: boolean;
@@ -177,7 +177,7 @@ export interface Session {
 
 /** `POST /auth/signup`. Which of the extra fields are needed depends on the server's mode. */
 /**
- * Proof that the game holds a player's identity for this server (server/src/identity.ts): its public
+ * Proof that the game holds a player's identity for this server (apps/server/src/identity.ts): its public
  * key for the server, a challenge the server gave (`POST /auth/challenge`), and the challenge signed
  * with the key (Ed25519, of `signInMessage`). All base64url.
  */
@@ -252,7 +252,7 @@ export interface ShowdownOptions {
   rotation: boolean;
 }
 
-/** The characters a player can be on the stage (public/players has each of them on every part). */
+/** The characters a player can be on the stage (apps/web/public/players has each of them on every part). */
 export const CHARACTERS = [
   'blaze',
   'nova',

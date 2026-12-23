@@ -1,7 +1,7 @@
 import { ArrowLeft, Gauge, Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { analysisManager } from '../analysis/manager';
-import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '../chart/types';
+import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { partAmong, partFor, songParts, type Pick, type ThinParts } from '../game/setlist';
 import { PadGlyph } from '../input/glyphs';

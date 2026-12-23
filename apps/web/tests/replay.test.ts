@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Chart, Note } from '../src/chart/types';
-import { GameSession } from '../src/game/GameSession';
-import { OP, ReplayPlayback, ReplayRecorder, replayMisses, replayResults, showdownMarks } from '../src/game/replay';
+import type { Chart, Note } from '@soundwave/core/chart/types';
+import { GameSession } from '@soundwave/core/game/GameSession';
+import { OP, ReplayPlayback, ReplayRecorder, replayMisses, replayResults, showdownMarks } from '@soundwave/core/game/replay';
 import { readReplay, replaysToPrune, writeReplay, ReplayFileError, type ReplayMeta } from '../src/storage/replays';
 
 /** A busy chart: taps, sustains, release notes and overdrive phrases across four lanes. */

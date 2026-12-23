@@ -11,7 +11,7 @@
  * remembered (until they would have expired).
  */
 import { createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
-import { signInMessage, type KeyProof } from '../../src/net/protocol.ts';
+import { signInMessage, type KeyProof } from '@soundwave/core/net/protocol';
 import { Refusal } from './accounts.ts';
 import type { Store } from './db.ts';
 

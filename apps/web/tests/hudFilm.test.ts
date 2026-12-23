@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Chart } from '../src/chart/types';
-import { GameSession } from '../src/game/GameSession';
-import { ReplayRecorder } from '../src/game/replay';
+import type { Chart } from '@soundwave/core/chart/types';
+import { GameSession } from '@soundwave/core/game/GameSession';
+import { ReplayRecorder } from '@soundwave/core/game/replay';
 import { REPLAY_START } from '../src/game/timing';
 import { highwaySharpness, videoScreen, videoSize, type VideoQuality } from '../src/game/videoExport';
 import { HudAhead } from '../src/video/hudAhead';

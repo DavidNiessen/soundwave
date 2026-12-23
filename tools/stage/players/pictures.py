@@ -1,11 +1,11 @@
 """
-Takes the menus' pictures of the band, still and moving, from the figures in public/players.
+Takes the menus' pictures of the band, still and moving, from the figures in apps/web/public/players.
 
     pnpm dev
     uvx --with playwright --with pillow python tools/stage/players/pictures.py [name ...] [--url http://localhost:5173]
 
-Drives the page at /#pictures (src/debug/BandPictures.ts) in the Chrome that is installed and writes
-src/ui/band/<name>.webp and its loop, src/ui/band/live/<name>.webp. A loop begins in the still's pose.
+Drives the page at /#pictures (apps/web/src/debug/BandPictures.ts) in the Chrome that is installed and writes
+packages/brand/band/<name>.webp and its loop, packages/brand/band/live/<name>.webp. A loop begins in the still's pose.
 """
 import argparse
 import base64
@@ -15,7 +15,7 @@ import os
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../src/ui/band')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../packages/brand/band')
 # width of the still, width of the loop, frames, and how long each is on, ms (two beats a second)
 SIZES = {
     'lead': (1200, 800, 48, 42),

@@ -1,5 +1,5 @@
 /**
- * The game's connection (src/net/client.ts) where it can go wrong: a server that passes another
+ * The game's connection (packages/client/src/client.ts) where it can go wrong: a server that passes another
  * server's sign-in on, a drop that outlasts the access token, signing out while the connection is
  * being made, and the start of the game asking for the connection twice.
  */
@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { WebSocket as ServerSocket } from 'ws';
-import type { ServerMessage } from '../../src/net/protocol.ts';
+import type { ServerMessage } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';
@@ -31,8 +31,8 @@ globalThis.WebSocket = class extends NativeSocket {
     opened++;
   }
 };
-const { online } = await import('../../src/net/client.ts');
-const { PROTOCOL_VERSION } = await import('../../src/net/protocol.ts');
+const { online } = await import('@soundwave/client/client');
+const { PROTOCOL_VERSION } = await import('@soundwave/core/net/protocol');
 
 let server: RunningServer;
 let store: Store;

@@ -29,7 +29,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
-import { online } from '../net/client';
+import { online } from '@soundwave/client/client';
 import {
   REMOVE_FREELY_S,
   REMOVE_WORD,
@@ -41,7 +41,7 @@ import {
   type SharedSong,
   type Topic,
   type UserEntry,
-} from '../net/protocol';
+} from '@soundwave/core/net/protocol';
 import type { SongMeta } from '../storage/db';
 import { EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Dialog } from './Dialog';

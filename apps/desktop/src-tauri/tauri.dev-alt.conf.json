@@ -1,6 +1,6 @@
 {
   "build": {
     "devUrl": "http://localhost:5180",
-    "beforeDevCommand": "pnpm dev:alt"
+    "beforeDevCommand": "pnpm --filter @soundwave/web dev:alt"
   }
 }

@@ -14,13 +14,13 @@
  *     12      4     length of the JSON that follows, n
  *     16      n     UTF-8 JSON: { meta, chart } (ReplayMeta, Chart)
  *     16+n    4     number of operations, k
- *     20+n    k     each operation's byte (src/game/replay.ts)
+ *     20+n    k     each operation's byte (packages/core/src/game/replay.ts)
  *     ...     4k    each operation's song time, float32, starting at the next multiple of 4
  */
-import { DIFFICULTIES, PARTS, type Chart, type Difficulty, type Note, type Part } from '../chart/types';
-import type { Results } from '../game/GameSession';
-import { GOLD_STARS } from '../game/scoring';
-import { LAST_OP, OP, type ReplayInputs } from '../game/replay';
+import { DIFFICULTIES, PARTS, type Chart, type Difficulty, type Note, type Part } from '@soundwave/core/chart/types';
+import type { Results } from '@soundwave/core/game/GameSession';
+import { GOLD_STARS } from '@soundwave/core/game/scoring';
+import { LAST_OP, OP, type ReplayInputs } from '@soundwave/core/game/replay';
 
 /** 2: a run is its inputs, with a rewind for each pause (1 also held an update for every frame). */
 export const REPLAY_VERSION = 2;

@@ -2,7 +2,7 @@
  * Players' profiles (docs/specs/online-play.md, 4.2): for now, their avatar: a character and a few
  * colours stored as a small JSON value, not an image.
  */
-import { AVATAR_COLOR, isCharacter, type Avatar } from '../../src/net/protocol.ts';
+import { AVATAR_COLOR, isCharacter, type Avatar } from '@soundwave/core/net/protocol';
 import { Refusal } from './accounts.ts';
 import type { Store, UserRow } from './db.ts';
 

@@ -1,4 +1,4 @@
-//! Where the player's identity (src/net/identity.ts) is kept in the desktop app: the system's own
+//! Where the player's identity (packages/client/src/identity.ts) is kept in the desktop app: the system's own
 //! store for secrets on Windows (Credential Manager) and macOS (the keychain), so it is not lying
 //! in the game's files; on Linux a file in the app's data folder that only its user can read.
 

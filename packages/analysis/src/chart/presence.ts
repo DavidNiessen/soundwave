@@ -1,5 +1,5 @@
-import type { AnalysisResult } from '../analysis/types';
-import { PARTS, type Part } from './types';
+import type { AnalysisResult } from '../types.ts';
+import { PARTS, type Part } from '@soundwave/core/chart/types';
 
 /**
  * How much of a song each part plays in, and which parts are hardly there. A song without a singer

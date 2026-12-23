@@ -9,28 +9,28 @@ A server for playing Soundwave together: accounts, parties that play a set at th
 live board, Showdowns, leaderboards checked from each run, and a shared song library if you want one.
 Anyone can run one, on a home PC, a small VPS or a NAS. There is no central server, and none is run
 by the project: every server is someone's own. The design is in
-[docs/specs/online-play.md](../docs/specs/online-play.md).
+[docs/specs/online-play.md](../../docs/specs/online-play.md).
 
-**Setting one up?** Follow the step-by-step guide: **[docs/server-setup.md](../docs/server-setup.md)**
+**Setting one up?** Follow the step-by-step guide: **[docs/server-setup.md](../../docs/server-setup.md)**
 (Coolify, Docker Compose with HTTPS, or your own PC; becoming its owner; inviting friends; updates,
 backups and troubleshooting). This file is the reference.
 
 It is TypeScript run directly by Node (24.7 or newer), with one dependency (`ws`). Everything it
 keeps is in one SQLite database in its data folder. The Docker image is built on a fixed Node release
-and installs `ws` from the server's own lockfile (`server/package-lock.json`, with `npm ci`): after
-changing `server/package.json`, refresh it with `npm install --package-lock-only` in `server/`.
+and installs from the repository's own `pnpm-lock.yaml`. What the server shares with the game (the
+judging, the messages, the song file) is in [packages/core](../../packages/core).
 
 ## Quick start
 
 ```bash
 pnpm install
-node server/src/main.ts          # data in ./data, port 7420
+node apps/server/src/main.ts          # data in ./data, port 7420
 ```
 
 Or with Docker, from the repository's root:
 
 ```bash
-docker build -f server/Dockerfile -t soundwave-server .
+docker build -f apps/server/Dockerfile -t soundwave-server .
 docker run -d --name soundwave -p 7420:7420 -v soundwave-data:/data \
   -e SOUNDWAVE_NAME="Our server" -e SOUNDWAVE_PUBLIC_URL=https://play.example.com soundwave-server
 ```
@@ -111,11 +111,11 @@ For whoever runs the server, on its data folder, beside the running server (no a
 having the server's files is the right to use it). In the Docker image:
 
 ```bash
-docker exec soundwave node server/src/cli.ts admins            # the server's admins
-docker exec soundwave node server/src/cli.ts recover <name>    # a one-time recovery link for <name>
+docker exec soundwave node apps/server/src/cli.ts admins            # the server's admins
+docker exec soundwave node apps/server/src/cli.ts recover <name>    # a one-time recovery link for <name>
 ```
 
-Outside Docker, run `node server/src/cli.ts …` from the repository with the same `SOUNDWAVE_DATA`
+Outside Docker, run `node apps/server/src/cli.ts …` from the repository with the same `SOUNDWAVE_DATA`
 (and `SOUNDWAVE_PUBLIC_URL`, which the link carries) as the server. `recover` is the way back in for
 an admin who lost their identity.
 
@@ -137,7 +137,7 @@ past a server password too.
 ## Leaderboards
 
 A finished song comes with its run, the inputs as they were played. The server plays them into the
-game's own judging (it runs `src/game/` as it is, so a score is checked by exactly the rules it was
+game's own judging (it runs `packages/core/src/game/` as it is, so a score is checked by exactly the rules it was
 played by) and takes the score only if it comes out exactly the same: there is no tolerance for a
 cheat to use. Boards are per song, chart (a hash of its notes), part and difficulty, all time and
 this week. Any run on a board can be watched, and players can share runs to the server's replay
@@ -234,7 +234,7 @@ entries back from the end (so behind two, the address the outer one saw): so
 turn it on only where players reach the server through the proxy alone, never with its port open to
 the internet. Rate limits count an IPv6 address by its /64, as one home or server usually has a
 whole /64 to pick addresses from. nginx needs the WebSocket headers: see
-[the setup guide](../docs/server-setup.md#b-docker-compose-on-a-vps).
+[the setup guide](../../docs/server-setup.md#b-docker-compose-on-a-vps).
 
 ## Moderation
 
@@ -326,7 +326,7 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 
 ## Protocol
 
-The messages are in [src/net/protocol.ts](../src/net/protocol.ts), shared with the game. A game and a
+The messages are in [packages/core/src/net/protocol.ts](../../packages/core/src/net/protocol.ts), shared with the game. A game and a
 server with different `PROTOCOL_VERSION`s refuse each other with a sentence saying which one to update.
 
 A connection's first message is its `hello`, at most 4 KB, within ten seconds; anything else before

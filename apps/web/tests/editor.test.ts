@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AnalysisManager } from '../src/analysis/manager';
-import type { AnalysisResult } from '../src/analysis/types';
-import type { Note } from '../src/chart/types';
+import type { AnalysisResult } from '@soundwave/analysis/types';
+import type { Note } from '@soundwave/core/chart/types';
 import { ChartDoc } from '../src/editor/doc';
 import { chartFromNotes, cleanNotes, emptyEdits, sanitizeEdits, type SongEdits } from '../src/editor/edits';
 import { buildGrid, EditorGrid, fitFixed, type GridSpec } from '../src/editor/grid';

@@ -1,7 +1,7 @@
 import { loadSongBuffer } from '../audio/songAudio';
-import { generateAll } from '../chart/generator';
-import { thinParts } from '../chart/presence';
-import { DIFFICULTIES, PARTS, type Chart, type Difficulty, type Part } from '../chart/types';
+import { generateAll } from '@soundwave/analysis/chart/generator';
+import { thinParts } from '@soundwave/analysis/chart/presence';
+import { DIFFICULTIES, PARTS, type Chart, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import { chartFromNotes, chartKey, editedCount, resolveGrid, songDuration, standsAlone, type SongEdits } from '../editor/edits';
 import {
   analysisKey,
@@ -20,7 +20,7 @@ import { stemAnalyzer, type StemAnalyzer } from './separation/analyzer';
 import { BEAT_MODEL, storeBundledModel } from './native';
 import { analysisHold, type AnalysisHold } from './hold';
 import { analysisDevice } from './separation/support';
-import { Stopwatch } from './timing';
+import { Stopwatch } from '@soundwave/analysis/timing';
 import {
   ANALYSIS_SAMPLE_RATE,
   ANALYSIS_VERSION,
@@ -30,7 +30,7 @@ import {
   type PartLines,
   type StemName,
   type StemNotes,
-} from './types';
+} from '@soundwave/analysis/types';
 import type { BeatModelAt, StemInputs, WorkerRequest, WorkerResponse } from './worker';
 
 export interface AnalysisStatus {

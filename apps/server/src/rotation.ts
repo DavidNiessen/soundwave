@@ -2,7 +2,7 @@
  * The server's Showdown rotation (docs/specs/online-play.md, 4.1): the songs a Showdown plays when
  * its host chooses the server's set instead of their own. The owner and moderators set it.
  */
-import { SONG_ID, type SetSong } from '../../src/net/protocol.ts';
+import { SONG_ID, type SetSong } from '@soundwave/core/net/protocol';
 import { Refusal } from './accounts.ts';
 import type { Store, UserRow } from './db.ts';
 import { SET_LIMIT } from './validate.ts';

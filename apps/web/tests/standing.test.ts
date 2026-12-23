@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardLine } from '../src/net/protocol';
+import type { BoardLine } from '@soundwave/core/net/protocol';
 import { standing } from '../src/net/standing';
 
 const line = (id: string, score: number, more: Partial<BoardLine> = {}): BoardLine => ({ id, score, streak: 0, stars: 0, ...more });

@@ -312,7 +312,7 @@ components:
 
 # Design System: Soundwave
 
-The look is called **Headliner**. The values above are the ones in `src/ui/styles.css`, whose tokens stand at the top of that file; where the two differ, the stylesheet is right and this page is to be corrected.
+The look is called **Headliner**. The values above are the ones in `apps/web/src/ui/styles.css`, whose tokens stand at the top of that file; where the two differ, the stylesheet is right and this page is to be corrected.
 
 ## Overview
 
@@ -360,7 +360,7 @@ The interface is built for four inputs and shows the one in use. The root elemen
 
 ### Song colours
 
-A song's card takes two colours from its cover (`useTint`: `--t1`, `--t2`), read once it comes near the screen, as a gradient from the darker at the top to the lighter, always light enough for dark ink. The song's page, the results and the next song of a Showdown stand on the same two. A song without art gets a cover of flat shapes like cut paper (`src/ui/coverArt.ts`): one of 14 motifs in one of 8 colour sets, placed and mirrored by the title, so a song always has the same one. No letters: the title is already beside it.
+A song's card takes two colours from its cover (`useTint`: `--t1`, `--t2`), read once it comes near the screen, as a gradient from the darker at the top to the lighter, always light enough for dark ink. The song's page, the results and the next song of a Showdown stand on the same two. A song without art gets a cover of flat shapes like cut paper (`apps/web/src/ui/coverArt.ts`): one of 14 motifs in one of 8 colour sets, placed and mirrored by the title, so a song always has the same one. No letters: the title is already beside it.
 
 ### Lane colours (data)
 
@@ -380,7 +380,7 @@ A song's card takes two colours from its cover (`useTint`: `--t1`, `--t2`), read
 
 ## Typography
 
-**Font:** Bai Jamjuree (`src/ui/fonts/bai-jamjuree`, self-hosted) at 500, 600 and 700, with system-ui behind it. Always upright.
+**Font:** Bai Jamjuree (`packages/brand/fonts/bai-jamjuree`, self-hosted) at 500, 600 and 700, with system-ui behind it. Always upright.
 
 **Character:** a printed bill. Titles and numbers are 700, upper case and set tight, tighter the larger they are (-0.02em for a page's title, -0.045em on a poster), with a line height under 1. Sentences are 500 or 600, in their own case.
 
@@ -432,7 +432,7 @@ A screen is a page: a column capped at 124rem, a gutter of clamp(0.9rem, 2.8vw, 
 ### Playing together
 
 - **Joining a server** (`WayIn.tsx`): three doors from edge to edge, violet, white and near-black, each with a band member: I was invited, I know the address, I've been here before (the servers the player has been on, a backup file, a recovery link). The open door takes the room and asks one thing at a time in the middle, on a line and in no box: the address, the name, then the password or invite only if the server wants one. What was read stands under the line, and a button is never dead: pressed too early, it says what is missing. The Online tab signed out and the Play together screen are the same scene, so the next question comes where the last one was.
-- **The page an invite link opens** (`server/src/joinPage.ts`): the same scene in a browser, before there is a game. The server's name is as large as the page has room for on the near-black, with one violet button that opens the app, and the door stands beside it: violet with the pair for an invite, white with the bass player for an account that comes back, dark and grey for a link that has run out. Nothing on it runs; its picture and typeface are in the page.
+- **The page an invite link opens** (`apps/server/src/joinPage.ts`): the same scene in a browser, before there is a game. The server's name is as large as the page has room for on the near-black, with one violet button that opens the app, and the door stands beside it: violet with the pair for an invite, white with the bass player for an account that comes back, dark and grey for a link that has run out. Nothing on it runs; its picture and typeface are in the page.
 - **The room:** every player has a seat, a poster with their character in the colours of their look, lit when they are ready. Someone who joins drops into their seat and the others make room.
 - **The Showdown lobby** is a fight poster: the player on a large lit card with their part and difficulty on it, everyone else on a pale card with a printed foot that says whether they are ready, and under them the songs (each with what it decides: "2 go out", "One wins"), the rules and ready up. The countdown takes the title's place.
 - **The Versus lobby** is about its songs: tall panels of their covers across the page, the next one wide with its title large on white and, with everyone picking, the player who picked it standing on it. A played one is grey and says who took it. More than eight go in two rows beside the next one. Under them are the player's lit card, the others as rows that turn white when they are ready, and ready up; the line beside the title says who leads and by how much.
@@ -548,7 +548,7 @@ White cards with dark ink around the highway, which it reads its geometry from (
 
 The one screen where the player makes something. Its tools stand at the right, the chart's place, counts and tempo at the left, both on white panes, the lanes between them and the transport along the foot, with the whole song on one line.
 
-- **The lanes** are drawn from above on a canvas (`src/editor/EditorView.ts`), a column per lane, a hairline for every grid step that has room, a brighter one per beat and a 2px line per bar. Later is higher.
+- **The lanes** are drawn from above on a canvas (`apps/web/src/editor/EditorView.ts`), a column per lane, a hairline for every grid step that has room, a brighter one per beat and a 2px line per bar. Later is higher.
 - **The now line** is the edit position and the playhead: the chart moves past it and it never moves. With the keyboard or a controller the cursor is a focus ring round the target of a lane; the track itself opts out of the travelling ring, so there is still one ring on screen.
 - **Notes** are the highway's tiles seen from above. A long note has a beam in its lane's colour, and a white tile at its end when it must be let go on time. Notes of an overdrive phrase are ice white with a rim in the lane's colour.
 - **Selection** is white, as everywhere: a wash over a marked stretch, a ring round a selected note. With a mouse or a finger its actions stand in a strip along the foot of the lanes; with a controller the confirm button opens them.

@@ -1,7 +1,7 @@
 import { ListPlus, Volume2 } from 'lucide-react';
 import { canPlay } from '../analysis/manager';
 import { useState } from 'react';
-import { DIFFICULTIES, PARTS } from '../chart/types';
+import { DIFFICULTIES, PARTS } from '@soundwave/core/chart/types';
 import { formatTime } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
 import { albumName } from './albumName';

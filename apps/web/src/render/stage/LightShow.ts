@@ -1,5 +1,5 @@
 import type { BandLevels } from '../../audio/bands';
-import type { Chart } from '../../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 
 /**
  * The light show: turns the music (beats, bars, how busy the chart is, live band levels) and the

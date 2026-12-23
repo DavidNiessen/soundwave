@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PARTY_MAX } from '../src/net/protocol';
+import { PARTY_MAX } from '@soundwave/core/net/protocol';
 import { cutGap, nextStakes, posterGrid, setStakes, songStakes } from '../src/ui/showdownWords';
 
 const stakes = (players: number, songs: number) => Array.from({ length: songs }, (_, i) => songStakes(players, i, songs));

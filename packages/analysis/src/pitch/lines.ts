@@ -1,4 +1,4 @@
-import type { PitchedNote } from '../types';
+import type { PitchedNote } from '../types.ts';
 
 /** Upper bound (exclusive) of the bass register in MIDI (E3). */
 export const BASS_SPLIT = 52;

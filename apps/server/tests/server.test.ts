@@ -9,7 +9,7 @@ import {
   type Session,
   type UserEntry,
   type WireChart,
-} from '../../src/net/protocol.ts';
+} from '@soundwave/core/net/protocol';
 import { Accounts, Refusal } from '../src/accounts.ts';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS, type Config } from '../src/config.ts';
@@ -394,7 +394,7 @@ describe('accounts', () => {
     expect((await api('POST', '/mod/recovery', { name: 'Second' }, first.access)).status).toBe(403);
     // An admin's own is fine (a second computer, say).
     expect((await api('POST', '/mod/recovery', { name: 'First' }, first.access)).status).toBe(200);
-    // What `node server/src/cli.ts recover Second` does.
+    // What `node apps/server/src/cli.ts recover Second` does.
     const cli = server.accounts.makeRecovery(null, 'Second');
     const back = await api<Session>('POST', '/auth/recover', { code: cli.code, ...(await proof(server.url, newKey())) });
     expect(back.status).toBe(200);

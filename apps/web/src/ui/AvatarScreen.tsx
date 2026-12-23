@@ -6,12 +6,12 @@
  */
 import { Check, Dices, Palette, RotateCcw, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { PARTS, type Part } from '../chart/types';
+import { PARTS, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { TAB_EVENT } from '../input/menuNav';
-import { online } from '../net/client';
-import type { Avatar, CharacterId } from '../net/protocol';
+import { online } from '@soundwave/client/client';
+import type { Avatar, CharacterId } from '@soundwave/core/net/protocol';
 import { DEFAULT_BAND } from '../render/players/roster';
 import { Hint, useHints, type Action } from './actions';
 import { AvatarStand } from './AvatarPortrait';

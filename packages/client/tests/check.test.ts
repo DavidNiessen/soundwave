@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { wellFormed } from '../src/net/check';
-import type { PartyState } from '../src/net/protocol';
+import { wellFormed } from '../src/check.ts';
+import type { PartyState } from '@soundwave/core/net/protocol';
 
 const party: PartyState = {
   code: 'B7KQX',

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { Part } from '../../chart/types';
-import type { Avatar } from '../../net/protocol';
+import type { Part } from '@soundwave/core/chart/types';
+import type { Avatar } from '@soundwave/core/net/protocol';
 import type { Shot, Vec3 } from '../stage/Director';
 import type { Particles } from '../stage/Particles';
 import { Spawn } from '../stage/pyro';

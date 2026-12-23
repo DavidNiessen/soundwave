@@ -9,8 +9,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { PARTS, type Part } from '../chart/types';
-import type { Avatar } from '../net/protocol';
+import { PARTS, type Part } from '@soundwave/core/chart/types';
+import type { Avatar } from '@soundwave/core/net/protocol';
 import { shared } from '../render/aurora/shared';
 import { Players, wornBy, type Player } from '../render/players/players';
 import { keyOf } from '../render/players/roster';

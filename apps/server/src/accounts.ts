@@ -18,7 +18,7 @@ import {
   type Session,
   type SignUp,
   type UserEntry,
-} from '../../src/net/protocol.ts';
+} from '@soundwave/core/net/protocol';
 import { ACCESS_TTL_MS, cleanName, randomToken, REFRESH_TTL_MS, sha256, Signer, type AccessClaims } from './auth.ts';
 import type { Config } from './config.ts';
 import { FOREVER, type Store, type UserRow } from './db.ts';

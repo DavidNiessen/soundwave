@@ -8,14 +8,14 @@
 import { Gauge, LogOut, Pause, SkipForward, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { playShowdownSfx } from '../audio/showdownSfx';
-import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
-import type { Results } from '../game/GameSession';
+import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
+import type { Results } from '@soundwave/core/game/GameSession';
 import type { Pick } from '../game/setlist';
 import { isCalibrated, type Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { TAB_EVENT } from '../input/menuNav';
-import { online } from '../net/client';
-import type { Member, PartyState, ResultLine } from '../net/protocol';
+import { online } from '@soundwave/client/client';
+import type { Member, PartyState, ResultLine } from '@soundwave/core/net/protocol';
 import type { SongMeta } from '../storage/db';
 import { EscHint, Hint, useActions, useHints } from './actions';
 import { Dialog } from './Dialog';

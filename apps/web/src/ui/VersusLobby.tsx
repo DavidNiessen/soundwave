@@ -8,7 +8,7 @@ import { UserMinus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatTime } from '../game/setlist';
 import { keysOf } from '../input/bindings';
-import { PARTY_MAX, picksPerPlayer, type Member, type PartyState } from '../net/protocol';
+import { PARTY_MAX, picksPerPlayer, type Member, type PartyState } from '@soundwave/core/net/protocol';
 import type { SongMeta } from '../storage/db';
 import { Hint, type useHints } from './actions';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL } from './icons';

@@ -4,10 +4,10 @@
   "version": "../package.json",
   "identifier": "io.github.davidniessen.soundwave",
   "build": {
-    "frontendDist": "../dist",
+    "frontendDist": "../../web/dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build"
+    "beforeDevCommand": "pnpm --filter @soundwave/web dev",
+    "beforeBuildCommand": "pnpm --filter @soundwave/web build"
   },
   "app": {
     "windows": [

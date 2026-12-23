@@ -29,7 +29,7 @@ pnpm format         # fixes formatting (Prettier)
 pnpm lint:fix       # fixes what the linter can fix (oxlint)
 ```
 
-For the Rust code in `src-tauri/`:
+For the Rust code in `apps/desktop/src-tauri/`:
 
 ```bash
 cargo fmt
@@ -37,7 +37,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test --lib
 ```
 
-New behaviour comes with tests (`tests/`, run with Vitest). The existing ones show how: audio is synthesized in the test, never loaded from a file.
+New behaviour comes with tests (the `tests/` folder of each app and package, run with Vitest). The existing ones show how: audio is synthesized in the test, never loaded from a file.
 
 ## Style
 

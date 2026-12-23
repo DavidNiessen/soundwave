@@ -4,7 +4,7 @@
  * is pressed (a note there or not), gold for as long as the streak holds the top multiplier, and
  * light blue while overdrive lasts. Each of those wins over the ones before it.
  *
- * The light is set natively by the desktop app (src-tauri/src/lightbar.rs), on a USB cable only: by
+ * The light is set natively by the desktop app (apps/desktop/src-tauri/src/lightbar.rs), on a USB cable only: by
  * Bluetooth setting it would stop the game reading the controller's buttons.
  */
 import { invoke } from '@tauri-apps/api/core';

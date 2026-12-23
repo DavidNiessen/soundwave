@@ -64,7 +64,7 @@ pub fn run() {
     // the single-instance plugin, which hands a link clicked while the game runs to the running game.
     builder = builder.plugin(tauri_plugin_deep_link::init());
     // Updates: the app asks GitHub for the newest full release, checks its signature against the
-    // public key in tauri.conf.json, installs it and restarts (src/app/updates.ts).
+    // public key in tauri.conf.json, installs it and restarts (apps/web/src/app/updates.ts).
     #[cfg(desktop)]
     {
         builder = builder
@@ -170,7 +170,7 @@ pub fn run() {
             #[cfg(all(windows, not(debug_assertions)))]
             lock_webview(app);
             // The window starts hidden and the page shows it once it is in the stored display mode
-            // (src/game/displayMode.ts). Should the page never get that far, show the window anyway.
+            // (apps/web/src/game/displayMode.ts). Should the page never get that far, show the window anyway.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(5));

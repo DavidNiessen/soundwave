@@ -1,4 +1,4 @@
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Highway } from '../render/Highway';
 import type { StageView } from '../render/stage/StageView';
@@ -7,8 +7,15 @@ import type { Avatars } from '../render/stage/Stage';
 import type { RingPlace, RingSeat } from '../render/aurora/ring';
 import { FramePace } from './framePace';
 import { resolveGraphics, type GraphicsSettings } from './graphics';
-import { GameSession, PHRASE_REWARD, type Results } from './GameSession';
-import { ReplayPlayback, ReplayRecorder, replayResults, showdownMarks, type ReplayInputs, type ShowdownMarks } from './replay';
+import { GameSession, PHRASE_REWARD, type Results } from '@soundwave/core/game/GameSession';
+import {
+  ReplayPlayback,
+  ReplayRecorder,
+  replayResults,
+  showdownMarks,
+  type ReplayInputs,
+  type ShowdownMarks,
+} from '@soundwave/core/game/replay';
 import { feedbackFor, ShowPulse, type Beat } from './showPulse';
 import { FINALE_SECONDS, REPLAY_START } from './timing';
 import { BufferAnalyser } from '../audio/bufferAnalyser';
@@ -17,9 +24,9 @@ import { Rumbler } from '../input/rumble';
 import { findBreaks, highwayAway, interludes, type Break } from './breaks';
 import { HudWriter, reducedMotion, type HudRefs } from './hudWriter';
 import { GamepadInput, KeyboardInput, TouchInput, type InputHandlers } from './input';
-import { MAX_MULTIPLIER, multiplierFor } from './scoring';
+import { MAX_MULTIPLIER, multiplierFor } from '@soundwave/core/game/scoring';
 import { highwaySpeed, type Settings } from './settings';
-import { DRAIN_RULE } from '../net/protocol';
+import { DRAIN_RULE } from '@soundwave/core/net/protocol';
 import { stageVenue } from './stages';
 import type { VenueId } from '../render/venues/catalog';
 

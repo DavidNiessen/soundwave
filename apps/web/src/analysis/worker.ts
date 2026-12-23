@@ -2,11 +2,11 @@
 import * as ort from 'onnxruntime-web/webgpu';
 import { proxyWorkerFetch } from '../app/workerFetch';
 import { appBeatModel, openBeatModel } from './beat/model';
-import { beatsAndBars } from './beat/track';
-import { analyzeMix, analyzeParts, analyzeSignal, stemsMix, type BeatTracker, type MixAnalysis } from './pipeline';
+import { beatsAndBars } from '@soundwave/analysis/beat/track';
+import { analyzeMix, analyzeParts, analyzeSignal, stemsMix, type BeatTracker, type MixAnalysis } from '@soundwave/analysis/pipeline';
 import { loadRuntime, runtimeMemory } from './runtime';
-import { Stopwatch } from './timing';
-import type { AnalysisProgress, AnalysisResult, PartLines, StemName, StemNotes } from './types';
+import { Stopwatch } from '@soundwave/analysis/timing';
+import type { AnalysisProgress, AnalysisResult, PartLines, StemName, StemNotes } from '@soundwave/analysis/types';
 
 /** Where the beat model is and what to run it on; without it the beat tracker finds the grid. */
 export type BeatModelAt = { url: string; device: 'gpu' | 'cpu' | 'native' };

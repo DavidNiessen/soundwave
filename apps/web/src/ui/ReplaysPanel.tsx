@@ -10,7 +10,7 @@ import { Cover } from './Cover';
 import { exportOf, exportShort, exportStatus, useExports } from './ExportProgress';
 import { videoExports } from '../video/exports';
 import { Dialog } from './Dialog';
-import { isGold } from '../game/scoring';
+import { isGold } from '@soundwave/core/game/scoring';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL, Stars } from './icons';
 import { FitTitle } from './FitTitle';
 import { posterTitle } from './posterTitle';

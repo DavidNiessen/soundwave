@@ -11,8 +11,8 @@
  * Runs recorded before the session judged by time (replay format 1) also hold an update for every
  * frame; a frame that went back in time is how they show a pause's rewind.
  */
-import type { Chart } from '../chart/types';
-import { GameSession, type Results } from './GameSession';
+import type { Chart } from '../chart/types.ts';
+import { GameSession, type Results } from './GameSession.ts';
 
 /** What a recorded operation was (its byte's lower three bits). */
 export const OP = { update: 0, press: 1, release: 2, overdrive: 3, dropHolds: 4, rewind: 5, strike: 6, rule: 7 } as const;

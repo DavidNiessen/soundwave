@@ -1,7 +1,7 @@
 /**
  * A finger on a controller's touchpad. Browsers report it through the Gamepad API (`touches`) where
  * they support that; the desktop app's web view does not, so there the app reads the controller
- * itself (src-tauri/src/touchpad.rs) and this asks it where the finger is.
+ * itself (apps/desktop/src-tauri/src/touchpad.rs) and this asks it where the finger is.
  */
 import { invoke } from '@tauri-apps/api/core';
 import { pads } from './pads';

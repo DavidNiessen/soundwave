@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bassLineFromStem, loudness, pruneOvertones, stabilizePitches, vocalLineFromStem } from '../src/analysis/pitch/stemLines';
+import { bassLineFromStem, loudness, pruneOvertones, stabilizePitches, vocalLineFromStem } from '../src/pitch/stemLines.ts';
 
 describe('pruneOvertones', () => {
   it('reduces a distorted power chord to root and fifth', () => {
@@ -10,7 +10,7 @@ describe('pruneOvertones', () => {
     expect(pruneOvertones([55, 59, 62])).toEqual([55, 59, 62]);
   });
 });
-import type { PitchedNote } from '../src/analysis/types';
+import type { PitchedNote } from '../src/types.ts';
 
 const SR = 22050;
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);

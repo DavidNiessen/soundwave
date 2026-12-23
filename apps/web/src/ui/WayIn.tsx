@@ -9,7 +9,7 @@ import { ArrowLeft, ClipboardPaste, KeyRound, LogIn, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { keysOf } from '../input/bindings';
 import { getInputMode } from '../input/inputMode';
-import { dropServer, knownServers, online, readWayIn } from '../net/client';
+import { dropServer, knownServers, online, readWayIn } from '@soundwave/client/client';
 import { EnterHint, EscHint, Hint, useActions, type Action, type useHints } from './actions';
 import { bringBackIdentity } from './IdentityDialog';
 import { ICON_STROKE } from './icons';

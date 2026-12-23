@@ -2,14 +2,14 @@
  * Leaderboards and shared runs (docs/specs/online-play.md, 3.3 and 4.4).
  *
  * A score is taken only with its run: the inputs, which the server plays into the game's own
- * judging (src/game/replay.ts) against the chart. The result must match what the game reported
+ * judging (packages/core/src/game/replay.ts) against the chart. The result must match what the game reported
  * exactly; there is no tolerance for a cheat to use. Judging is by time, not by frames, so an
  * honest run gives the same result here as it did in the game.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import type { Chart } from '../../src/chart/types.ts';
-import { GameSession } from '../../src/game/GameSession.ts';
-import { OP, replayResults } from '../../src/game/replay.ts';
+import type { Chart } from '@soundwave/core/chart/types';
+import { GameSession } from '@soundwave/core/game/GameSession';
+import { OP, replayResults } from '@soundwave/core/game/replay';
 import {
   chartKey,
   SONG_ID,
@@ -22,7 +22,7 @@ import {
   type ScoreSubmission,
   type SongScore,
   type WireChart,
-} from '../../src/net/protocol.ts';
+} from '@soundwave/core/net/protocol';
 import { Refusal } from './accounts.ts';
 import type { Store, UserRow } from './db.ts';
 import { chart as checkChart } from './validate.ts';

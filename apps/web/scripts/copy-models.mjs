@@ -1,6 +1,6 @@
 // Copies runtime assets from packages into public/ so they can be fetched (web and desktop):
 // the Draco decoder the 3D stage is compressed with, and the ONNX Runtime files. (The models and the
-// fonts are in the repository itself: public/models, models/ and src/ui/fonts.)
+// fonts are in the repository itself: public/models, models/ and packages/brand/fonts.)
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';

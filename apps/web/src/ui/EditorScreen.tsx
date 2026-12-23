@@ -17,10 +17,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { DIFFICULTIES, PARTS, type Chart } from '../chart/types';
+import { DIFFICULTIES, PARTS, type Chart } from '@soundwave/core/chart/types';
 import { EditorController, parkEditor, RATES, takeParked, type EditorSnapshot } from '../editor/EditorController';
 import { SNAP_NAME, SNAPS, type Snap } from '../editor/grid';
-import type { Results } from '../game/GameSession';
+import type { Results } from '@soundwave/core/game/GameSession';
 import { keyLabel, type Settings } from '../game/settings';
 import { formatTime } from '../game/setlist';
 import { PadGlyph } from '../input/glyphs';

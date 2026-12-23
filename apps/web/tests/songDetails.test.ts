@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SharedSong } from '../src/net/protocol';
+import type { SharedSong } from '@soundwave/core/net/protocol';
 import { coverHashOf, detailsDiff } from '../src/net/songDetails';
 import type { SongMeta } from '../src/storage/db';
 import { albumName } from '../src/ui/albumName';

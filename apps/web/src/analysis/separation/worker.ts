@@ -4,7 +4,7 @@ import { proxyWorkerFetch } from '../../app/workerFetch';
 import { transcribeOnnx } from '../pitch/basicPitchOnnx';
 import { nativeSession, PITCH_MODEL } from '../native';
 import { GpuReader, loadRuntime, nudgeCollector, openOnDevice, runtimeMemory } from '../runtime';
-import type { StemNotes } from '../types';
+import type { StemNotes } from '@soundwave/analysis/types';
 import type { LoadedModel } from './model';
 import { PAIR_CHANNELS, PAIR_PLANES, pairOutput, separatePart, type SegmentModel, type StemPart } from './separate';
 import { BINS, FRAMES, SEGMENT } from './stft';

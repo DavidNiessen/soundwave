@@ -2,8 +2,8 @@
  * Covers of a server's songs, fetched signed in (a server only serves them to anyone where its owner
  * allows it) and kept while the game runs, by server, song and the cover's hash.
  */
-import { online } from './client';
-import type { SharedSong } from './protocol';
+import { online } from '@soundwave/client/client';
+import type { SharedSong } from '@soundwave/core/net/protocol';
 
 const covers = new Map<string, Promise<Blob | null>>();
 

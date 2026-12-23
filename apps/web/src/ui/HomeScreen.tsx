@@ -35,7 +35,7 @@ import type { ReplayMeta } from '../storage/replays';
 import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
 import { keysOf } from '../input/bindings';
-import { online as onlineClient } from '../net/client';
+import { online as onlineClient } from '@soundwave/client/client';
 
 interface Props {
   songs: SongMeta[];

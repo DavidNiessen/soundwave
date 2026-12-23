@@ -5,7 +5,7 @@ chain. theme.py and sfx.py use it to render the game's music and interface sound
 The samples are the Versilian Studios Chamber Orchestra 2 Community Edition (CC0,
 https://github.com/sgossner/VSCO-2-CE). They are not part of this repository: check the
 library out into local-audio/samples/vsco2ce (see "Music and sound" in the README). Only the rendered
-files in public/audio are committed.
+files in apps/web/public/audio are committed.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ SR = 48000
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = ROOT / "local-audio" / "samples" / "vsco2ce"
 INDEX = ROOT / "local-audio" / "samples" / "vsco2ce-index.json"
-OUT = ROOT / "public" / "audio"
+OUT = ROOT / "apps" / "web" / "public" / "audio"
 
 # instrument -> articulation -> (folder, lowest and highest pitch to expect, as MIDI notes)
 PITCHED: dict[str, dict[str, tuple[str, int, int]]] = {

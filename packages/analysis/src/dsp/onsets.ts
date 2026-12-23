@@ -1,4 +1,4 @@
-import { hzToBin, type Spectrogram } from './stft';
+import { hzToBin, type Spectrogram } from './stft.ts';
 
 /**
  * Half-wave rectified spectral flux of log-compressed magnitudes within [loHz, hiHz].

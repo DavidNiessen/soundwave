@@ -1,5 +1,5 @@
 import { Lock, Pause, Zap } from 'lucide-react';
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import type { HudRefs } from '../game/hudWriter';
 import { keyLabel, type Settings } from '../game/settings';
 import { PadGlyph } from '../input/glyphs';

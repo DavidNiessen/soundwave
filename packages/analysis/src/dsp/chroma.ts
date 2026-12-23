@@ -1,5 +1,5 @@
-import type { HarmonicEvent } from '../types';
-import { binHz, type Spectrogram } from './stft';
+import type { HarmonicEvent } from '../types.ts';
+import { binHz, type Spectrogram } from './stft.ts';
 
 /** The highest frequency the chroma reads. */
 export const CHROMA_TOP_HZ = 4200;

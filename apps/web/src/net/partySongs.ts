@@ -18,8 +18,8 @@ import { analysisManager } from '../analysis/manager';
 import { lendSongAudio } from '../audio/songAudio';
 import type { SongMeta } from '../storage/db';
 import { readSongPackage } from '../storage/songFile';
-import type { PartyState } from './protocol';
-import { online } from './client';
+import type { PartyState } from '@soundwave/core/net/protocol';
+import { online } from '@soundwave/client/client';
 
 /** A song of the set on its way: sent by the host's game, downloaded by a player's, or failed. */
 export type Transfer = { state: 'sending' } | { state: 'getting'; done: number } | { state: 'failed'; message: string };

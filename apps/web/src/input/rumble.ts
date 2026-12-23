@@ -1,11 +1,11 @@
 /**
  * Controller feedback: rumble through the Gamepad API on every controller that supports it, and
  * on a PS5 DualSense connected by USB in the desktop app, its haptic actuators driven natively
- * (src-tauri/src/haptics.rs): positional, textured feedback instead of plain rumble, or, with the
+ * (apps/desktop/src-tauri/src/haptics.rs): positional, textured feedback instead of plain rumble, or, with the
  * player's 3D haptics turned off, plain rumble played on those actuators.
  */
 import { invoke } from '@tauri-apps/api/core';
-import type { Grade } from '../game/judge';
+import type { Grade } from '@soundwave/core/game/judge';
 import type { RumbleLevel, Settings } from '../game/settings';
 import { pads, type PadInput } from './pads';
 

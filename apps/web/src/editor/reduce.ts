@@ -5,8 +5,8 @@
  * holds become taps and a fifth lane folds into four. It works on notes in beats and knows nothing
  * about pitch, so it suits charts written by hand.
  */
-import { barCap, PROFILES, sustainMinBeats } from '../chart/profiles';
-import type { Difficulty } from '../chart/types';
+import { barCap, PROFILES, sustainMinBeats } from '@soundwave/analysis/chart/profiles';
+import type { Difficulty } from '@soundwave/core/chart/types';
 
 export interface BeatNote {
   pos: number;

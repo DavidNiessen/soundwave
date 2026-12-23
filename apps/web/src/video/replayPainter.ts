@@ -6,9 +6,9 @@
  */
 import { BufferAnalyser } from '../audio/bufferAnalyser';
 import { findBreaks, highwayAway, interludes } from '../game/breaks';
-import type { GameSession } from '../game/GameSession';
+import type { GameSession } from '@soundwave/core/game/GameSession';
 import type { HudPlace } from '../game/hudWriter';
-import { ReplayPlayback, showdownMarks } from '../game/replay';
+import { ReplayPlayback, showdownMarks } from '@soundwave/core/game/replay';
 import { highwaySpeed } from '../game/settings';
 import { feedbackFor, ShowPulse } from '../game/showPulse';
 import { FINALE_SECONDS, REPLAY_START } from '../game/timing';

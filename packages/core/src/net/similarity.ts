@@ -3,7 +3,7 @@
  * shared twice in other files (an MP3 and a FLAC of it, another rip) has other bytes and so another
  * id, but the same loudness from moment to moment, the same length and, usually, the same name.
  *
- * Pure and dependency-free: the server (server/src/songs.ts) and the game share it.
+ * Pure and dependency-free: the server (apps/server/src/songs.ts) and the game share it.
  */
 
 /** What a song is compared by: its loudness curve (from its analysis), its length, its name. */

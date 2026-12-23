@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { Part } from '../../chart/types';
+import type { Part } from '@soundwave/core/chart/types';
 import type { GraphicsSettings } from '../../game/graphics';
 import type { Cast, FireworkSpec, Fixture } from '../aurora/assets';
 import type { Person } from '../aurora/figures';

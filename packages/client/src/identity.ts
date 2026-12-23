@@ -1,6 +1,6 @@
 /**
  * The player's identity: how this installation of the game signs in to every server, with no name
- * and password (server/src/identity.ts is the other side).
+ * and password (apps/server/src/identity.ts is the other side).
  *
  * It is one secret, made the first time it is needed. From it the game makes a key of its own for
  * each server (Ed25519, from HKDF of the secret, the address the game connects to and the server's
@@ -14,11 +14,11 @@
  * address: the same server reached by another address is a new account there.)
  *
  * The secret is kept where the system keeps secrets in the desktop app (Windows Credential Manager,
- * the macOS keychain; a file only its user reads on Linux: src-tauri/src/identity.rs), and in the
+ * the macOS keychain; a file only its user reads on Linux: apps/desktop/src-tauri/src/identity.rs), and in the
  * browser's storage in the web game, where clearing the site's data loses it: the game asks for a
  * backup. A backup is a small file locked with a passphrase (PBKDF2, AES-GCM).
  */
-import { signInMessage } from './protocol';
+import { signInMessage } from '@soundwave/core/net/protocol';
 
 const STORE_KEY = 'soundwave.identity';
 const FILE_FORMAT = 'soundwave-identity';

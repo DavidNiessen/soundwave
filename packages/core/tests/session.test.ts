@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Chart, Note } from '../src/chart/types';
-import { GameSession, PHRASE_REWARD } from '../src/game/GameSession';
-import { gradeFor } from '../src/game/judge';
-import { goldThreshold, multiplierFor, starsFor } from '../src/game/scoring';
+import type { Chart, Note } from '../src/chart/types.ts';
+import { GameSession, PHRASE_REWARD } from '../src/game/GameSession.ts';
+import { gradeFor } from '../src/game/judge.ts';
+import { goldThreshold, multiplierFor, starsFor } from '../src/game/scoring.ts';
 
 const chart = (notes: Partial<Note>[], lanes: 4 | 5 = 4): Chart => ({
   part: 'lead',

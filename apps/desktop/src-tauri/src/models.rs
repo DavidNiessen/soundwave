@@ -5,7 +5,7 @@
 //! closes a page above 8 GB (16 GB on a Mac with more than 16 GB), or 4 GB while its window is in the
 //! background: a song of a few minutes did not survive. So on Apple silicon, where ONNX Runtime
 //! publishes a build with Core ML, the app runs the models here, in its own process, and the page
-//! sends it each model run (src/analysis/native.ts). The page still does the work around the models:
+//! sends it each model run (apps/web/src/analysis/native.ts). The page still does the work around the models:
 //! spectrograms, putting segments together, decoding notes.
 //!
 //! Not on Linux yet: ONNX Runtime's prebuilt Linux library needs a newer glibc and libstdc++ than the

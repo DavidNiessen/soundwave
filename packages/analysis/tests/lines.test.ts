@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bassLine, clusters, dropStrayVocals, separateParts } from '../src/analysis/pitch/lines';
-import type { PitchedNote } from '../src/analysis/types';
+import { bassLine, clusters, dropStrayVocals, separateParts } from '../src/pitch/lines.ts';
+import type { PitchedNote } from '../src/types.ts';
 
 const note = (t: number, midi: number, extra: Partial<PitchedNote> = {}): PitchedNote => ({ t, dur: 0.3, midi, strength: 0.7, ...extra });
 

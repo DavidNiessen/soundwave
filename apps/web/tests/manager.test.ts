@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnalysisHold } from '../src/analysis/hold';
 import { AnalysisManager, DIED, type Assist, type LocalAnalyzer } from '../src/analysis/manager';
 import type { StemAnalyzer } from '../src/analysis/separation/analyzer';
-import { ANALYSIS_VERSION, type AnalysisResult } from '../src/analysis/types';
+import { ANALYSIS_VERSION, type AnalysisResult } from '@soundwave/analysis/types';
 import type { SongEdits } from '../src/editor/edits';
 
 const result = (): AnalysisResult => ({

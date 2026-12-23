@@ -45,7 +45,7 @@ Menus, controllers, audio output and replays are covered in the [playing guide](
 - [Playing](docs/playing.md): the game, menus, keyboard, controller and touch, audio output, replays and video export
 - [Track editor](docs/track-editor.md): changing any chart or writing one from nothing
 - [Playing together](docs/playing-together.md): parties, Showdown, leaderboards and Join from Discord on a self-hosted server
-- [Running a server](docs/server-setup.md): setting one up step by step ([server/README.md](server/README.md) is its reference)
+- [Running a server](docs/server-setup.md): setting one up step by step ([apps/server/README.md](apps/server/README.md) is its reference)
 - [How analysis works](docs/analysis.md): stem separation, transcription, beats and bars, charting
 - [The 3D stage](docs/stage.md): how the stage, the players and the crowd are built and drawn
 - [Song files](docs/song-files.md): the `.soundwave` format and library backups
@@ -73,7 +73,7 @@ Every push to `main` is checked, and the desktop app is built for Windows, macOS
 
 A **full release** is started by hand: Actions › **Release** › Run workflow, choosing which part of the version to raise (or an exact version). It checks `main`, commits the version and tags it, builds and signs the app for all three systems, publishes the release with the updater's `latest.json`, and deploys the website to GitHub Pages. The website is only ever deployed from a full release.
 
-The desktop app looks for a new full release when it starts (Settings → Library and updates; it can be switched off) and shows an **Update** button on the main menu when there is one. Installing downloads the release, checks its signature against the public key in `src-tauri/tauri.conf.json`, installs it and starts again. The matching private key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`; without it a release cannot be built, and if it is lost, installed apps can no longer update themselves, so keep a copy somewhere safe.
+The desktop app looks for a new full release when it starts (Settings → Library and updates; it can be switched off) and shows an **Update** button on the main menu when there is one. Installing downloads the release, checks its signature against the public key in `apps/desktop/src-tauri/tauri.conf.json`, installs it and starts again. The matching private key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`; without it a release cannot be built, and if it is lost, installed apps can no longer update themselves, so keep a copy somewhere safe.
 
 The workflows are in `.github/workflows`: `ci.yml` (checks, also on pull requests), `prerelease.yml` and `release.yml`.
 
@@ -93,9 +93,9 @@ Third-party parts keep their own licences:
 | idb, lucide-react                                                                                                                                 | ISC                                                                              |
 | mediabunny (the replay videos' MP4 writer)                                                                                                        | MPL 2.0                                                                          |
 | Basic Pitch (code and model), Tauri                                                                                                               | Apache-2.0 (Tauri also MIT)                                                      |
-| Bai Jamjuree typeface (`src/ui/fonts/bai-jamjuree`)                                                                                                    | SIL Open Font License 1.1                                                        |
+| Bai Jamjuree typeface (`packages/brand/fonts/bai-jamjuree`)                                                                                                    | SIL Open Font License 1.1                                                        |
 | Crowd characters and their dance loop: Ultimate Modular Men, Ultimate Modular Women and Universal Animation Library by Quaternius | CC0 1.0 (public domain)                                                          |
-| Controller button symbols (`src/input/padArt.ts`): Input Prompts by Kenney (kenney.nl) | CC0 1.0 (public domain) |
+| Controller button symbols (`apps/web/src/input/padArt.ts`): Input Prompts by Kenney (kenney.nl) | CC0 1.0 (public domain) |
 | The crowd in the finale sound: "Crowd cheering" by voicebosch, from Pixabay                                                                       | Pixabay Content License (free to use, not to be passed on as a standalone sound) |
 | The applause under it: recordings by thore (public domain) and by Sandermotions (CC0), from Wikimedia Commons                                     | Public domain / CC0 1.0                                                          |
 | Demucs (the code the stem model was exported from)                                                                                                | MIT                                                                              |
@@ -104,4 +104,4 @@ Third-party parts keep their own licences:
 
 The Demucs stem model (`models/htdemucs/`, and the copy the game downloads) is the published `htdemucs` weights in another file format. Its authors released the code under the MIT licence but state that the licence of the weights is not clear, because part of the music they were trained on was only cleared for research; the Apache licence of this repository does not cover them. Songs you import stay on your machine.
 
-The beat model (`public/models/beat-this/`) is Beat This's published `small0` weights in another file format. Its authors released code and weights under the MIT licence, and note that some of the recordings it was trained on are copyrighted or under limited Creative Commons licences.
+The beat model (`apps/web/public/models/beat-this/`) is Beat This's published `small0` weights in another file format. Its authors released code and weights under the MIT licence, and note that some of the recordings it was trained on are copyrighted or under limited Creative Commons licences.

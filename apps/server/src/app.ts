@@ -3,7 +3,7 @@
  * player for parties. `startServer` is what `main.ts` runs, and what the tests start on a free port.
  *
  * It speaks plain HTTP: anywhere but on the player's own machine or network it belongs behind a
- * proxy that adds HTTPS (server/README.md shows Caddy), and the game refuses plain HTTP elsewhere.
+ * proxy that adds HTTPS (apps/server/README.md shows Caddy), and the game refuses plain HTTP elsewhere.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,7 +17,7 @@ import {
   type ServerInfo,
   type ServerMessage,
   type Topic,
-} from '../../src/net/protocol.ts';
+} from '@soundwave/core/net/protocol';
 import { Accounts, Refusal } from './accounts.ts';
 import { proxyHops, type Config } from './config.ts';
 import type { Store, UserRow } from './db.ts';
@@ -67,7 +67,7 @@ account.json       Your account (name, role, when it was made), a ban if there i
                    of their tokens.
 avatar.json        Your look on the stage: three colours, or null when you have none.
 runs.json          Every run you sent to the leaderboards: the song, chart, part and difficulty, the
-                   score, and the inputs it was judged from (base64; see src/game/replay.ts in the
+                   score, and the inputs it was judged from (base64; see packages/core/src/game/replay.ts in the
                    game's source). Runs you shared to the replay list say so.
 songs-shared.json  The songs you shared to the server's library.
 

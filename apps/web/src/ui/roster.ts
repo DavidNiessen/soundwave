@@ -1,4 +1,4 @@
-import { CHARACTERS, type CharacterId } from '../net/protocol';
+import { CHARACTERS, type CharacterId } from '@soundwave/core/net/protocol';
 
 /** The characters as the menus show them: a name and a portrait. */
 const faces = import.meta.glob<string>('./players/*.webp', { eager: true, query: '?url', import: 'default' });

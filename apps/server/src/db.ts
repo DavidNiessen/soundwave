@@ -4,14 +4,14 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
-import type { Role } from '../../src/net/protocol.ts';
+import type { Role } from '@soundwave/core/net/protocol';
 
 export interface UserRow {
   id: string;
   name: string;
   /** The name in lower case: names are unique whatever their case. */
   name_key: string;
-  /** The public key of the player's identity for this server (base64url, server/src/identity.ts). */
+  /** The public key of the player's identity for this server (base64url, apps/server/src/identity.ts). */
   pubkey: string;
   role: Role;
   created: number;

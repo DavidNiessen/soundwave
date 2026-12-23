@@ -4,7 +4,7 @@
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { JoinMode, SongSharing } from '../../src/net/protocol.ts';
+import type { JoinMode, SongSharing } from '@soundwave/core/net/protocol';
 
 export interface Config {
   /** Shown in the game and the server list. */
@@ -32,7 +32,7 @@ export interface Config {
   /**
    * Song sharing: off (the default), charts (everything but the audio, for public servers) or songs
    * (whole songs). Sharing music can infringe copyright, and the owner answers for what the server
-   * hands out: turning it on is the owner's decision (server/README.md).
+   * hands out: turning it on is the owner's decision (apps/server/README.md).
    */
   songSharing: SongSharing;
   /** The biggest song file a player can share, MB. */
@@ -44,7 +44,7 @@ export interface Config {
   /**
    * A party's songs are passed on through the server (on by default): the host's game sends a song
    * a player in the party lacks, and only the party's players can download it. No one else can list
-   * or fetch it, and it is kept only as a cache (server/src/partySongs.ts).
+   * or fetch it, and it is kept only as a cache (apps/server/src/partySongs.ts).
    */
   partySongs: boolean;
   /** The most the party song cache holds, MB: the least recently used songs go first. */

@@ -1,7 +1,7 @@
 import type { GraphicsSettings } from '../../game/graphics';
 import type { VenueId } from '../venues/catalog';
 import { StageView } from '../stage/StageView';
-import type { Part } from '../../chart/types';
+import type { Part } from '@soundwave/core/chart/types';
 import type { Avatars } from '../stage/Stage';
 import type { RingSeat } from './ring';
 

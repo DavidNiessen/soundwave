@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { playSfx } from '../audio/sfx';
-import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '../chart/types';
+import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import { chartKey, type ChartKey } from '../editor/edits';
 import { RATES, SOURCE_LABEL, type EditorController, type EditorSnapshot, type Issue, type SnapMode } from '../editor/EditorController';
 import { MAX_BPM, MIN_BPM, SNAP_NAME, SNAPS } from '../editor/grid';

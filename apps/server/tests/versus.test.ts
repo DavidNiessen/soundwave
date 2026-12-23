@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ClientMessage, ServerMessage, SetSong } from '../../src/net/protocol.ts';
+import type { ClientMessage, ServerMessage, SetSong } from '@soundwave/core/net/protocol';
 import { Parties } from '../src/parties.ts';
 
 const song = (n: number): SetSong => ({ id: String(n).repeat(64).slice(0, 64), title: `Song ${n}`, artist: '', duration: 30 });

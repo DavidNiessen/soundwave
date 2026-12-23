@@ -2,9 +2,9 @@
  * A run as it travels to and from a server: its operations and their song times in base64 (see
  * ScoreSubmission in protocol.ts), and the chart id a board is keyed by.
  */
-import type { Chart } from '../chart/types';
-import type { ReplayInputs } from '../game/replay';
-import { chartKey } from './protocol';
+import type { Chart } from '@soundwave/core/chart/types';
+import type { ReplayInputs } from '@soundwave/core/game/replay';
+import { chartKey } from '@soundwave/core/net/protocol';
 
 function toBase64(bytes: Uint8Array): string {
   let s = '';

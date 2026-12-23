@@ -1,4 +1,4 @@
-import { smooth } from './onsets';
+import { smooth } from './onsets.ts';
 
 export interface BeatResult {
   tempo: number;

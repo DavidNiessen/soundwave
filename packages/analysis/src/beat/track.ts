@@ -1,5 +1,5 @@
-import type { Stopwatch } from '../timing';
-import { FPS, logMel, MELS } from './spectrogram';
+import type { Stopwatch } from '../timing.ts';
+import { FPS, logMel, MELS } from './spectrogram.ts';
 
 /** Frames the model takes at once: thirty seconds. */
 export const WINDOW = 1500;

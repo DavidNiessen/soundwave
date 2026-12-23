@@ -2,7 +2,7 @@
  * The library backup: every song, best score, replay, setting and stage file in one file, to move the game to
  * another computer or keep it safe.
  *
- * The file is laid out like a song file (src/storage/soundwaveFile.ts): a 12-byte header, then
+ * The file is laid out like a song file (packages/core/src/storage/soundwaveFile.ts): a 12-byte header, then
  * chunks of type, length, payload and CRC-32. Only the magic differs, so the two cannot be mixed
  * up. Every integer is little-endian.
  *
@@ -30,8 +30,8 @@
  * Songs are written last and are never read whole into memory: a backup is assembled from the
  * stored song files and written out piece by piece, and restoring reads one song at a time.
  */
-import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
-import { GOLD_STARS } from '../game/scoring';
+import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
+import { GOLD_STARS } from '@soundwave/core/game/scoring';
 import { getReplay, getSong, listAllScores, listReplays, listSongs, putReplay, submitScore, type BestScore } from './db';
 import { readReplay, writeReplay } from './replays';
 import { listMedia, restoreMedia, type StageMedia } from './stageMedia';

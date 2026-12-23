@@ -1,12 +1,12 @@
 /**
  * What the player is doing, for their Discord profile (desktop app only; the app talks to Discord,
- * see src-tauri/src/discord.rs). The screens say where the player is (`showScene`); the play screen
+ * see apps/desktop/src-tauri/src/discord.rs). The screens say where the player is (`showScene`); the play screen
  * adds whether the song plays, is paused or is over, and how much of it is left (`showSong`). After a
  * while without any input outside a song the status says the player is idle. Only changes are sent.
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { Part } from '../chart/types';
+import type { Part } from '@soundwave/core/chart/types';
 import { inDesktopApp } from '../game/displayMode';
 import { onPadInput } from '../input/inputMode';
 

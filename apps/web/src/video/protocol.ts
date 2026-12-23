@@ -1,10 +1,10 @@
-import type { Chart } from '../chart/types';
+import type { Chart } from '@soundwave/core/chart/types';
 import type { GraphicsSettings } from '../game/graphics';
 import type { StageLook } from '../render/stage/look';
 import type { VenueId } from '../render/venues/catalog';
 import type { HudPlace, HudRun } from '../game/hudWriter';
 import type { Beat } from '../game/showPulse';
-import type { ReplayInputs } from '../game/replay';
+import type { ReplayInputs } from '@soundwave/core/game/replay';
 import type { VideoClip, VideoExportSettings, VideoLayout } from '../game/videoExport';
 import type { SongSamples, VideoPlan } from '../game/videoRender';
 

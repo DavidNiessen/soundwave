@@ -1,16 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler"
+    "lib": ["ES2023", "DOM"]
   },
-  "include": [
-    ".",
-    "../src",
-    "../../src/net/protocol.ts",
-    "../../src/net/client.ts",
-    "../../src/game/replay.ts",
-    "../../src/storage/soundwaveFile.ts"
-  ]
+  "include": [".", "../src"]
 }

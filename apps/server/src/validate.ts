@@ -13,7 +13,7 @@ import {
   type SetSong,
   type SongScore,
   type WireChart,
-} from '../../src/net/protocol.ts';
+} from '@soundwave/core/net/protocol';
 
 const PARTS: Part[] = ['vocals', 'lead', 'bass', 'drums'];
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];

@@ -1,8 +1,8 @@
-import { bandFlux, normalize, percentile, pickPeaks } from '../dsp/onsets';
-import { highpass, lowpass, refineOnset } from '../dsp/refine';
-import { stft } from '../dsp/stft';
-import type { PitchedNote } from '../types';
-import { BASS_SPLIT, dropStrayVocals } from './lines';
+import { bandFlux, normalize, percentile, pickPeaks } from '../dsp/onsets.ts';
+import { highpass, lowpass, refineOnset } from '../dsp/refine.ts';
+import { stft } from '../dsp/stft.ts';
+import type { PitchedNote } from '../types.ts';
+import { BASS_SPLIT, dropStrayVocals } from './lines.ts';
 
 /**
  * Lines from separated stems, timed by what you can hear.

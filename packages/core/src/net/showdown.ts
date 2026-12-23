@@ -1,8 +1,8 @@
 /**
  * How a Showdown thins out, song by song. Pure and dependency-free: the server decides who goes out
- * by it (server/src/parties.ts), and the lobby says beforehand what each song will do.
+ * by it (apps/server/src/parties.ts), and the lobby says beforehand what each song will do.
  */
-import { SHOWDOWN_FINAL } from './protocol';
+import { SHOWDOWN_FINAL } from './protocol.ts';
 
 /**
  * How many players are left after song `songIndex` of a Showdown that `start` players began with:

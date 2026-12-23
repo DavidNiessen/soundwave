@@ -26,7 +26,7 @@
  *     COVR  optional. The cover image: u8 length m, m bytes of ASCII MIME type, then the image.
  *     ANLS  optional. The analysis: u16 analysis version, then gzip-compressed UTF-8 JSON of it.
  *     EDIT  optional. Charts made or changed by hand in the track editor, and the beat grid they sit
- *           on: u16 edits version, then gzip-compressed UTF-8 JSON (src/editor/edits.ts).
+ *           on: u16 edits version, then gzip-compressed UTF-8 JSON (apps/web/src/editor/edits.ts).
  *     AUDI  required. The audio: u8 length m, m bytes of ASCII MIME type, then the audio file.
  *
  * Readers skip chunk types they do not know, so later versions can add chunks. AUDI is written

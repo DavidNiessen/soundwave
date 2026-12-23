@@ -6,7 +6,7 @@
  *   and the board while a song plays without you;
  * - the shared results after each song.
  *
- * The connection itself lives in src/net/client.ts; starting a song needs the host's charts, which
+ * The connection itself lives in packages/client/src/client.ts; starting a song needs the host's charts, which
  * App makes (onStartSong). A song a player lacks comes to them by itself (src/net/partySongs.ts).
  */
 import {
@@ -35,15 +35,15 @@ import {
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { analysisManager } from '../analysis/manager';
-import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
+import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import { isCalibrated, type Settings } from '../game/settings';
 import type { Pick } from '../game/setlist';
 import { keysOf } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
 import { confirmInput } from '../input/pads';
-import { online, parseInvite, partyInvite, type OnlineState } from '../net/client';
+import { online, parseInvite, partyInvite, type OnlineState } from '@soundwave/client/client';
 import { standing } from '../net/standing';
-import { identity, identitySupported } from '../net/identity';
+import { identity, identitySupported } from '@soundwave/client/identity';
 import { partySongs, type Transfer } from '../net/partySongs';
 import {
   PARTY_MAX,
@@ -56,7 +56,7 @@ import {
   type ResultLine,
   type SetSong,
   type ShowdownOptions,
-} from '../net/protocol';
+} from '@soundwave/core/net/protocol';
 import type { SongMeta } from '../storage/db';
 import { EnterHint, EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Calibration } from './Calibration';
@@ -64,7 +64,7 @@ import { Dialog } from './Dialog';
 import { playShowdownSfx } from '../audio/showdownSfx';
 import { HoldButton } from './HoldButton';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
-import ringPicture from './band/ring.webp';
+import ringPicture from '@soundwave/brand/band/ring.webp';
 import { Grooves, SceneGround } from './MatchArt';
 import { PageBack, PageHead } from './PageHead';
 import { characterOf } from './roster';

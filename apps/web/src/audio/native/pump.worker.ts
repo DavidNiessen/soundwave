@@ -1,6 +1,6 @@
 /**
  * Moves the game's sound from the shared ring (filled by the AudioWorklet tap, see nativeOutput.ts)
- * to the app, which plays it (src-tauri/src/audio_out.rs). It runs apart from the main thread, so a
+ * to the app, which plays it (apps/desktop/src-tauri/src/audio_out.rs). It runs apart from the main thread, so a
  * busy frame in the game never holds the sound up. Each push is answered with how long until its
  * last frame is heard, and that is written back for the game's clock.
  */

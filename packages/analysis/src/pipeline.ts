@@ -1,4 +1,4 @@
-import type { Beats } from './beat/track';
+import type { Beats } from './beat/track.ts';
 import {
   barsOnGrid,
   extendGrid,
@@ -9,17 +9,17 @@ import {
   steadyBars,
   steadyBeats,
   trackBeats,
-} from './dsp/beats';
-import { beatChroma, CHROMA_TOP_HZ, chromagram, estimateKey, harmonicEvents } from './dsp/chroma';
-import { findSections, resampleCurve, rmsCurve } from './dsp/energy';
-import { hpss } from './dsp/hpss';
-import { highpass, lowpass, refineOnset } from './dsp/refine';
-import { bandFlux, normalize, onsetEnvelope, pickPeaks } from './dsp/onsets';
-import { binHz, hzToBin, stft, type Spectrogram } from './dsp/stft';
-import { BASS_SPLIT, separateParts } from './pitch/lines';
-import { bassLineFromStem, leadLineFromStem, loudness, vocalLineFromStem } from './pitch/stemLines';
-import { salienceLine } from './pitch/salience';
-import { Stopwatch } from './timing';
+} from './dsp/beats.ts';
+import { beatChroma, CHROMA_TOP_HZ, chromagram, estimateKey, harmonicEvents } from './dsp/chroma.ts';
+import { findSections, resampleCurve, rmsCurve } from './dsp/energy.ts';
+import { hpss } from './dsp/hpss.ts';
+import { highpass, lowpass, refineOnset } from './dsp/refine.ts';
+import { bandFlux, normalize, onsetEnvelope, pickPeaks } from './dsp/onsets.ts';
+import { binHz, hzToBin, stft, type Spectrogram } from './dsp/stft.ts';
+import { BASS_SPLIT, separateParts } from './pitch/lines.ts';
+import { bassLineFromStem, leadLineFromStem, loudness, vocalLineFromStem } from './pitch/stemLines.ts';
+import { salienceLine } from './pitch/salience.ts';
+import { Stopwatch } from './timing.ts';
 import {
   ANALYSIS_SAMPLE_RATE,
   ANALYSIS_VERSION,
@@ -32,7 +32,7 @@ import {
   type PitchedNote,
   type StemName,
   type StemNotes,
-} from './types';
+} from './types.ts';
 
 export type Transcriber = (audio: Float32Array, onProgress: (p: number) => void) => Promise<PitchedNote[]>;
 export type BeatTracker = (audio: Float32Array, onProgress: (p: number) => void) => Promise<Beats>;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AnalysisResult, PitchedNote } from '../src/analysis/types';
-import { partPresence, thinParts } from '../src/chart/presence';
+import type { AnalysisResult, PitchedNote } from '@soundwave/analysis/types';
+import { partPresence, thinParts } from '@soundwave/analysis/chart/presence';
 import { loadPick, partFor } from '../src/game/setlist';
-import { PARTS } from '../src/chart/types';
+import { PARTS } from '@soundwave/core/chart/types';
 
 const BARS = 40;
 const BAR = 2;

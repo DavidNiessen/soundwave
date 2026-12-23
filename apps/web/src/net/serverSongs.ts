@@ -16,9 +16,9 @@ import { analysisManager } from '../analysis/manager';
 import { lendSongAudio } from '../audio/songAudio';
 import type { SongMeta } from '../storage/db';
 import { readSongPackage } from '../storage/songFile';
-import { readSoundwave } from '../storage/soundwaveFile';
-import { online } from './client';
-import type { SharedSong, StreamQuality } from './protocol';
+import { readSoundwave } from '@soundwave/core/storage/soundwaveFile';
+import { online } from '@soundwave/client/client';
+import type { SharedSong, StreamQuality } from '@soundwave/core/net/protocol';
 import { cachedIds, cachedSong, dropSong, keepSong } from './streamCache';
 import { makeCopies } from './streamQuality';
 

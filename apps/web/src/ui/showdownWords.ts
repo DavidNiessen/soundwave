@@ -1,6 +1,6 @@
 /** What a Showdown's lobby says about the set: what each song does to the field, and the whole of it in a line. */
-import type { ResultLine } from '../net/protocol';
-import { survivors } from '../net/showdown';
+import type { ResultLine } from '@soundwave/core/net/protocol';
+import { survivors } from '@soundwave/core/net/showdown';
 
 /** How many players a song sends out, of `players` who begin the set. */
 const outAfter = (players: number, i: number, songs: number) =>

@@ -7,12 +7,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import type { AnalysisResult } from '../../src/analysis/types';
-import { generateAll } from '../../src/chart/generator';
-import { PARTS } from '../../src/chart/types';
+import type { AnalysisResult } from '@soundwave/analysis/types';
+import { generateAll } from '@soundwave/analysis/chart/generator';
+import { PARTS } from '@soundwave/core/chart/types';
 
 it('expert note times', () => {
-  const dir = join(process.cwd(), 'local-audio');
+  const dir = join(import.meta.dirname, '../..', 'local-audio');
   const out: Record<string, Record<string, number[]>> = {};
   for (const song of (process.env.SONGS ?? 'my-song').split(',')) {
     const file = join(dir, `${song}.hybrid.json`);
