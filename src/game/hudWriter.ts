@@ -11,7 +11,12 @@ import type { Beat } from './showPulse';
 
 export interface HudRefs {
   score: HTMLElement;
-  multiplier: HTMLElement;
+  /** The multiplier's card, the fill that rises over it, and the flash of a step up. */
+  dial: HTMLElement;
+  dialFill: HTMLElement;
+  dialFlash: HTMLElement;
+  /** Its number, once on the card and once on the fill. */
+  multipliers: HTMLElement[];
   /** The five stars' container; each child is one star. */
   stars: HTMLElement;
   /** The song's timeline (takes --song-p and --segments) and the time left beside it. */
@@ -54,6 +59,7 @@ export class HudWriter {
   private cache = {
     score: -1,
     mult: -1,
+    level: -1,
     streak: -1,
     od: -1,
     stars: -1,
@@ -163,15 +169,23 @@ export class HudWriter {
     }
     const mult = s.multiplier;
     if (mult !== c.mult) {
-      this.hud.multiplier.textContent = `${mult}x`;
-      // The dial's colour follows the streak's own step; overdrive recolours it (see .hud.overdrive).
-      this.hud.multiplier.dataset.level = String(multiplierFor(s.streak));
+      for (const el of this.hud.multipliers) el.textContent = String(mult);
     }
+    const level = multiplierFor(s.streak);
     if (s.streak !== c.streak) {
-      // The ticks under the multiplier: how far the streak is toward the next multiplier step (full at the top one).
-      const top = multiplierFor(s.streak) >= MAX_MULTIPLIER;
+      // The multiplier's card fills as the streak nears the next step (and stays full at the top one).
+      const top = level >= MAX_MULTIPLIER;
+      // At a step it starts over at once, under the flash, instead of draining.
+      this.hud.dialFill.style.transition = c.level === -1 || level > c.level ? 'none' : '';
       this.hud.root.style.setProperty('--streak-p', top ? '1' : ((s.streak % STREAK_PER_MULTIPLIER) / STREAK_PER_MULTIPLIER).toFixed(2));
       this.hud.streak.textContent = String(s.streak);
+      if (level !== c.level) {
+        this.hud.dial.dataset.level = String(level);
+        if (c.level !== -1 && !reducedMotion()) {
+          if (level > c.level) dialUp(this.hud, !top);
+          else dialDown(this.hud.dial);
+        }
+      }
     }
     const od = Math.round(s.overdrive * 100);
     this.drawMeter(s.overdrive, t);
@@ -196,7 +210,7 @@ export class HudWriter {
     const left = Math.max(0, Math.ceil(this.chart.duration - Math.max(0, t)));
     if (left !== c.left) this.hud.remaining.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     this.updateBreak(t, beat, countdown);
-    Object.assign(c, { score, mult, streak: s.streak, od, stars, starP, odActive: s.overdriveActive, songP, left });
+    Object.assign(c, { score, mult, level, streak: s.streak, od, stars, starP, odActive: s.overdriveActive, songP, left });
   }
 
   /**
@@ -267,6 +281,26 @@ export function timelineShape(chart: Chart, length = chart.duration): string | n
 export function reducedMotion(): boolean {
   const m = document.documentElement.dataset.motion;
   return m === 'reduced' || (m !== 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+/** The multiplier went up: its number pops, and the full card fades to show the next one, empty. */
+function dialUp(hud: HudRefs, flash: boolean) {
+  for (const el of hud.multipliers) {
+    el.parentElement!.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], {
+      duration: 220,
+      easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    });
+  }
+  if (flash) hud.dialFlash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
+}
+
+/** The streak broke and took the multiplier with it: the card dips once (on top of where it is placed). */
+function dialDown(dial: HTMLElement) {
+  dial.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(0.35rem)', offset: 0.35 }, { transform: 'translateY(0)' }], {
+    duration: 260,
+    easing: 'ease-out',
+    composite: 'add',
+  });
 }
 
 /**

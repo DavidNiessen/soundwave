@@ -86,11 +86,13 @@ export function PlayHud({ title, cover, coverUrl, position, total, chart, settin
       </div>
 
       <div className={`hud-deck ${showdown ? 'showdown' : ''}`}>
-        <div className="hud-dial">
-          <span className="hud-mult" data-hud="mult" data-level="1">
-            1x
+        <div className="hud-dial" data-hud="dial" data-level="1">
+          <Multiplier />
+          {/* The same number again on the violet that rises over the card, in the ink that reads there. */}
+          <span className="hud-dial-fill" data-hud="dial-fill" aria-hidden>
+            <Multiplier />
           </span>
-          <span className="hud-ticks" aria-hidden />
+          <span className="hud-dial-flash" data-hud="dial-flash" aria-hidden />
           {/* A Showdown hit's Drain halves the multiplier while it lasts. */}
           <span className="hud-hold" aria-hidden>
             <Lock strokeWidth={ICON_STROKE} />
@@ -155,13 +157,25 @@ export function PlayHud({ title, cover, coverUrl, position, total, chart, settin
   );
 }
 
+function Multiplier() {
+  return (
+    <span className="hud-mult">
+      <b data-hud="mult">1</b>
+      <i>x</i>
+    </span>
+  );
+}
+
 /** The parts of a HUD (see PlayHud) the controller writes to. */
 export function hudRefs(root: HTMLElement): HudRefs {
   const q = (s: string) => root.querySelector<HTMLElement>(s)!;
   return {
     root,
     score: q('[data-hud=score]'),
-    multiplier: q('[data-hud=mult]'),
+    dial: q('[data-hud=dial]'),
+    dialFill: q('[data-hud=dial-fill]'),
+    dialFlash: q('[data-hud=dial-flash]'),
+    multipliers: [...root.querySelectorAll<HTMLElement>('[data-hud=mult]')],
     stars: q('[data-hud=stars]'),
     timeline: q('[data-hud=timeline]'),
     remaining: q('[data-hud=remaining]'),

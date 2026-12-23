@@ -181,24 +181,37 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
 
   if (f.deck) {
     const d = f.deck;
-    // The multiplier on the deck's foot, with ten ticks that fill toward its next step.
+    // The multiplier on the deck's foot: a card that fills from below toward its next step, its
+    // number in the ink that reads on each half (at the top step in overdrive it stays blue).
     const mw = 124 * u;
     const mh = 94 * u;
     const mx = d.x - mw / 2;
     const my = height - mh - 18 * u;
-    roundRect(ctx, mx, my, mw, mh, 21 * u);
-    ctx.fillStyle = f.overdriveActive ? OD : PANEL;
-    ctx.fill();
-    font(ctx, 50 * u);
-    ctx.fillStyle = f.overdriveActive ? '#ffffff' : DARK;
-    ctx.textAlign = 'center';
-    ctx.fillText(`${f.multiplier}x`, d.x, my + 56 * u);
-    const tick = (mw - 24 * u) / 10;
-    const lit = f.streakP * 10;
-    for (let i = 0; i < 10; i++) {
-      const on = i + 0.5 < lit;
-      ctx.fillStyle = f.overdriveActive ? (on ? '#ffffff' : 'rgba(255, 255, 255, 0.32)') : on ? LIT : '#ddd8ea';
-      ctx.fillRect(mx + 12 * u + i * tick, my + mh - 22 * u, tick - 3.5 * u, 8.5 * u);
+    const card = (paper: string, ink: string) => {
+      roundRect(ctx, mx, my, mw, mh, 21 * u);
+      ctx.fillStyle = paper;
+      ctx.fill();
+      ctx.fillStyle = ink;
+      const digits = String(f.multiplier);
+      font(ctx, 66 * u);
+      const dw = ctx.measureText(digits).width;
+      font(ctx, 33 * u);
+      const left = d.x - (dw + 2 * u + ctx.measureText('x').width) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillText('x', left + dw + 2 * u, my + 70 * u);
+      font(ctx, 66 * u);
+      ctx.fillText(digits, left, my + 70 * u);
+    };
+    if (f.overdriveActive) card(OD, '#ffffff');
+    else card(PANEL, DARK);
+    if (f.streakP > 0 && !(f.overdriveActive && f.streakP >= 1)) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(mx, my + mh * (1 - f.streakP), mw, mh * f.streakP);
+      ctx.clip();
+      if (f.overdriveActive) card('#ffffff', '#1c5fd6');
+      else card('#6b3ff2', '#ffffff');
+      ctx.restore();
     }
 
     // How the last note went: a tag beside the strike line.
