@@ -46,6 +46,7 @@ keyring = { version = "3.6", features = ["apple-native", "windows-native"] }
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "copy-dylibs", "api-31", "coreml"] }
 
 # The Windows webview's own settings (browser shortcuts off in release builds: see lib.rs).
+# windows-core has to be the version webview2-com is built on.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
