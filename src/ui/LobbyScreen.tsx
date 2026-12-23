@@ -18,6 +18,7 @@ import { PageHead } from './PageHead';
 import { useLean } from './useLean';
 import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
+import { posterTitle } from './posterTitle';
 import { keysOf } from '../input/bindings';
 
 interface Props {
@@ -150,7 +151,7 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
                 <span className="num-tag" aria-hidden>
                   {i + 1}
                 </span>
-                <span className="lobby-song">{s.title}</span>
+                <span className="lobby-song">{posterTitle(s.title, s.artist)}</span>
                 {skipped && <span className="lobby-skip">skipped, no notes</span>}
               </li>
             );

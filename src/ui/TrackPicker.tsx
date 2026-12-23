@@ -19,6 +19,7 @@ import { usePreviewRows } from './usePreviewRows';
 import { keysOf } from '../input/bindings';
 import { confirmInput } from '../input/pads';
 import { Figure, Grooves } from './MatchArt';
+import { FitTitle } from './FitTitle';
 
 /** An audio file that was picked and read, but is not in the library yet. */
 export interface PickedSong {
@@ -322,7 +323,7 @@ function TrackCard({
       <div className="chart-pane-head">
         <Cover blob={song.cover} title={song.title} />
         <div>
-          <h2 className="pane-title">{song.title}</h2>
+          <FitTitle className="pane-title" title={song.title} artist={song.artist} min={0.55} />
           <p className="pane-note">
             {song.artist}
             {status?.edited ? `. ${status.edited} of your charts` : ''}

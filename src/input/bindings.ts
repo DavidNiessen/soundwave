@@ -98,12 +98,12 @@ export const COMMANDS: Command[] = [
     { id: 'home.settings', label: 'Settings', key: 'KeyS', pad: 'b9' },
     { id: 'home.add', label: 'Add songs', key: 'KeyA', pad: 'b3' },
     { id: 'home.new', label: 'New track', key: 'KeyN', pad: 'b3' },
-    { id: 'home.search', label: 'Search tracks', key: 'Slash' },
+    { id: 'home.search', label: 'Search tracks or replays', key: 'Slash' },
     { id: 'home.update', label: 'Update the game', key: 'KeyU' },
     { id: 'home.install', label: 'Get the app', key: 'KeyI' },
     // No controller button: the shoulder buttons reach the tab, and the Stage tab's New stage has this one.
     { id: 'home.together', label: 'Online tab', key: 'KeyT' },
-    { id: 'home.replayKeep', label: 'Keep a replay', key: 'KeyK' },
+    { id: 'home.replayKeep', label: 'Keep a replay', key: 'KeyK', pad: 'b8' },
     { id: 'home.replayExport', label: 'Export a replay’s video', key: 'KeyV', pad: 'b11' },
   ]),
   ...cmd('library', [
@@ -370,7 +370,7 @@ const SCREENS: ((c: Command) => boolean)[] = [
   (c) => always(c) || isIn(c, 'online'),
   (c) => always(c) || c.id === 'home.search' || c.id === 'home.new',
   (c) => (always(c) && c.id !== 'home.settings') || isIn(c, 'stages') || isIn(c, 'lists'),
-  (c) => always(c) || c.id.startsWith('home.replay') || isIn(c, 'lists'),
+  (c) => always(c) || c.id === 'home.search' || c.id.startsWith('home.replay') || isIn(c, 'lists'),
   (c) => isIn(c, 'library') || isIn(c, 'lists'),
   ...(['details', 'lobby', 'results', 'party', 'between', 'boards', 'admin', 'look', 'settings', 'song', 'replay', 'editor'] as const).map(
     (a) => (c: Command) => isIn(c, a),

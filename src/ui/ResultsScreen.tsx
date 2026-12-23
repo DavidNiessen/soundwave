@@ -15,6 +15,8 @@ import { PART_ICON, PART_LABEL, Stars } from './icons';
 import { Seg } from './Seg';
 import { keysOf } from '../input/bindings';
 import { useStageCovered } from './useStageCovered';
+import { FitTitle } from './FitTitle';
+import { posterTitle } from './posterTitle';
 
 /** One song of a set once it has been played (or skipped). */
 export interface SetResult {
@@ -187,7 +189,7 @@ export function ResultsScreen({
               {isGold(r.stars) && <b className="gold">Gold stars</b>}
               {r.fullCombo && <b className="gold">Full combo</b>}
             </p>
-            <h1 className="results-title">{song.title}</h1>
+            <FitTitle as="h1" className="results-title" title={song.title} artist={song.artist} />
             <p className="results-artist">{song.artist}</p>
             <div className="results-score num" role="img" aria-label={`Score ${r.score.toLocaleString()}`}>
               {score.value.toLocaleString()}
@@ -225,7 +227,7 @@ export function ResultsScreen({
                 // Out of controller navigation: Square (or P, or 1 to 4) changes it, so the buttons
                 // never hold the focus that confirm and the action bar need.
                 <div data-nav-skip>
-                  <p className="results-ask">Next up: {next.title}. Your part:</p>
+                  <p className="results-ask">Next up: {posterTitle(next.title, next.artist)}. Your part:</p>
                   <Seg
                     label="Part for the next song"
                     value={nextPart!}

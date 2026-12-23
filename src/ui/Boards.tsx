@@ -26,6 +26,8 @@ import { EmptyPoster, Grooves, tintStyle, useTint } from './MatchArt';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL } from './icons';
 import { PageHead } from './PageHead';
 import { Seg } from './Seg';
+import { FitTitle } from './FitTitle';
+import { posterTitle } from './posterTitle';
 
 interface Props {
   library: SongMeta[];
@@ -205,7 +207,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
                 >
                   <Cover blob={x.cover} title={x.title} />
                   <span className="two">
-                    <span className="two-title">{x.title}</span>
+                    <span className="two-title">{posterTitle(x.title, x.artist)}</span>
                     <span className="two-sub">{x.artist || 'Unknown artist'}</span>
                   </span>
                 </button>
@@ -219,7 +221,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
               <Cover blob={song.cover} title={song.title} key={song.id} />
               <span className="lb-words">
                 <span className="lb-artist">{song.artist || 'Unknown artist'}</span>
-                <h2 className={`lb-title ${song.title.length > 18 ? 'long' : ''}`}>{song.title}</h2>
+                <FitTitle className="lb-title" title={song.title} artist={song.artist} />
               </span>
             </header>
             <div className="lb-segs">

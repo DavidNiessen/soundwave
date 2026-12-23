@@ -59,6 +59,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { isTextField } from '../input/inputMode';
 import { ON_OFF, type Row } from './SettingsScreen';
 import { Seg } from './Seg';
+import { FitTitle } from './FitTitle';
 
 interface Options {
   stages: StageSettings;
@@ -553,7 +554,7 @@ export function useStageBrowser({ stages, settings, on, onChange }: Options): {
           <section className="stage-frame" ref={frame} aria-label="Highlighted stage">
             <div className="stage-frame-text">
               <div className="grow">
-                <h3 className="stage-frame-name">{shown.name}</h3>
+                <FitTitle as="h3" className="stage-frame-name" title={shown.name} />
                 <p>{shown.id === stages.active ? 'In use' : stageInfo(shown)}</p>
               </div>
               <button type="button" className="btn big white" data-action="edit" data-nav-skip onClick={() => customize(shown)}>

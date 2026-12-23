@@ -13,6 +13,7 @@ import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import type { SongStatus } from './LibraryScreen';
 import { Figure, Grooves } from './MatchArt';
+import { FitTitle } from './FitTitle';
 
 /** A file on its way into the library. */
 export interface Adding {
@@ -167,7 +168,7 @@ export function AddSongs({
             <Grooves />
             <Figure who="bass" />
             <div className="tile-text">
-              <h2 className="tile-title">{title}</h2>
+              <FitTitle className="tile-title" title={title} />
               <p className="tile-cap">{caption}</p>
             </div>
             <div className="add-foot">

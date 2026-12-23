@@ -24,6 +24,7 @@ import { OnlineSidebar } from './OnlineSidebar';
 import { MODES } from './PartyScreen';
 import { download, InviteCard } from './ServerAdmin';
 import { KnownServers, leaveDraft, takeWayIn, WayFields, WayInField, WayScene, type WayDraft } from './WayIn';
+import { FitTitle } from './FitTitle';
 
 /** A role as players read it: the server's owner is its admin. */
 const ROLE_LABEL: Record<Role, string> = { owner: 'Admin', moderator: 'Moderator', player: 'Player' };
@@ -473,7 +474,7 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                 <Grooves />
                 <Figure who={part} />
                 <div className="tile-text">
-                  <h2 className="tile-title">{s.account!.name}</h2>
+                  <FitTitle className="tile-title" title={s.account!.name} />
                   <p className="tile-cap">
                     {s.status === 'online'
                       ? `${mod ? `${ROLE_LABEL[s.account!.role]} of` : 'Signed in to'} ${s.info?.name ?? s.server}`

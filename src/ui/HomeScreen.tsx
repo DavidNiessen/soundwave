@@ -247,6 +247,15 @@ export function HomeScreen({
     ...(onExit && !stage.editing ? [{ id: 'exit', label: 'Exit', icon: Power, kbd: 'Escape', run: onExit }] : []),
   ];
 
+  /** The search over the list, on Edit and Replays. */
+  const find: Action = {
+    id: 'search',
+    label: 'Search',
+    icon: Search,
+    ...keysOf('home.search'),
+    run: () => document.querySelector<HTMLInputElement>('.track-picker input[type=search]')?.focus(),
+  };
+
   useActions(
     [
       ...(tab === 'stage'
@@ -267,6 +276,7 @@ export function HomeScreen({
             : tab === 'replays'
               ? replays.length
                 ? [
+                    find,
                     {
                       id: 'replay-options',
                       label: 'Options',
@@ -279,6 +289,8 @@ export function HomeScreen({
                       label: 'Export video',
                       icon: Film,
                       ...keysOf('home.replayExport'),
+                      // Its button, and Keep's and Delete's, stand on the poster in view.
+                      bar: false,
                       run: () => replayCommands.current?.exportVideo(),
                     },
                     {
@@ -286,6 +298,7 @@ export function HomeScreen({
                       label: 'Keep',
                       icon: Pin,
                       ...keysOf('home.replayKeep'),
+                      bar: false,
                       run: () => replayCommands.current?.keep(),
                     },
                     {
@@ -299,13 +312,7 @@ export function HomeScreen({
                   ]
                 : []
               : [
-                  {
-                    id: 'search',
-                    label: 'Search',
-                    icon: Search,
-                    ...keysOf('home.search'),
-                    run: () => document.querySelector<HTMLInputElement>('.track-picker input[type=search]')?.focus(),
-                  },
+                  find,
                   {
                     id: 'new',
                     label: 'New track',

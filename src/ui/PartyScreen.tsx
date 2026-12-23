@@ -79,6 +79,7 @@ import { Seg } from './Seg';
 import { copyLink } from './ServerAdmin';
 import { useStageCovered } from './useStageCovered';
 import { dropDraft, KnownServers, readDraft, takeWayIn, WayFields, WayInField, WayScene } from './WayIn';
+import { posterTitle } from './posterTitle';
 
 interface Props {
   /** The player's library, by song id. */
@@ -2359,7 +2360,7 @@ function SetTable({
           const top = Math.max(0, ...lines.map((l) => l.result?.score ?? 0));
           return (
             <tr key={song.id}>
-              <th scope="row">{library.get(song.id)?.title ?? song.title}</th>
+              <th scope="row">{posterTitle(library.get(song.id)?.title ?? song.title, song.artist)}</th>
               {cols.map((c) => {
                 const score = lines.find((l) => l.id === c.id)?.result?.score;
                 return (

@@ -12,6 +12,7 @@ import { keysOf } from '../input/bindings';
 import { EscHint, Hint, useHints } from './actions';
 import { DIFFICULTY_LABEL, PART_LABEL, starsLabel } from './icons';
 import { analysisLabel, StatusPill, type SongStatus } from './LibraryScreen';
+import { FitTitle } from './FitTitle';
 
 interface Props {
   song: SongMeta;
@@ -103,9 +104,7 @@ export function SongSheet({
         </div>
         <div className="song-page-body">
           <section className="song-page-text">
-            <h2 className={`song-page-title ${song.title.length > 16 ? 'long' : ''} ${song.title.length > 40 ? 'longer' : ''}`}>
-              {song.title}
-            </h2>
+            <FitTitle className="song-page-title" title={song.title} artist={song.artist} min={0.4} />
             <p className="song-page-facts">{facts}</p>
             {(busy || status.state !== 'ready' || status.noNotes || !!status.edited) && (
               <div className="sheet-status">
