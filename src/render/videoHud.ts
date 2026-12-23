@@ -1,8 +1,8 @@
 /**
- * The HUD of a replay's video, drawn onto the video's canvas: the page's own HUD is made of
- * elements, which a recording of a canvas cannot take. It follows that HUD's look: the song with its
- * score and timeline at the top, the stars and the note streak at the lower left, the multiplier on the
- * deck, and the tag that says how each note went.
+ * Lays a replay's video together, and draws a HUD for it where the game's own cannot be pictured
+ * (see video/hudFilm): in a video recorded or made on screen, and where the browser will not.
+ * The drawn one follows that HUD's look: the song with its score and timeline at the top, the stars and
+ * the note streak at the lower left, the multiplier on the deck, and the tag that says how each note went.
  */
 
 export interface VideoHudFrame {
@@ -30,6 +30,7 @@ export interface VideoHudFrame {
   deck: { x: number; y: number; width: number } | null;
 }
 
+import type { HudPiece } from '../video/protocol';
 import type { GameSession } from '../game/GameSession';
 import { MAX_MULTIPLIER, multiplierFor, STREAK_PER_MULTIPLIER } from '../game/scoring';
 
@@ -227,12 +228,19 @@ export function drawVideoHud(ctx: CanvasRenderingContext2D, width: number, heigh
     ctx.textAlign = 'left';
   }
 
-  // The game's name in a corner, quietly.
+  ctx.restore();
+}
+
+/** The game's name in a corner, quietly. */
+function drawName(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const u = Math.min(width, height) / 1080;
+  ctx.save();
+  ctx.textBaseline = 'alphabetic';
   font(ctx, 22 * u);
   ctx.globalAlpha = 0.75;
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'right';
-  ctx.fillText('SOUNDWAVE', width - 28 * u, portrait ? height - 28 * u : 44 * u);
+  ctx.fillText('SOUNDWAVE', width - 28 * u, height > width ? height - 28 * u : 44 * u);
   ctx.globalAlpha = 1;
   ctx.restore();
 }
@@ -311,7 +319,8 @@ export function composeVideoFrame(
   height: number,
   stage: CanvasImageSource | null,
   highway: CanvasImageSource,
-  hud: VideoHudFrame | null,
+  /** The game's own HUD, in pieces (see video/hudFilm), or where that cannot be had, what a drawn one shows. */
+  hud: VideoHudFrame | HudPiece[] | null,
   /** How much of the highway shows (it leaves during an interlude). */
   highwayAlpha = 1,
 ) {
@@ -319,5 +328,9 @@ export function composeVideoFrame(
   g.globalAlpha = highwayAlpha;
   g.drawImage(highway, 0, 0, width, height);
   g.globalAlpha = 1;
-  if (hud) drawVideoHud(g as CanvasRenderingContext2D, width, height, hud);
+  if (!hud) return;
+  if (Array.isArray(hud)) {
+    for (const p of hud) g.drawImage(p.sheet, p.sx, p.sy, p.width, p.height, p.x, p.y, p.width, p.height);
+  } else drawVideoHud(g as CanvasRenderingContext2D, width, height, hud);
+  drawName(g as CanvasRenderingContext2D, width, height);
 }

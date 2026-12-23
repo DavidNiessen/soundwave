@@ -831,7 +831,8 @@ export class Highway {
     this.padLight = new Float32Array(this.lanes);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(2, this.view().dpr));
+    // A screen gets no more than 2; a video asks for just what it needs.
+    this.renderer.setPixelRatio(this.layout ? this.view().dpr : Math.min(2, this.view().dpr));
     this.renderer.setClearColor(0x000000, 0);
 
     this.scene.add(this.root);

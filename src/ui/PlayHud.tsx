@@ -1,6 +1,6 @@
 import { Lock, Pause, Zap } from 'lucide-react';
 import type { Chart } from '../chart/types';
-import type { HudRefs } from '../game/PlayController';
+import type { HudRefs } from '../game/hudWriter';
 import { keyLabel, type Settings } from '../game/settings';
 import { PadGlyph } from '../input/glyphs';
 import { useInputMode } from '../input/inputMode';
@@ -14,6 +14,8 @@ interface Props {
   title: string;
   /** The song's artwork, while it is at hand. */
   cover?: Blob;
+  /** The artwork as an address instead (a video's HUD holds it as text). */
+  coverUrl?: string;
   /** Position in the set, from 1, and how many songs the set has. */
   position: number;
   total: number;
@@ -33,7 +35,7 @@ interface Props {
  * deck's foot, where the eyes already are, the tag for each note and the break countdown. The controller fills it in (see
  * `hudRefs`); React only lays it out.
  */
-export function PlayHud({ title, cover, position, total, chart, settings, onPause, replay = false, showdown }: Props) {
+export function PlayHud({ title, cover, coverUrl, position, total, chart, settings, onPause, replay = false, showdown }: Props) {
   const mode = useInputMode();
   const style = useGlyphStyle(settings.glyphs);
   const keys = chart.lanes === 5 ? settings.keys5 : settings.keys4;
@@ -53,7 +55,7 @@ export function PlayHud({ title, cover, position, total, chart, settings, onPaus
 
       <div className="hud-bar">
         <div className="hud-bar-row">
-          <Cover blob={cover} title={title} />
+          {coverUrl ? <img className="cover" src={coverUrl} alt="" /> : <Cover blob={cover} title={title} />}
           <span className="hud-song">
             <span className="hud-title">{title}</span>
             <span className="hud-part">

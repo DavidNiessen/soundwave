@@ -5,6 +5,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { inDesktopApp } from '../game/displayMode';
+import { PatchedFile } from '../game/videoRender';
 import { BACKUP_EXT, BACKUP_MIME } from './backup';
 import { SOUNDWAVE_EXT, SOUNDWAVE_MIME } from './soundwaveFile';
 
@@ -21,9 +22,12 @@ const TYPES: Record<SaveKind, { description: string; mime: string; ext: string }
 /** How much is handed to the desktop app in one message. */
 const PIECE = 8 * 1024 * 1024;
 
-/** A file being saved where the player chose: written in order, then finished or abandoned. */
+/** A file being saved where the player chose: written, then finished or abandoned. */
 export interface SaveTarget {
+  /** Adds to the end of what has been written this way. */
   write(data: Blob): Promise<void>;
+  /** Writes at a place in the file, for one made piece by piece whose maker goes back over it (a video). */
+  writeAt(at: number, data: Uint8Array<ArrayBuffer>): Promise<void>;
   /** Finishes the file. */
   close(): Promise<void>;
   /** Gives up part way: an unfinished file is removed where that is possible. */
@@ -46,6 +50,7 @@ export async function chooseSaveTarget(name: string, kind: SaveKind): Promise<Sa
           await invoke('save_file_write', bytes, { headers: { 'x-save-id': String(id) } });
         }
       },
+      writeAt: (at, data) => invoke('save_file_write', data, { headers: { 'x-save-id': String(id), 'x-save-at': String(at) } }),
       close: () => invoke('save_file_end', { id, keep: true }).then(() => {}),
       abort: () => invoke('save_file_end', { id, keep: false }).then(() => {}),
     };
@@ -67,16 +72,24 @@ export async function chooseSaveTarget(name: string, kind: SaveKind): Promise<Sa
       throw e;
     }
     const out = await handle.createWritable();
-    return { write: (data) => out.write(data), close: () => out.close(), abort: () => out.abort() };
+    return {
+      write: (data) => out.write(data),
+      writeAt: (position, data) => out.write({ type: 'write', position, data }),
+      close: () => out.close(),
+      abort: () => out.abort(),
+    };
   }
   // Browsers without a save dialog download it once it is complete.
-  const parts: Blob[] = [];
+  let file = new PatchedFile();
   return {
     async write(data) {
-      parts.push(data);
+      file.write(file.size, data);
+    },
+    async writeAt(at, data) {
+      file.write(at, data);
     },
     async close() {
-      const url = URL.createObjectURL(new Blob(parts, { type: t.mime }));
+      const url = URL.createObjectURL(file.blob(t.mime));
       const a = document.createElement('a');
       a.href = url;
       a.download = name;
@@ -86,7 +99,7 @@ export async function chooseSaveTarget(name: string, kind: SaveKind): Promise<Sa
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     },
     async abort() {
-      parts.length = 0;
+      file = new PatchedFile();
     },
   };
 }

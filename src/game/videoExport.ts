@@ -8,7 +8,8 @@
  * (Chromium, Safari, the desktop app), WebM otherwise (Firefox).
  */
 
-export type VideoQuality = '720p' | '1080p' | '1440p';
+/** How good a video is, by its size: each has its own frame rate (`QUALITY_FPS`). */
+export type VideoQuality = '720p' | '1080p' | '2160p';
 export type VideoLayout = 'landscape' | 'portrait';
 
 export interface VideoExportSettings {
@@ -19,6 +20,7 @@ export interface VideoExportSettings {
   /** The song itself in the video (off: no sound). */
   music: boolean;
   quality: VideoQuality;
+  /** Goes with the quality. */
   fps: 30 | 60;
   /** Wide (16:9), or upright (9:16) for phones and short videos. */
   layout: VideoLayout;
@@ -33,19 +35,23 @@ export const DEFAULT_VIDEO_EXPORT: VideoExportSettings = {
   layout: 'landscape',
 };
 
-const QUALITIES: VideoQuality[] = ['720p', '1080p', '1440p'];
-const SHORT_SIDE: Record<VideoQuality, number> = { '720p': 720, '1080p': 1080, '1440p': 1440 };
+export const QUALITY_FPS: Record<VideoQuality, 30 | 60> = { '720p': 30, '1080p': 60, '2160p': 60 };
+const SHORT_SIDE: Record<VideoQuality, number> = { '720p': 720, '1080p': 1080, '2160p': 2160 };
+/** Sizes earlier versions offered, and what stands for each now. */
+const RENAMED: Record<string, VideoQuality> = { '1440p': '2160p' };
 
 /** Export settings stored by any version: missing or unknown values take the defaults. */
 export function normalizeVideoExport(raw: unknown): VideoExportSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof VideoExportSettings, unknown>>;
   const d = DEFAULT_VIDEO_EXPORT;
+  const asked = RENAMED[r.quality as string] ?? r.quality;
+  const quality = Object.hasOwn(QUALITY_FPS, asked as string) ? (asked as VideoQuality) : d.quality;
   return {
     hud: typeof r.hud === 'boolean' ? r.hud : d.hud,
     stage: typeof r.stage === 'boolean' ? r.stage : d.stage,
     music: typeof r.music === 'boolean' ? r.music : d.music,
-    quality: QUALITIES.includes(r.quality as VideoQuality) ? (r.quality as VideoQuality) : d.quality,
-    fps: r.fps === 30 || r.fps === 60 ? r.fps : d.fps,
+    quality,
+    fps: QUALITY_FPS[quality],
     layout: r.layout === 'portrait' ? 'portrait' : 'landscape',
   };
 }
@@ -57,10 +63,35 @@ export function videoSize(s: Pick<VideoExportSettings, 'quality' | 'layout'>): {
   return s.layout === 'portrait' ? { width: short, height: long } : { width: long, height: short };
 }
 
+/**
+ * The screen a video is laid out as, in CSS pixels, whatever its quality: the same picture at every
+ * size, only sharper. An upright one is laid out narrower, so its HUD can be read on a phone.
+ */
+export function videoScreen(layout: VideoLayout): { width: number; height: number } {
+  return layout === 'portrait' ? { width: 720, height: 1280 } : { width: 1920, height: 1080 };
+}
+
+/**
+ * How many pixels of the highway are drawn for each of the video's own, on a side: more than it has,
+ * laid down smaller, so fine lines neither crawl nor break up. 4K has plenty already. (The stage is
+ * drawn at the video's own size: it smooths its edges itself, and more would take half as long again.)
+ */
+export const highwaySharpness = (quality: VideoQuality) => (quality === '2160p' ? 1 : 2);
+
 /** Bits per second for the picture: enough for a busy stage at each size and frame rate. */
 export function videoBitrate(s: Pick<VideoExportSettings, 'quality' | 'fps'>): number {
-  const base = { '720p': 6_000_000, '1080p': 12_000_000, '1440p': 20_000_000 }[s.quality];
+  const base = { '720p': 8_000_000, '1080p': 16_000_000, '2160p': 50_000_000 }[s.quality];
   return s.fps === 60 ? Math.round(base * 1.5) : base;
+}
+
+/** About how large a video of this length comes out, bytes. */
+export const videoBytes = (s: VideoExportSettings, seconds: number) => ((videoBitrate(s) + (s.music ? AUDIO_BITRATE : 0)) / 8) * seconds;
+export const AUDIO_BITRATE = 192_000;
+
+/** A stretch of a replay, in song time (seconds). */
+export interface VideoClip {
+  from: number;
+  to: number;
 }
 
 export interface VideoFormat {
@@ -131,7 +162,7 @@ export class VideoRecorder {
     this.recorder = new MediaRecorder(this.stream, {
       mimeType: format.mime,
       videoBitsPerSecond: bitrate,
-      ...(audio ? { audioBitsPerSecond: 192_000 } : {}),
+      ...(audio ? { audioBitsPerSecond: AUDIO_BITRATE } : {}),
     });
     this.recorder.ondataavailable = (e) => {
       if (e.data.size) this.chunks.push(e.data);

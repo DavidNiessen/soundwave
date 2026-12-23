@@ -1,255 +1,21 @@
-import { ArrowLeft, CircleDot, Clapperboard, Film, X } from 'lucide-react';
+import { ArrowLeft, CircleDot, Clapperboard, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getEngine } from '../audio/engine';
 import type { Chart } from '../chart/types';
 import { PlayController, REPLAY_START } from '../game/PlayController';
+import { VIDEO_GRAPHICS } from '../game/graphics';
 import type { ReplayInputs } from '../game/replay';
 import type { Settings } from '../game/settings';
 import { videoBitrate, VideoRecorder, videoSize, type VideoExportSettings } from '../game/videoExport';
 import { composeVideoFrame, videoHudFrame } from '../render/videoHud';
-import { planVideo, songSamples, startFrameEncoder, type FrameEncoder, type VideoPlan } from '../game/videoRender';
+import { songSamples, startFrameEncoder, type FrameEncoder, type VideoPlan } from '../game/videoRender';
 import type { SaveTarget } from '../storage/share';
 import type { ReplayMeta } from '../storage/replays';
-import { keysOf } from '../input/bindings';
 import { backInput } from '../input/pads';
-import type { VenueId } from '../render/venues/catalog';
 import { Hint, useActions, useHints } from './actions';
-import { Cover } from './Cover';
-import { Dialog } from './Dialog';
-import { Seg } from './Seg';
-import { VenuePicture } from './VenuePicture';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL } from './icons';
 import { hudRefs, PlayHud } from './PlayHud';
 import { clock } from './ReplayScreen';
-
-/** One choice of the export settings: its options, side by side. */
-interface Choice<T> {
-  id: keyof VideoExportSettings;
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  set(v: T): void;
-  disabled?: boolean;
-}
-
-function ChoiceRow<T extends string | number | boolean>({ choice }: { choice: Choice<T> }) {
-  return (
-    <div className="export-row">
-      <span className="export-label">{choice.label}</span>
-      <Seg
-        label={choice.label}
-        value={String(choice.value)}
-        options={choice.options.map((o) => ({ value: String(o.value), label: o.label, disabled: choice.disabled }))}
-        onPick={(v) => {
-          const picked = choice.options.find((o) => String(o.value) === v);
-          if (picked) choice.set(picked.value);
-        }}
-      />
-    </div>
-  );
-}
-
-/** Where a few notes stand on the drawn highway: their lane, and how far down it they have come (0 to 1). */
-const SKETCH_NOTES = [
-  [0, 0.94],
-  [2, 0.8],
-  [3, 0.64],
-  [1, 0.5],
-  [4, 0.4],
-  [2, 0.3],
-  [3, 0.2],
-  [1, 0.13],
-] as const;
-
-/**
- * What the video will hold, drawn small: its shape, and the stage, the highway and the HUD as they
- * are switched on. A drawing and not a frame of the run, which would first have to load its song.
- */
-function VideoSketch({
-  replay,
-  cover,
-  settings: s,
-  venue,
-}: {
-  replay: ReplayMeta;
-  cover: Blob | undefined;
-  settings: VideoExportSettings;
-  venue: VenueId | null;
-}) {
-  // The highway narrows into the distance: half its width at each depth, around the middle.
-  const half = (d: number) => 5 + 20 * d ** 1.7;
-  const y = (d: number) => 38 + 62 * d ** 1.7;
-  const lane = (l: number, d: number) => 50 + ((l - 2.5) / 2.5) * half(d);
-  return (
-    <div className={`video-sketch ${s.layout}`} aria-hidden>
-      {s.stage && venue && <VenuePicture venue={venue} />}
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-        <path className="road" d={`M${lane(0, 0)} ${y(0)}L${lane(5, 0)} ${y(0)}L${lane(5, 1)} ${y(1)}L${lane(0, 1)} ${y(1)}z`} />
-        {[0, 1, 2, 3, 4, 5].map((l) => (
-          <path key={l} className={l % 5 ? 'line' : 'edge'} d={`M${lane(l, 0)} ${y(0)}L${lane(l, 1)} ${y(1)}`} />
-        ))}
-        <path className="strike" d={`M${lane(0, 0.74)} ${y(0.74)}L${lane(5, 0.74)} ${y(0.74)}`} />
-        {SKETCH_NOTES.map(([l, d]) => (
-          <ellipse
-            key={`${l}-${d}`}
-            cx={lane(l + 0.5, d)}
-            cy={y(d)}
-            rx={half(d) * 0.15}
-            ry={half(d) * (s.layout === 'portrait' ? 0.04 : 0.11)}
-            style={{ fill: `var(--lane-${l})` }}
-          />
-        ))}
-      </svg>
-      {s.hud && (
-        <span className="sketch-hud">
-          <Cover blob={cover} title={replay.title} />
-          <span className="sketch-title">{replay.title}</span>
-          <b>{replay.results.score.toLocaleString('en')}</b>
-        </span>
-      )}
-    </div>
-  );
-}
-
-interface DialogProps {
-  replay: ReplayMeta;
-  /** The song's artwork, while it is in the library, and the 3D stage in use (none: a stage of the player's own picture). */
-  cover?: Blob;
-  venue: VenueId | null;
-  player: Settings;
-  /** The song is no longer in the library: the video can have no music. */
-  silent: boolean;
-  settings: VideoExportSettings;
-  onChange(s: VideoExportSettings): void;
-  /** Starts the export; called straight from the press, so the save dialog may open. */
-  onStart(s: VideoExportSettings, plan: VideoPlan): void;
-  onClose(): void;
-}
-
-/**
- * How the video of a replay should look, before it is recorded: with or without the HUD, the stage
- * and the music, wide or upright, its size and frame rate. The choices are remembered.
- */
-export function ExportVideoDialog({ replay, cover, venue, player, silent, settings: s, onChange, onStart, onClose }: DialogProps) {
-  const music = s.music && !silent;
-  const hints = useHints(player);
-  // How this browser can make it: frame by frame where it can encode, else recorded as it plays.
-  const [plan, setPlan] = useState<VideoPlan | null | undefined>(undefined);
-  const key = `${music}|${s.quality}|${s.fps}|${s.layout}`;
-  useEffect(() => {
-    let live = true;
-    setPlan(undefined);
-    void planVideo(s, music).then((p) => live && setPlan(p));
-    return () => {
-      live = false;
-    };
-    // oxlint-disable-next-line react/exhaustive-deps -- `key` holds what the plan depends on
-  }, [key]);
-  const format = plan ? (plan.kind === 'live' ? plan.format : null) : null;
-  const set = (patch: Partial<VideoExportSettings>) => onChange({ ...s, ...patch });
-  const onOff = (on: string, off: string) => [
-    { value: true, label: on },
-    { value: false, label: off },
-  ];
-  const choices: Choice<string | number | boolean>[] = [
-    { id: 'hud', label: 'HUD', value: s.hud, options: onOff('On', 'Off'), set: (v) => set({ hud: v as boolean }) },
-    { id: 'stage', label: 'Stage', value: s.stage, options: onOff('On', 'Off'), set: (v) => set({ stage: v as boolean }) },
-    {
-      id: 'music',
-      label: 'Music',
-      value: music,
-      options: onOff('On', 'Off'),
-      set: (v) => set({ music: v as boolean }),
-      disabled: silent,
-    },
-    {
-      id: 'layout',
-      label: 'Shape',
-      value: s.layout,
-      options: [
-        { value: 'landscape', label: 'Wide 16:9' },
-        { value: 'portrait', label: 'Upright 9:16' },
-      ],
-      set: (v) => set({ layout: v as VideoExportSettings['layout'] }),
-    },
-    {
-      id: 'quality',
-      label: 'Quality',
-      value: s.quality,
-      options: [
-        { value: '720p', label: '720p' },
-        { value: '1080p', label: '1080p' },
-        { value: '1440p', label: '1440p' },
-      ],
-      set: (v) => set({ quality: v as VideoExportSettings['quality'] }),
-    },
-    {
-      id: 'fps',
-      label: 'Frame rate',
-      value: s.fps,
-      options: [
-        { value: 30, label: '30 fps' },
-        { value: 60, label: '60 fps' },
-      ],
-      set: (v) => set({ fps: v as 30 | 60 }),
-    },
-  ];
-  const { width, height } = videoSize(s);
-  const container = format?.ext === 'webm' ? 'WebM' : 'MP4';
-  const start = () => plan && onStart({ ...s, music }, plan);
-  return (
-    <Dialog
-      title="Export video"
-      variant="page"
-      className="video-page"
-      hints={hints}
-      closeLabel="Back"
-      onClose={onClose}
-      actions={[{ id: 'export', label: 'Export', icon: Film, ...keysOf('replay.export'), disabled: !plan, bar: false, run: () => start() }]}
-    >
-      <div className="panes">
-        <section className="pane video-look" aria-label="What the video shows">
-          <VideoSketch replay={replay} cover={cover} settings={s} venue={venue} />
-        </section>
-        <section className="pane video-choices" aria-label="How it is made" data-nav-group="export">
-          <div className="video-song">
-            <Cover blob={cover} title={replay.title} />
-            <span className="two">
-              <span className="two-title">{replay.title}</span>
-              <span className="two-sub">
-                {PART_LABEL[replay.part]}, {DIFFICULTY_LABEL[replay.difficulty]}. {Math.round(replay.results.accuracy * 100)}%
-              </span>
-            </span>
-          </div>
-          {choices.map((c) => (
-            <ChoiceRow key={c.id} choice={c} />
-          ))}
-          <div className="pane-gap" />
-          {plan === null ? (
-            <p className="error">This browser cannot export video. The desktop app, Chrome, Edge and Safari can.</p>
-          ) : (
-            <p className="video-size">
-              <span>
-                {width} by {height}
-              </span>
-              <span>{plan ? `${container}, ${clock(replay.duration)}` : 'Checking what this device can encode…'}</span>
-            </p>
-          )}
-          <button type="button" className="btn big primary" data-action="export" data-autofocus disabled={!plan} onClick={start}>
-            Export
-            <Hint {...keysOf('replay.export')} {...hints} />
-          </button>
-          <p className="pane-note">
-            {plan?.kind === 'live'
-              ? `This browser records the video as the replay plays, so it takes ${clock(replay.duration + 4)}. Keep the game in front until it is done.`
-              : 'It is made in the background. It waits while you play.'}
-            {silent && ' The song is no longer in your library, so the video has no music.'}
-          </p>
-        </section>
-      </div>
-    </Dialog>
-  );
-}
 
 interface ScreenProps {
   replay: ReplayMeta;
@@ -306,7 +72,8 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
       buffer,
       chart,
       // The video keeps the player's track speed; nothing of the song may rumble or wait on an offset.
-      { ...settingsRef.current, offsetMs: 0 },
+      // Made frame by frame, the stage is drawn at its best; recorded live, it has to keep up.
+      { ...settingsRef.current, offsetMs: 0, ...(frames ? { graphics: VIDEO_GRAPHICS } : {}) },
       hwRef.current!,
       hudRefs(hudRef.current!),
       video.stage ? stageRef.current! : undefined,
@@ -352,12 +119,11 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
     };
 
     let finished = false;
-    /** Writes the finished file where the player chose. */
-    const save = async (file: () => Promise<Blob>) => {
+    /** Finishes the file where the player chose. */
+    const save = async (file: () => Promise<void>) => {
       setStage('saving');
       try {
-        const blob = await file();
-        await target.write(blob);
+        await file();
         await target.close();
         if (live) setStage('saved');
       } catch (e) {
@@ -394,7 +160,13 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
         await document.fonts?.load(`700 32px "Bai Jamjuree"`).catch(() => undefined);
         await ctrl.ready;
         if (!live || finished) return;
-        encoder = await startFrameEncoder(out, plan, video, video.music ? { ...songSamples(buffer), leadIn: -REPLAY_START } : null);
+        encoder = await startFrameEncoder(
+          out,
+          plan,
+          video,
+          video.music ? { ...songSamples(buffer), leadIn: -REPLAY_START } : null,
+          (at, data) => target.writeAt(at, data.slice()),
+        );
         if (!live || finished) return void encoder.cancel();
         const clock0 = performance.now();
         const step = 1000 / video.fps;
@@ -462,7 +234,7 @@ export function VideoExportScreen({ replay, chart, inputs, buffer, settings, vid
         if (endAt && performance.now() >= endAt && !finished) {
           finished = true;
           ctrl.onFrame = null;
-          void save(() => recorder.stop());
+          void save(async () => target.write(await recorder.stop()));
         }
       };
       ctrl.onPhase = (p) => {

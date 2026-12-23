@@ -78,13 +78,14 @@ import { getMedia } from '../storage/stageMedia';
 import { cleanChart, newReplayId, type ReplayData, type ReplayMeta, type ReplayMode } from '../storage/replays';
 import { soundwaveFileName, isSoundwaveFile } from '../storage/soundwaveFile';
 import { chooseSaveTarget, saveSongFile, watchOpenedFiles, type SaveTarget } from '../storage/share';
-import { videoFileName, type VideoExportSettings } from '../game/videoExport';
+import { videoFileName, type VideoClip, type VideoExportSettings } from '../game/videoExport';
 import { songSamples, type VideoPlan } from '../game/videoRender';
-import { resolveGraphics } from '../game/graphics';
+import { resolveGraphics, VIDEO_GRAPHICS } from '../game/graphics';
 import { videoExports } from '../video/exports';
 import type { VideoJob } from '../video/protocol';
 import { stageLook, type StageDef } from '../game/stages';
-import { ExportVideoDialog, VideoExportScreen } from './VideoExport';
+import { ExportVideoDialog } from './ExportVideo';
+import { VideoExportScreen } from './VideoExport';
 import { readSongPackage, songFile, storeNewSong, storeSongPackage, updateSongMeta } from '../storage/songFile';
 import { ActionBar, EnterHint, EscHint, useActions, InputHints, useHints } from './actions';
 import { Dialog } from './Dialog';
@@ -966,6 +967,13 @@ export function App() {
   const watchedRuns = useRef(new Map<string, ReplayData>());
   /** The replay whose video is being set up (the export dialog is open). */
   const [exportAsk, setExportAsk] = useState<ReplayMeta | null>(null);
+  /** What a replay's video is made from, but for the song: enough to show it before it is made. */
+  const loadRun = useCallback(async (meta: ReplayMeta) => {
+    const data = watchedRuns.current.get(meta.id) ?? (await getReplayData(meta.id));
+    if (!data) throw new Error('This replay is no longer saved.');
+    const stage = settingsRef.current.stage;
+    return { chart: data.chart, inputs: data.inputs, backdrop: await videoBackdrop(findStage(stage, stage.active)) };
+  }, []);
   /** Loads a replay with its song, or silence where the song has left the library. */
   const loadReplay = async (meta: ReplayMeta) => {
     // A run watched from a server's board is not saved here: it is the one fetched to watch it.
@@ -979,21 +987,21 @@ export function App() {
    * Makes a replay's video. The save dialog comes first (a browser shows it only straight after a
    * press). Where videos can be made in the background, it joins the queue and the player carries on
    * where they were; elsewhere the replay is loaded behind the wipe and recorded in the foreground.
+   * Resolves once it is queued, or given up.
    */
-  const recordVideo = (meta: ReplayMeta, video: VideoExportSettings, plan: VideoPlan) => {
+  const recordVideo = (meta: ReplayMeta, video: VideoExportSettings, plan: VideoPlan, clip?: VideoClip): Promise<void> => {
     const fileName = videoFileName(
       meta.title,
       meta.artist,
-      `${PART_LABEL[meta.part]} ${DIFFICULTY_LABEL[meta.difficulty]}`,
+      `${PART_LABEL[meta.part]} ${DIFFICULTY_LABEL[meta.difficulty]}${clip ? ' clip' : ''}`,
       meta.date,
       plan.ext,
     );
     // Back to where the export was asked for: a replay starts over, the list stays as it was.
     const from = view;
-    void chooseSaveTarget(fileName, plan.ext === 'mp4' ? 'video-mp4' : 'video-webm')
+    return chooseSaveTarget(fileName, plan.ext === 'mp4' ? 'video-mp4' : 'video-webm')
       .then(async (target) => {
         if (!target) return;
-        setExportAsk(null);
         if (plan.kind === 'frames' && (await videoExports.available())) {
           try {
             const { data, buffer, silent } = await loadReplay(meta);
@@ -1010,9 +1018,11 @@ export function App() {
                 song: { channels: songSamples(buffer).channels.map((c) => c.slice()), sampleRate: buffer.sampleRate },
                 music: video.music && !silent,
                 trackSpeed: settings.trackSpeed,
-                graphics: resolveGraphics(settings.graphics),
+                graphics: VIDEO_GRAPHICS,
+                uiScale: settings.uiScale,
                 backdrop: await videoBackdrop(findStage(settings.stage, settings.stage.active)),
                 video,
+                clip,
                 plan,
               },
               target,
@@ -1024,6 +1034,7 @@ export function App() {
           }
           return;
         }
+        setExportAsk(null);
         menuPulse('launch');
         void wipeTo(async () => {
           const { data, buffer } = await loadReplay(meta);
@@ -1031,7 +1042,7 @@ export function App() {
           return { name: 'export', meta, data, buffer, video, plan, target, fileName, back, key: Date.now() };
         });
       })
-      .catch((e) => notify.error(`The video could not be saved: ${(e as Error).message}`));
+      .catch((e) => void notify.error(`The video could not be saved: ${(e as Error).message}`));
   };
   const replayActions = {
     watch: watchReplay,
@@ -2371,7 +2382,8 @@ export function App() {
             silent={!byId.has(exportAsk.songId)}
             settings={settings.videoExport}
             onChange={(v) => updateSettings({ ...settings, videoExport: v })}
-            onStart={(v, plan) => recordVideo(exportAsk, v, plan)}
+            load={loadRun}
+            onStart={(v, plan, clip) => recordVideo(exportAsk, v, plan, clip)}
             onClose={() => setExportAsk(null)}
           />
         )}

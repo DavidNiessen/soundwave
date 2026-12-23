@@ -169,6 +169,12 @@ export function autoTier(): Tier {
   return tier();
 }
 
+/**
+ * The stage in a video made frame by frame: everything on, whatever the game is played with. No
+ * frame has to be ready in time, so a slow machine only takes longer over it.
+ */
+export const VIDEO_GRAPHICS: GraphicsSettings = { preset: 'custom', ...PRESETS.ultra };
+
 /** Applying a preset sets every individual option; changing one afterwards makes it Custom. */
 export function applyPreset(g: GraphicsSettings, preset: GraphicsPreset): GraphicsSettings {
   if (preset === 'auto' || preset === 'custom') return { ...g, preset };
