@@ -28,7 +28,6 @@ import {
   PARTY_MAX,
   picksPerPlayer,
   RECONNECT_GRACE_MS,
-  SHOWDOWN_FINAL,
   START_LEAD_MS,
   STRIKE_MIN_CHARGE,
   type Avatar,
@@ -43,6 +42,7 @@ import {
   type SongScore,
   type WireChart,
 } from '../../src/net/protocol.ts';
+import { survivors } from '../../src/net/showdown.ts';
 
 /** How long after a song should have ended its results wait for a player's final score, ms. */
 const FINISH_GRACE_MS = 30_000;
@@ -56,17 +56,6 @@ const SONG_CLOCK_SLACK_S = 1;
 const COUNTDOWN_S = 3;
 /** The overdrive meter a completed phrase fills (src/game/GameSession.ts, PHRASE_REWARD). */
 const PHRASE_CHARGE = 0.25;
-
-/**
- * How many players are left after song `songIndex` of a Showdown that `start` players began with:
- * the field is cut evenly down to a final of four (or fewer, for a small party), and the last song
- * leaves one. 16 players over 4 songs: 12, 8, 4, 1.
- */
-export function survivors(start: number, songIndex: number, songs: number): number {
-  if (songIndex >= songs - 1) return 1;
-  const final = Math.min(SHOWDOWN_FINAL, start);
-  return start - Math.round(((songIndex + 1) * (start - final)) / (songs - 1));
-}
 
 /** How long a Strike's hit lasts: 6 s for a quarter meter, 14 s for a full one, half for a repeat. */
 export function hitLength(charge: number, repeat: boolean): number {

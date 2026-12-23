@@ -75,6 +75,7 @@ import { Grooves, SceneGround } from './MatchArt';
 import { PageBack, PageHead } from './PageHead';
 import { PartyNews, PlayerFigure, Podium, Seat, useSeats, type Place } from './PartyArt';
 import { Seg } from './Seg';
+import { ShowdownLobby, type Rule } from './ShowdownLobby';
 import { copyLink } from './ServerAdmin';
 import { useStageCovered } from './useStageCovered';
 import { DoorLine, Doors, DoorSaid, doorTaken, hostOf, WhereDoors, type Door } from './WayIn';
@@ -206,7 +207,7 @@ export function PartyScreen(props: Props) {
   // In a party each of its screens has a head of its own, with the way back and what the host can change.
   if (party)
     return (
-      <div className={`page party in-party ${party.showdown ? 'ringside' : ''}`}>
+      <div className="page party in-party">
         {s.status === 'reconnecting' && (
           <p className="party-error" role="status">
             <WifiOff strokeWidth={ICON_STROKE} aria-hidden />
@@ -760,13 +761,13 @@ function Seats({
   );
 }
 
-/** The players of a mode's lobby: who they are, what they play, and whether they are ready. */
-function Players({ party, me, host, chips }: { party: PartyState; me: Member; host: boolean; chips?: boolean }) {
+/** The players of Versus's lobby: who they are, what they play, and whether they are ready. */
+function Players({ party, me, host }: { party: PartyState; me: Member; host: boolean }) {
   const [removing, setRemoving] = useState<Member | null>(null);
   return (
     <>
       <PartyNews party={party} me={me.id} />
-      <ul className={chips ? 'player-chips' : 'player-rows'} aria-label="Players">
+      <ul className="player-rows" aria-label="Players">
         {party.members.map((m) => {
           const wrong = troubles(m, party.set.length);
           const pick = `${PART_LABEL[m.part]}, ${DIFFICULTY_LABEL[m.difficulty]}`;
@@ -779,11 +780,10 @@ function Players({ party, me, host, chips }: { party: PartyState; me: Member; ho
                   {m.name}
                   {tags.length > 0 && `, ${tags.join(', ')}`}
                 </span>
-                {chips && <span className="player-row-pick">{m.ready ? pick : 'Not ready'}</span>}
                 {wrong.length > 0 && <span className="player-row-notes">{wrong.join('. ')}</span>}
               </span>
-              {!chips && <span className="player-row-pick">{pick}</span>}
-              {!chips && <span className="ready-chip">{m.ready ? 'Ready' : 'Not ready'}</span>}
+              <span className="player-row-pick">{pick}</span>
+              <span className="ready-chip">{m.ready ? 'Ready' : 'Not ready'}</span>
               {host && m.id !== me.id && (
                 <button
                   type="button"
@@ -974,6 +974,8 @@ function ModeLobby({
   const hints = useHints(settings);
   const calibrated = isCalibrated(settings);
   const [calibrating, setCalibrating] = useState(false);
+  /** The player the host is about to remove, in a Showdown's lobby (Versus asks from its own list). */
+  const [removing, setRemoving] = useState<Member | null>(null);
   const transfers = useSyncExternalStore(partySongs.subscribe, partySongs.transfers);
   const held = useSyncExternalStore(partySongs.subscribe, partySongs.songs);
   const pad = hints.mode === 'pad';
@@ -1064,8 +1066,8 @@ function ModeLobby({
       bar: false,
       run: toggleReady,
     },
-    { id: 'party-part', label: 'Next part', icon: PART_ICON[me.part], ...keysOf('party.part'), bar: !locked, run: nextPart },
-    { id: 'party-difficulty', label: 'Next difficulty', icon: Gauge, ...keysOf('party.difficulty'), run: nextDifficulty },
+    { id: 'party-part', label: 'Next part', icon: PART_ICON[me.part], ...keysOf('party.part'), bar: !locked && !sd, run: nextPart },
+    { id: 'party-difficulty', label: 'Next difficulty', icon: Gauge, ...keysOf('party.difficulty'), bar: !sd, run: nextDifficulty },
     ...(!calibrated
       ? [
           {
@@ -1255,7 +1257,7 @@ function ModeLobby({
 
   if (sd) {
     const onePart = sd.part ?? me.part;
-    const rules: { id: string; binding: string; on: boolean; label: string; text: string; run(): void }[] = [
+    const rules: Rule[] = [
       {
         id: 'party-hits',
         binding: 'party.hits',
@@ -1281,7 +1283,6 @@ function ModeLobby({
         run: toggleRotation,
       },
     ];
-    const songs = party.set.length;
     const wrong = party.set.map((song) => ({ song, ...note(song) })).filter((x) => !x.fine);
     return (
       <>
@@ -1289,65 +1290,37 @@ function ModeLobby({
           <PageBack hints={hints} onBack={back} label={toModes ? 'Other mode' : 'Back'} />
           <div className="head-end">{head}</div>
         </header>
-        <div className="sd-lobby">
-          <section className="sd-words" aria-label="Showdown">
-            <h1 className="sd-title">Show&shy;down</h1>
-            <p className="sd-lead">
-              {party.members.length} {party.members.length === 1 ? 'player' : 'players'}
-              {songs > 0 && `, ${songs} ${songs === 1 ? 'song' : 'songs'}`}. After each song the lowest scores go out. The last one in wins.
-            </p>
-            <Players party={party} me={me} host={host} chips />
-            {calibrate}
-            <div className="sd-picks">
-              {partSeg}
-              {diffSeg}
-            </div>
-            {go}
-          </section>
-          <section className="pane sd-rules" aria-label="Showdown options">
-            {watching && <PartyBoardPanel s={s} party={party} hints={hints} />}
-            <h2 className="pane-title">Rules</h2>
-            {rules.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                className="rule"
-                role="switch"
-                aria-checked={x.on}
-                data-action={x.id}
-                disabled={!host}
-                onClick={x.run}
-              >
-                {host && <Hint {...keysOf(x.binding)} {...hints} />}
-                <span className="rule-text">
-                  <span className="rule-name">{x.label}</span>
-                  <span className="rule-cap">{x.text}</span>
-                </span>
-                <span className={`switch ${x.on ? 'on' : ''}`} aria-hidden />
-              </button>
-            ))}
-            <h3 className="pane-label">The songs</h3>
-            {songs > 0 ? (
-              <ol className="sd-songs">
-                {party.set.map((song, i) => (
-                  <li key={song.id} className={!watching && i === nextIndex ? 'next' : ''} title={`${song.title}, ${song.artist}`}>
-                    <SongCover id={song.id} blob={library.get(song.id)?.cover} title={song.title} />
-                    <span className="num-tag">{i + 1}</span>
-                    <span className="sr-only">{song.title}</span>
-                  </li>
+        <PartyNews party={party} me={me.id} />
+        <ShowdownLobby
+          party={party}
+          me={me}
+          host={host}
+          hints={hints}
+          library={library}
+          left={counting ? left : null}
+          nextIndex={nextIndex}
+          rules={rules}
+          partSeg={partSeg}
+          diffSeg={diffSeg}
+          board={watching && <PartyBoardPanel s={s} party={party} hints={hints} />}
+          notes={
+            (wrong.length > 0 || calibrate) && (
+              <div className="sd-notes">
+                {wrong.map((x) => (
+                  <p key={x.song.id} className="sd-song-note">
+                    <b>{x.song.title}</b> {x.node}
+                  </p>
                 ))}
-              </ol>
-            ) : (
-              <p className="pane-note">{host ? 'No songs yet. Pick up to four from your library.' : `${hostName} is picking the songs.`}</p>
-            )}
-            {wrong.map((x) => (
-              <p key={x.song.id} className="sd-song-note">
-                <b>{x.song.title}</b> {x.node}
-              </p>
-            ))}
-            {pickSongs}
-          </section>
-        </div>
+                {calibrate}
+              </div>
+            )
+          }
+          go={go}
+          onPickSongs={canPick ? onPickSongs : undefined}
+          troubles={(m) => troubles(m, party.set.length)}
+          onRemove={setRemoving}
+        />
+        {removing && <RemovePlayer player={removing} onClose={() => setRemoving(null)} />}
         {calibration}
       </>
     );

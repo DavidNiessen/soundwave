@@ -753,7 +753,8 @@ img.cover {
 .menu:has(.home-body:is([data-tab='stage'], [data-tab='online'])) .veil {
   opacity: 0.72;
 }
-.menu:has(.home-body[data-tab='online'] .panes) .veil {
+.menu:has(.home-body[data-tab='online'] .panes) .veil,
+.menu.on-party:has(.sd-lobby) .veil {
   opacity: 1;
 }
 /* The settings over a paused song: a menu of their own on top of it, under the action bar. */
@@ -6518,12 +6519,6 @@ a.btn {
 .player-notes {
   color: #ffc98a;
   font-size: 0.8rem;
-}
-/* A Showdown's lobby on a wide screen leaves its middle open: the players' ring stands there on the stage. */
-@media (min-width: 1400px) {
-  .party-lobby.ringside {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.75fr) minmax(21rem, 0.95fr);
-  }
 }
 .party-remove {
   width: 2.4rem;
@@ -14194,8 +14189,7 @@ button.color-own {
   gap: 0.6rem;
   margin: 1.2rem 0 0.55rem;
 }
-.party-set > .btn.paper,
-.sd-rules > .btn.paper {
+.party-set > .btn.paper {
   flex: none;
   justify-content: space-between;
   min-height: 3rem;
@@ -14272,8 +14266,7 @@ button.color-own {
 .party-players .pane-label {
   margin: 0 0 0.3rem;
 }
-.player-rows,
-.player-chips {
+.player-rows {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -14285,7 +14278,7 @@ button.color-own {
   min-height: 3.6rem;
   border-top: 1px solid rgb(255 255 255 / 0.1);
 }
-:is(.player-rows, .player-chips) .gone {
+.player-rows .gone {
   opacity: 0.55;
 }
 .tile-face {
@@ -14332,7 +14325,7 @@ button.color-own {
   background: #a78bff;
   color: #0b0a0f;
 }
-:is(.player-rows, .player-chips) .party-remove {
+.player-rows .party-remove {
   flex: none;
   position: static;
   background: none;
@@ -14398,135 +14391,321 @@ button.color-own {
   line-height: 1.35;
 }
 
-/* A Showdown's lobby: the ring fills the screen, its rules stand on the right. */
-.page.in-party.ringside::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(rgb(10 6 24 / 0.2), transparent 30%, rgb(10 6 24 / 0.7));
-  pointer-events: none;
+/* A Showdown's lobby, a fight poster (ShowdownLobby.tsx): this player large and lit, the others on
+   cards beside them, and the songs, the rules and ready up under them. */
+/* A party's screens scroll where they do not fit: on a phone, or in a low window. */
+.page.in-party {
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 .sd-lobby {
   flex: 1;
   display: flex;
-  align-items: flex-end;
-  gap: 2.5rem;
+  flex-direction: column;
+  gap: 0.75rem;
   min-height: 0;
 }
-.sd-words {
-  flex: 1.7 1 32rem;
-  min-width: 0;
+.sd-top {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem 2.4rem;
+  margin-bottom: 0.4rem;
 }
 .sd-title {
   margin: 0;
-  font-size: clamp(3.9rem, 10.6vw, 11rem);
+  font-size: clamp(2.9rem, min(6.5vw, 12vh), 7.5rem);
   font-weight: 700;
   line-height: 0.82;
   letter-spacing: -0.045em;
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
 .sd-lead {
-  max-width: 34rem;
-  margin: 1.25rem 0 1.5rem;
+  margin: 0;
+  color: var(--ink-2);
   font-size: 1.18rem;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 1.3;
 }
-.player-chips {
+.sd-cards {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(24rem, 0.4fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 17rem;
+}
+.sd-cards[data-others='xl'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sd-cards[data-others='l'] {
+  grid-template-columns: minmax(26rem, 0.5fr) minmax(0, 1fr);
+}
+.sd-me,
+.sd-others > li {
+  height: auto;
+  min-height: 0;
+  border-radius: 1rem;
+}
+:root[data-input='mouse'] .sd-me:hover {
+  transform: none;
+}
+.sd-me {
+  padding: 1.2rem;
+}
+/* Figures stand at the right of their card, clear of the name. */
+.sd-me .part-figure .figure {
+  right: -6%;
+  height: 88%;
+}
+.sd-who {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 100%;
+}
+.sd-who > span {
+  display: block;
+}
+.sd-who .player-name {
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sd-who .player-pick {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.25rem;
+  color: inherit;
+  font-weight: 600;
+}
+.sd-me .player-name {
+  font-size: clamp(2.2rem, 3.8vw, 4rem);
+}
+.sd-me .player-pick {
+  font-size: 1.2rem;
+}
+/* Part and difficulty on the lit card: each row begins with the key that steps it. */
+.sd-picks {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+.sd-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+/* A part the host has set keeps its key's place empty, so the two rows stay in line. */
+.sd-pick > .hint-place {
+  display: contents;
+}
+.sd-pick > .held {
+  display: contents;
+  visibility: hidden;
+}
+.sd-pick > .segbar {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+  padding: 0.2rem;
+  border-radius: 0.7rem;
+  background: rgb(20 9 60 / 0.8);
+}
+.sd-pick .segbar > button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 0.3rem;
+  border-radius: 0.55rem;
+}
+.sd-pick .segbar > button.on {
+  background: #fff;
+  color: #0b0a0f;
+}
+.sd-pick .segbar > button:disabled:not(.on) {
+  color: #9c8bd0;
+}
+.sd-others {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 0.75rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-others .sd-who {
+  padding: 0.8rem 2.9rem 0 0.95rem;
+}
+.sd-others .player-name {
+  font-size: 1.65rem;
+}
+.sd-others .player-pick {
+  font-size: 0.95rem;
+}
+[data-others='xl'] .sd-others .player-name {
+  font-size: clamp(2.2rem, 3.8vw, 4rem);
+}
+[data-others='xl'] .sd-others .player-pick {
+  font-size: 1.2rem;
+}
+[data-others='xl'] .sd-others .sd-who {
+  padding: 1.2rem 3.4rem 0 1.2rem;
+}
+[data-others='l'] .sd-others .player-name {
+  font-size: 2.1rem;
+}
+[data-others='s'] .sd-others .player-name {
+  font-size: 1.2rem;
+}
+[data-others='s'] .sd-others .player-pick {
+  margin-top: 0.1rem;
+  font-size: 0.82rem;
+}
+[data-others='s'] .sd-others .sd-who {
+  padding: 0.55rem 2.4rem 0 0.7rem;
+}
+/* Clear of the button in the card's corner. */
+.sd-others .seat-figure .figure {
+  left: auto;
+  right: 1.4rem;
+  height: 84%;
+  object-position: 100% 100%;
+}
+/* The record behind each figure is centred on the card, whatever the card's shape. */
+.sd-cards .grooves {
+  left: 50%;
+  top: 50%;
+  width: 46rem;
+  margin: -18rem 0 0 -23rem;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+[data-others='l'] .sd-others .seat-figure .figure {
+  height: 78%;
+  right: 0;
+  object-position: 50% 100%;
+}
+/* The card's foot: whether they are ready, and what stands in the way. */
+.sd-foot {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 0 0.7rem 0 0;
+  font-weight: 700;
+}
+.sd-foot > span {
+  overflow: hidden;
+  padding: 0.42rem 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sd-foot > .sd-stamp {
+  flex: none;
+  background: #0b0a0f;
+  color: var(--ink-2);
+}
+.sd-foot > .sd-trouble {
+  background: #ffc98a;
+  color: #0b0a0f;
+}
+.sd-foot > .sd-stamp.on {
+  background: var(--act);
+  color: #fff;
+}
+[data-others='s'] .sd-foot > span {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.82rem;
+}
+.sd-others .seat .party-remove {
+  top: 0.4rem;
+  right: 0.4rem;
+  bottom: auto;
+  background: none;
+  color: #0b0a0f;
+}
+:root[data-input='mouse'] .sd-others .seat .party-remove:hover {
+  background: rgb(11 10 15 / 0.12);
+}
+.sd-others .seat-free {
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.1rem;
+  border: 0;
+  background: var(--panel);
+}
+.sd-others .seat-free .player-name {
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.05;
+}
+.sd-board-pane {
+  overflow-y: auto;
+}
+.sd-notes {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 0.6rem;
 }
-.player-chips > li {
-  flex: 1 1 10.6rem;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-width: 0;
-  padding: 0.7rem;
+.sd-notes > * {
+  flex: 1 1 26rem;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
   border-radius: 0.75rem;
-  background: rgb(14 11 22 / 0.82);
+  background: var(--panel);
 }
-.player-chips .player-row-pick {
-  display: block;
-  font-size: 0.88rem;
+.sd-notes > .party-calibrate {
+  padding: 0.4rem 0.4rem 0.4rem 0.9rem;
 }
-.player-chips > li:not(.ready) .tile-face {
-  filter: grayscale(0.8) brightness(0.7);
-}
-.sd-lobby .party-calibrate {
-  margin-bottom: 0.6rem;
-  background: rgb(14 11 22 / 0.82);
-}
-.sd-picks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 0.5rem;
-  margin-bottom: 0.6rem;
-}
-.sd-picks .segbar {
-  background: rgb(14 11 22 / 0.82);
-}
-.sd-rules {
-  flex: 1 1 21rem;
-  max-height: 100%;
-  overflow-y: auto;
-  background: rgb(14 11 22 / 0.92);
-}
-.sd-rules .pane-title {
-  margin-bottom: 0.9rem;
-  font-size: 1.75rem;
-}
-.rule {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  min-height: 4.6rem;
-  padding: 0.6rem 0;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
-  background: none;
-  color: #fff;
-  text-align: left;
-}
-.rule:disabled {
-  opacity: 1;
-  cursor: default;
-}
-.rule-text {
-  flex: 1;
-}
-.rule-text > span {
-  display: block;
-}
-.rule-name {
-  font-size: 1.12rem;
-  font-weight: 700;
-}
-.rule-cap {
-  margin-top: 0.2rem;
+.sd-song-note {
   color: #c9c4d6;
   font-size: 0.95rem;
-  line-height: 1.3;
+  line-height: 1.35;
+}
+.sd-song-note b {
+  color: #fff;
+}
+.sd-strip {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(18rem, 26%);
+  gap: 1.7rem;
+  min-height: 9.75rem;
+  margin-top: 0.4rem;
 }
 .sd-songs {
   display: flex;
-  gap: 0.55rem;
-  margin: 0.2rem 0 0;
+  gap: 0.6rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .sd-songs > li {
   position: relative;
-  flex: 1 1 0;
-  max-width: 34%;
-  aspect-ratio: 1;
+  width: 9.75rem;
+  height: 9.75rem;
+  overflow: hidden;
+  border-radius: 0.85rem;
 }
 .sd-songs .cover {
   width: 100%;
   height: 100%;
-  border-radius: 0.62rem;
+  border-radius: 0;
 }
 .sd-songs .num-tag {
   position: absolute;
@@ -14538,14 +14717,155 @@ button.color-own {
 .sd-songs .next .num-tag {
   background: var(--act);
 }
-.sd-song-note {
-  margin: 0.7rem 0 0;
-  color: #c9c4d6;
-  font-size: 0.95rem;
-  line-height: 1.35;
+/* The words stand on a shade at the cover's foot, so they read on any picture. */
+.sd-song-words {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.2rem 0.7rem 0.55rem;
+  background: linear-gradient(transparent, rgb(11 10 15 / 0.72) 45%, rgb(11 10 15 / 0.92));
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
-.sd-song-note b {
+.sd-song-words > span {
+  display: block;
+}
+.sd-song-title {
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sd-songs > .sd-add {
+  width: 7.4rem;
+}
+.sd-songs > :only-child:is(.sd-add, .sd-none) {
+  width: 14rem;
+}
+.sd-add > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.6rem;
+  border-radius: inherit;
+  background: var(--raised);
+  font-weight: 600;
+  text-align: center;
+}
+:root[data-input='mouse'] .sd-add > button:hover {
+  background: var(--raised-hi);
+}
+.sd-songs > .sd-none {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--panel);
+  color: var(--ink-2);
+  font-weight: 600;
+  text-align: center;
+}
+.sd-rules {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--target);
+  padding: 0;
+  border-radius: 0.5rem;
+  background: none;
   color: #fff;
+  text-align: left;
+}
+.rule:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.rule-text {
+  flex: 1;
+  min-width: 0;
+}
+.rule-text > span {
+  display: block;
+}
+.rule-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rule-cap {
+  color: #c9c4d6;
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+.sd-strip > .party-go {
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.sd-strip > .party-go > .btn.big {
+  flex: 1;
+  justify-content: space-between;
+  padding: 0 1.3rem;
+  border-radius: 0.85rem;
+  font-size: clamp(1.5rem, 2.4vw, 2.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+/* Whom it waits for is a sentence, so it is set smaller than the one word. */
+.sd-strip > .party-go > .btn.is-ready {
+  font-size: clamp(1.2rem, 1.4vw, 1.5rem);
+  text-align: left;
+  white-space: normal;
+}
+.sd-strip > .party-go > .hold-btn.primary {
+  flex: none;
+  min-height: 3.5rem;
+  padding: 0.45rem 1.3rem;
+}
+.sd-strip > .party-go .hold-text {
+  margin-right: auto;
+}
+.sd-strip > .party-go > .hold-btn.primary .hold-label {
+  font-size: 1.1rem;
+}
+.sd-strip > .party-go > .hold-btn.primary .hold-hint {
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+.sd-strip > .party-go > .party-wait {
+  flex: none;
+}
+/* Narrower than a desktop: the songs and ready up on one row, the rules side by side under them. */
+@media (min-width: 901px) and (max-width: 1420px) {
+  .sd-strip {
+    grid-template-columns: auto minmax(16rem, 1fr);
+    gap: 0.9rem 1.4rem;
+  }
+  .sd-songs > li {
+    width: 8rem;
+    height: 8rem;
+  }
+  .sd-songs > .sd-add {
+    width: 6.4rem;
+  }
+  .sd-rules {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: row;
+    gap: 1.6rem;
+  }
+  .sd-rules > .rule {
+    flex: 1;
+  }
 }
 @media (max-width: 900px) {
   .in-party .sub-head {
@@ -14558,7 +14878,8 @@ button.color-own {
   }
   .party-room,
   .party-side,
-  .sd-lobby {
+  .sd-lobby,
+  .sd-cards {
     flex: none;
   }
   .party-room .seats {
@@ -14574,8 +14895,7 @@ button.color-own {
     font-size: 1.4rem;
   }
   .mode-cards,
-  .party-versus,
-  .sd-lobby {
+  .party-versus {
     flex-direction: column;
     align-items: stretch;
   }
@@ -14608,12 +14928,72 @@ button.color-own {
     align-items: flex-start;
     padding: 1rem;
   }
-  .sd-words,
-  .sd-rules {
+  /* You, ready up, the others, the songs, the rules: what a player does comes first. */
+  .sd-cards,
+  .sd-strip {
+    display: contents;
+  }
+  .sd-lobby .sd-me {
+    order: 1;
+    flex: none;
+    min-height: 21rem;
+  }
+  .sd-me .part-figure {
+    opacity: 1;
+  }
+  .sd-me .part-figure .figure {
+    bottom: 7.4rem;
+    height: 60%;
+  }
+  .sd-strip > .party-go {
+    order: 2;
+  }
+  .sd-strip > .party-go > .btn.big {
+    flex: none;
+    min-height: 4.4rem;
+  }
+  .sd-notes {
+    order: 3;
+    flex-direction: column;
+  }
+  .sd-notes > * {
     flex: none;
   }
-  .sd-lobby {
-    padding-top: 26vh;
+  .sd-others,
+  .sd-board-pane {
+    order: 4;
+  }
+  .sd-others {
+    grid-template-columns: repeat(min(2, var(--cols)), minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(11.5rem, auto);
+  }
+  .sd-others > .seat-free {
+    grid-column: auto !important;
+  }
+  .sd-lobby .sd-others .player-name {
+    font-size: 1.25rem;
+  }
+  .sd-songs {
+    order: 5;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  }
+  .sd-songs > li,
+  .sd-songs > .sd-add,
+  .sd-songs > :only-child:is(.sd-add, .sd-none) {
+    width: auto;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .sd-songs > :only-child:is(.sd-add, .sd-none) {
+    grid-column: 1 / -1;
+    aspect-ratio: auto;
+    min-height: 6rem;
+  }
+  .sd-rules {
+    order: 6;
+    gap: 0.7rem;
   }
 }
 :root[data-motion='reduced'] :is(.mode-card, .part-figure) {

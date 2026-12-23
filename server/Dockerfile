@@ -8,7 +8,7 @@ WORKDIR /app
 # The server's own lockfile, installed as it is (npm ci): the same ws every build.
 COPY server/package.json server/package-lock.json server/
 RUN cd server && npm ci --omit=dev --no-audit --no-fund
-COPY src/net/protocol.ts src/net/similarity.ts src/net/
+COPY src/net/protocol.ts src/net/showdown.ts src/net/similarity.ts src/net/
 COPY src/chart/types.ts src/chart/types.ts
 COPY src/game/GameSession.ts src/game/judge.ts src/game/scoring.ts src/game/replay.ts src/game/
 COPY src/storage/soundwaveFile.ts src/storage/soundwaveFile.ts

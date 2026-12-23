@@ -40,7 +40,7 @@ Decisions made while building, which override what follows:
   by default; the owner can turn it off (`partySongs`). Not the shared library: nothing lists these songs.
 - **The lobby counts itself in:** once everyone in a mode's lobby is ready (two players or more), the next song counts
   down five seconds and starts by itself; anyone turning not ready stops it, and the host can still start at once.
-  Players show as cards in their look's colours. A Showdown's lobby shows its players on the ring behind it.
+  Players show as cards in their look's colours. A Showdown's lobby is a poster of its players, and says beside each song how many go out after it.
 - **A Showdown plays on a ring:** every player of the song stands on a round podium of their own in a ring on the deck
   (up to 16), as their part's band member in their look; the band's island makes way. Podiums rise by place on the
   board, sink for a player who is out, and glow red under a hit. Every Strike is seen by everyone: it flies as a

@@ -6,6 +6,7 @@
 !server/package-lock.json
 !server/src
 !src/net/protocol.ts
+!src/net/showdown.ts
 !src/net/similarity.ts
 !src/chart/types.ts
 !src/game/GameSession.ts
