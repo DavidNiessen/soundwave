@@ -482,7 +482,7 @@ A hint says how to reach a control from the input in use. Keyboard and mouse: a 
 
 ### Focus ring
 
-One element for the whole interface (`FocusRing.tsx`). It reads the control's box and corner radius and moves to it: a 3px pale violet outline 3px off the control. Between controls it glides in 200ms; from nowhere, or onto a new screen, it fades in on the spot. The control also carries `.is-focus` for its own lit state. `data-ring="none"` opts a control out, `data-ring-box` puts the ring round the larger box a control belongs to.
+One element for the whole interface (`FocusRing.tsx`). It reads the control's box and corner radius and moves to it: a 3px pale violet outline 3px off the control. Between controls it glides in 200ms; from nowhere, or onto a new screen, it fades in on the spot. Controls in a row where one is filled in (tabs, difficulties, switches) stand `--ring-gap` apart, so the ring on one is never drawn over the next. The control also carries `.is-focus` for its own lit state. `data-ring="none"` opts a control out, `data-ring-box` puts the ring round the larger box a control belongs to.
 
 ### Choices
 

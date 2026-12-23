@@ -41,10 +41,12 @@ import {
   loadPick,
   loadSetlist,
   partAmong,
+  playTab,
   pruneSetlist,
   savePick,
   saveSetlist,
   bestAccuracies,
+  dealable,
   SET_MAX,
   songParts,
   toggleSong,
@@ -122,7 +124,7 @@ import { BoardsScreen } from './Boards';
 import { AdminScreen } from './ServerAdmin';
 import { decodeRun, encodeRun } from '../net/runs';
 import { replayResults } from '../game/replay';
-import { joinSecret, online, partyId, parseInvite, parseJoinSecret, parseRecovery, type PartyStart } from '../net/client';
+import { joinSecret, online, partyId, parseInvite, parseJoinSecret, parseRecovery, type Invitation, type PartyStart } from '../net/client';
 import { partySongs } from '../net/partySongs';
 import { serverSongs, sharedMeta } from '../net/serverSongs';
 import { identity } from '../net/identity';
@@ -159,8 +161,10 @@ interface Run {
 
 /** A link from outside the game, waiting to be opened (see takeLinkRef in App). */
 interface OutsideLink {
-  kind: 'invite' | 'recover' | 'discord';
+  kind: 'invite' | 'recover' | 'party';
   server: string;
+  /** The code of the party it leads into. */
+  party?: string;
   open(): void;
 }
 
@@ -543,14 +547,14 @@ export function App() {
   // not come yet, its songs are left alone.
   const serverWaiting = !!onlineState.server && onlineState.status !== 'off' && onlineState.status !== 'signed-out' && !server.ready;
   useEffect(() => {
-    if (!songs.length || serverWaiting) return;
+    if (!loaded.songs || serverWaiting) return;
     const onServer = server.list.map((x) => x.id);
     const kept = pruneSetlist(
       setlist,
       new Set([...songs.map((s) => s.id), ...Object.keys(server.held), ...Object.keys(server.coming), ...onServer]),
     );
     if (kept.length !== setlist.length) setSetlist(kept);
-  }, [songs, setlist, setSetlist, server.held, server.coming, server.list, serverWaiting]);
+  }, [loaded.songs, songs, setlist, setSetlist, server.held, server.coming, server.list, serverWaiting]);
   const setSongs_ = useMemo(
     () =>
       setlist
@@ -570,6 +574,17 @@ export function App() {
   useEffect(() => serverSongs.setQuality(settings.streamQuality), [settings.streamQuality]);
   /** A song the player can play: from the library (analysed, with notes), or streamed from the server. */
   const playable = (id: string) => (byId.has(id) && canPlay(analysisStatus[id])) || !!server.held[id];
+  /** The songs the Play tab deals its sets from: the player's own, and the server's where they are streamed. */
+  const deck = useMemo(
+    () =>
+      dealable(
+        songs,
+        (id) => canPlay(analysisStatus[id]),
+        server.list.map((x) => server.held[x.id] ?? sharedMeta(x)),
+        settings.serverSongs === 'stream',
+      ),
+    [songs, analysisStatus, server.list, server.held, settings.serverSongs],
+  );
   const setlistRef = useRef(setlist);
   setlistRef.current = setlist;
   const played = useMemo(() => new Set(scores.map((s) => s.songId)), [scores]);
@@ -670,7 +685,7 @@ export function App() {
     });
   useEffect(() => watchOpenedFiles((files) => openedRef.current(files)), []);
   // Links from outside the game (an invite, a recovery link, a Discord Join). Anyone can send one,
-  // so one that would move the player to another server, or give an account this game's identity,
+  // so one that would move the player to another server or out of their party, or give an account this game's identity,
   // is asked about first; one that comes during a song waits for the menus.
   const [linkAsk, setLinkAsk] = useState<OutsideLink | null>(null);
   const laterLink = useRef<OutsideLink | null>(null);
@@ -681,7 +696,8 @@ export function App() {
       return void notify.info('The link you opened waits until you are back in the menus.');
     }
     const now = online.snapshot();
-    if (!asked && (link.kind === 'recover' || (now.account && now.server !== link.server))) return setLinkAsk(link);
+    const leaves = (now.account && now.server !== link.server) || (now.party && link.party && now.party.code !== link.party);
+    if (!asked && (link.kind === 'recover' || leaves)) return setLinkAsk(link);
     link.open();
   };
   useEffect(() => {
@@ -690,8 +706,36 @@ export function App() {
     laterLink.current = null;
     takeLinkRef.current(link);
   }, [view.name]);
+  /**
+   * An invite followed, from a link, Discord or a paste: asks first where it means leaving another
+   * server. Signing in may come first, on the party screen; an invite to a party opens its lobby as
+   * soon as the server has let this player in, and one to a server alone the Online tab.
+   */
+  const acceptRef = useRef<(invite: Invitation) => void>(() => {});
+  acceptRef.current = (invite) =>
+    takeLinkRef.current({
+      kind: invite.party ? 'party' : 'invite',
+      server: invite.server,
+      party: invite.party,
+      open: () => {
+        joiningRef.current = invite.party ?? null;
+        void online.accept(invite).then(
+          () => {
+            if (['play', 'replay', 'export', 'editor'].includes(viewRef.current.name)) return;
+            if (!online.signedInTo(invite.server)) setView({ name: 'party' });
+            else if (!invite.party) {
+              notify.info(`You are already on ${online.snapshot().info?.name ?? hostOf(invite.server)}.`);
+              goOnline();
+            }
+            // Already in it: the server says nothing new, so its lobby is opened here.
+            else if (online.snapshot().party?.code === invite.party) setView({ name: 'party' });
+          },
+          (e: Error) => notify.error(e.message),
+        );
+      },
+    });
   // Invite links: the desktop app opens soundwave://join links, and the web game is opened with
-  // ?server=…&invite=… by a server's join page. Either lands on Play together, ready to join.
+  // ?server=…&invite=…&party=… by a server's join page.
   const inviteRef = useRef<(text: string) => void>(() => {});
   inviteRef.current = (text) => {
     // A recovery link: the account it is for takes this game's identity.
@@ -710,18 +754,7 @@ export function App() {
           ),
       });
     const invite = parseInvite(text);
-    if (!invite) return;
-    takeLinkRef.current({
-      kind: 'invite',
-      server: invite.server,
-      open: () =>
-        void online.useInvite(invite).then(
-          () => {
-            if (!['play', 'replay', 'export', 'editor'].includes(viewRef.current.name)) setView({ name: 'party' });
-          },
-          (e: Error) => notify.error(e.message),
-        ),
-    });
+    if (invite) acceptRef.current(invite);
   };
   const invitesWatched = useRef(false);
   useEffect(() => {
@@ -729,11 +762,12 @@ export function App() {
     invitesWatched.current = true;
     if (!inDesktopApp()) {
       const here = new URL(location.href);
-      if (!here.searchParams.has('invite') && !here.searchParams.has('recover')) return;
+      if (!['invite', 'recover', 'party'].some((kind) => here.searchParams.has(kind))) return;
       inviteRef.current(here.href);
       // The invite is not left in the address, where a reload or a shared tab would carry it on.
       here.searchParams.delete('invite');
       here.searchParams.delete('recover');
+      here.searchParams.delete('party');
       here.searchParams.delete('server');
       history.replaceState(history.state, '', here.pathname + here.search + here.hash);
       return;
@@ -1544,24 +1578,40 @@ export function App() {
     }
   };
   /**
-   * Ready from the library: on to the party, or to the set's lobby. Setlist songs still coming from
-   * the server are waited for first (the Ready button shows how far they are), then it goes on by itself.
+   * On to a set's lobby. Songs of it still to come from the server are waited for first (what was
+   * pressed shows how far they are), then it goes on by itself, unless the player has gone elsewhere
+   * or picked another set meanwhile.
    */
-  const [waitingFor, setWaitingFor] = useState<string[] | null>(null);
+  const [waiting, setWaiting] = useState<{ ids: string[]; missing: string[] } | null>(null);
+  const waitingRef = useRef(waiting);
+  const waitFor = (next: typeof waiting) => {
+    waitingRef.current = next;
+    setWaiting(next);
+  };
+  useEffect(() => waitFor(null), [view.name]);
   const gathering = useMemo(() => {
-    if (!waitingFor) return null;
-    const parts = waitingFor.map((id) => (server.held[id] ? 1 : (server.coming[id]?.progress ?? 0)));
+    if (!waiting) return null;
+    const parts = waiting.missing.map((id) => (server.held[id] ? 1 : (server.coming[id]?.progress ?? 0)));
     return parts.reduce((a, b) => a + b, 0) / Math.max(1, parts.length);
-  }, [waitingFor, server.held, server.coming]);
+  }, [waiting, server.held, server.coming]);
+  const openSet = (ids: string[], from: 'home' | 'library') => {
+    const here = (id: string) => byId.has(id) || !!serverSongs.snapshot().held[id];
+    const missing = ids.filter((id) => !here(id));
+    if (!missing.length) return setView({ name: 'lobby', ids, from });
+    const wait = { ids, missing };
+    waitFor(wait);
+    void serverSongs.ensure(missing).then(() => {
+      if (waitingRef.current !== wait) return;
+      waitFor(null);
+      if (ids.some(here)) return setView({ name: 'lobby', ids, from });
+      const why = missing.map((id) => serverSongs.snapshot().failed[id]).find(Boolean);
+      notify.error(`The songs could not be streamed${why ? `: ${why}` : '.'}`);
+    });
+  };
+  /** Ready from the library: on to the party, or to the set's lobby. */
   const readyFromLibrary = () => {
     if (view.name === 'library' && view.from === 'party') return setView({ name: 'party' });
-    const missing = setlistRef.current.filter((id) => !byId.has(id) && !serverSongs.snapshot().held[id]);
-    if (!missing.length) return setView({ name: 'lobby', ids: setlistRef.current, from: 'library' });
-    setWaitingFor(missing);
-    void serverSongs.ensure(missing).finally(() => {
-      setWaitingFor(null);
-      if (viewRef.current.name === 'library') setView({ name: 'lobby', ids: setlistRef.current, from: 'library' });
-    });
+    openSet(setlistRef.current, 'library');
   };
 
   // The smaller copies a slow connection streams (src/net/streamQuality.ts) are made by the game of
@@ -1807,27 +1857,13 @@ export function App() {
     // Discord refuses a status whose party id is its join secret: the id only names the party.
     setDiscordJoin({ secret, id: partyId(onlineState.server, partyCode), size: partySize, max: PARTY_MAX });
   }, [joinable, partyCode, partySize, onlineState.server]);
-  /** A friend's party on a server, from Discord or an invite pasted in: asks first where it means leaving another. */
-  const joinInvitedRef = useRef<(server: string, code: string) => void>(() => {});
-  joinInvitedRef.current = (server, code) =>
-    takeLinkRef.current({
-      kind: 'discord',
-      server,
-      open: () => {
-        // The party screen opens once the party is there (signing in to its server may come first).
-        joiningRef.current = code;
-        online.joinFrom(server, code);
-        if (!online.snapshot().account && !['play', 'replay', 'export', 'editor'].includes(viewRef.current.name))
-          setView({ name: 'party' });
-      },
-    });
   // A friend's party, joined from their Discord status: Play together opens, signed in or to sign in.
   useEffect(
     () =>
       onDiscordJoin((secret) => {
         const party = parseJoinSecret(secret);
         if (!party) return notify.error('Discord sent a party this game cannot read. Update Soundwave, or join with the party’s code.');
-        joinInvitedRef.current(party.server, party.code);
+        acceptRef.current({ server: party.server, party: party.code });
       }),
     [],
   );
@@ -1847,7 +1883,7 @@ export function App() {
         : `The host lost their connection, so ${name ?? 'another player'} hosts the party now.`,
     );
   }, [onlineState.party, onlineState.account]);
-  // A party joined from Discord: its lobby opens as soon as the server has let this player in.
+  // A party joined from an invite: its lobby opens as soon as the server has let this player in.
   const joiningRef = useRef<string | null>(null);
   useEffect(() => {
     const code = onlineState.party?.code;
@@ -2132,7 +2168,7 @@ export function App() {
           settings={settings}
           onBack={goOnline}
           onLeft={goOnline}
-          onPartyInvite={(server, code) => joinInvitedRef.current(server, code)}
+          onPartyInvite={(invite) => acceptRef.current(invite)}
           lastRun={lastRun}
           partsOf={(id) => songParts(id, thin)}
           onPickSongs={() => setView({ name: 'library', from: 'party' })}
@@ -2202,12 +2238,16 @@ export function App() {
           best={bestAccuracy}
           seed={seed}
           importing={importing}
-          empty={songs.length === 0}
+          playTab={playTab(songs.length, server.list.length, serverWaiting)}
+          deck={deck}
+          serverName={onlineState.info?.name ?? 'the server'}
+          getting={waiting && { ids: waiting.ids, progress: gathering ?? 0 }}
+          onLeaveSet={() => waitFor(null)}
           onLibrary={() => setView({ name: 'library' })}
-          onSet={(ids) => setView({ name: 'lobby', ids, from: 'home' })}
+          onSet={(ids) => openSet(ids, 'home')}
           online={{
             onParty: () => setView({ name: 'party' }),
-            onPartyInvite: (server, code) => joinInvitedRef.current(server, code),
+            onPartyInvite: (invite) => acceptRef.current(invite),
             onBoards: () => setView({ name: 'boards' }),
             onAdmin: () => setView({ name: 'admin' }),
             part: pick.part,
@@ -2316,16 +2356,20 @@ export function App() {
             {(close) => {
               const there = hostOf(linkAsk.server);
               const here = onlineState.account && onlineState.server !== linkAsk.server ? hostOf(onlineState.server!) : null;
+              const leavesParty = !here && !!onlineState.party && !!linkAsk.party;
               return (
                 <div className="pause-card">
-                  <h2 className="display">{linkAsk.kind === 'recover' ? 'Use this recovery link?' : `Go to ${there}?`}</h2>
+                  <h2 className="display">
+                    {linkAsk.kind === 'recover' ? 'Use this recovery link?' : leavesParty ? 'Go to another party?' : `Go to ${there}?`}
+                  </h2>
                   <p className="hint">
                     {linkAsk.kind === 'recover'
                       ? `It is for an account on ${there}: that account signs in with this game’s identity from now on. Open it only if an admin of ${there} sent it to you.`
-                      : linkAsk.kind === 'discord'
+                      : linkAsk.kind === 'party'
                         ? `The party you are joining plays on ${there}.`
                         : `The invite you opened is for ${there}.`}
                     {here && ` You are signed out of ${here}; your account there stays, to go back to any time.`}
+                    {leavesParty && ' You leave the party you are in.'}
                   </p>
                   <button
                     type="button"

@@ -8,6 +8,7 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  PARTY_MAX,
   REMOVE_FREELY_S,
   REMOVE_WORD,
   type Account,
@@ -26,6 +27,8 @@ import { Identities } from './identity.ts';
 
 /** How long a recovery link works. */
 const RECOVERY_MS = 7 * 24 * 60 * 60_000;
+/** How long the invite in a party's link works: an evening of playing, and the friend who is late. */
+const PARTY_INVITE_MS = 24 * 60 * 60_000;
 const NAME_RULE = 'A name has 2 to 24 letters, digits, spaces, dots, dashes or underscores.';
 
 /** A request that cannot be done, with the status to answer and a sentence for the player. */
@@ -229,6 +232,26 @@ export class Accounts {
     const expires = h === null ? null : this.now() + h * 3_600_000;
     this.store.addInvite({ code, by: by.id, uses: n, expires, role: 'player', created: this.now() });
     return { code, uses: n, expires, link: inviteLink(this.config.publicUrl, code) };
+  }
+
+  /**
+   * The invite in a link to a party, so the link alone brings a friend all the way in: enough for a
+   * full party, for a day. Null where the server is open to all, or where this player may not make
+   * invites (a password server's players: a friend is asked for its password).
+   */
+  makePartyInvite(by: UserRow): string | null {
+    const { mode } = this.config;
+    if (mode === 'public' || (mode === 'password' && !canModerate(by.role))) return null;
+    const code = randomToken(12);
+    this.store.addInvite({
+      code,
+      by: by.id,
+      uses: PARTY_MAX - 1,
+      expires: this.now() + PARTY_INVITE_MS,
+      role: 'player',
+      created: this.now(),
+    });
+    return code;
   }
 
   /** Whether an invite still lets someone in (for the join page; it is not used up by looking). */

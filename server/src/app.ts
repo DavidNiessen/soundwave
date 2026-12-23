@@ -17,6 +17,8 @@ import {
   type ServerInfo,
   type ServerMessage,
   type Topic,
+  PARTY_CODE,
+  type PartyInvite,
 } from '../../src/net/protocol.ts';
 import { Accounts, Refusal } from './accounts.ts';
 import { proxyHops, type Config } from './config.ts';
@@ -362,6 +364,19 @@ export async function startServer(
       if (!writeLimit.take(ip)) throw new Refusal(429, 'Too many invites at once. Wait a minute.');
       return accounts.makeInvite(me(req), body.uses, body.hours);
     },
+    // What a link to the player's party carries (the game puts it on the address it reaches the server by).
+    'POST /party/invite': (req, _body, ip): PartyInvite => {
+      if (!writeLimit.take(ip)) throw new Refusal(429, 'Too many invites at once. Wait a minute.');
+      const u = me(req);
+      const party = parties.stateOf(u.id);
+      if (!party) throw new Refusal(409, 'You are not in a party.');
+      const invite = parties.inviteOf(
+        u.id,
+        (code) => accounts.inviteValid(code),
+        () => accounts.makePartyInvite(u),
+      );
+      return { party: party.code, invite };
+    },
     'POST /mod/kick': (req, body) => {
       const u = accounts.kick(me(req), body.name, body.reason);
       drop(u.id, `A moderator signed you out.${typeof body.reason === 'string' && body.reason ? ` Reason: ${body.reason}` : ''}`);
@@ -576,7 +591,12 @@ export async function startServer(
         'Cache-Control': 'no-store',
       });
       if (recover) return void res.end(joinPage(config, recover.slice(0, 64), true, 'recover'));
-      return void res.end(joinPage(config, code, code.length <= 64 && accounts.inviteValid(code)));
+      // A party's link opens the game whatever became of its invite: a friend with an account needs none.
+      // Whether the party is still there is for the game to find out: here, anyone could try codes.
+      const party = q.get('party') ?? '';
+      const invite = code.length <= 64 && accounts.inviteValid(code) ? code : '';
+      if (PARTY_CODE.test(party)) return void res.end(joinPage(config, invite, true, 'invite', party));
+      return void res.end(joinPage(config, code, !!invite));
     }
     let params: string[] = [];
     let route = routes[`${req.method} ${path}`];
