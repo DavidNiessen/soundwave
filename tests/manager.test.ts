@@ -246,6 +246,29 @@ describe('AnalysisManager after the analysis version is raised', () => {
     expect(calls).toBe(0);
   });
 
+  it('reads each song once, however often the app asks while the library is being read', async () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `song${i}`);
+    let reads = 0;
+    let told = 0;
+    const m = new AnalysisManager(async () => result(), null, {
+      olderAnalyses: async () => {
+        reads++;
+        await new Promise((r) => setTimeout(r, reads));
+        return [{ version: ANALYSIS_VERSION - 1, data: { ...result(), source: 'ml' } }];
+      },
+      canAnalyze: async () => false,
+    });
+    // As the app does: every change asks again for all songs that have no status yet.
+    const ask = () => ids.filter((id) => !m.snapshot()[id]).map((id) => m.check(id, true));
+    m.subscribe(() => (told++, void ask()));
+    await Promise.all(ask());
+    await new Promise((r) => setTimeout(r, 80));
+    expect(ids.every((id) => m.snapshot()[id]?.state === 'ready')).toBe(true);
+    expect(reads).toBe(ids.length);
+    expect(told).toBeGreaterThan(0);
+    expect(told).toBeLessThan(ids.length);
+  });
+
   it('plays by the older analysis on a device that cannot analyze', async () => {
     let calls = 0;
     const m = new AnalysisManager(async () => (calls++, result()), null, env(false, true));
