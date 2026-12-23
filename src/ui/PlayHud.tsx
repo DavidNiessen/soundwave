@@ -26,8 +26,8 @@ interface Props {
 
 /**
  * What stands over the highway while a song plays: the song with its score and timeline at the top,
- * the stars and the note streak at the lower left, overdrive at the lower right, the multiplier on
- * the deck, the tag for each note and the break countdown. The controller fills it in (see
+ * the stars and the note streak at the lower left, the multiplier with overdrive beside it on the
+ * deck's foot, where the eyes already are, the tag for each note and the break countdown. The controller fills it in (see
  * `hudRefs`); React only lays it out.
  */
 export function PlayHud({ title, cover, position, total, chart, settings, onPause, replay = false }: Props) {
@@ -80,37 +80,39 @@ export function PlayHud({ title, cover, position, total, chart, settings, onPaus
         </div>
       </div>
 
-      <div className="hud-dial">
-        <span className="hud-mult" data-hud="mult" data-level="1">
-          1x
-        </span>
-        <span className="hud-ticks" aria-hidden />
-        {/* A Showdown hit's Drain halves the multiplier while it lasts. */}
-        <span className="hud-hold" aria-hidden>
-          <Lock strokeWidth={ICON_STROKE} />
-        </span>
-      </div>
+      <div className="hud-deck">
+        <div className="hud-dial">
+          <span className="hud-mult" data-hud="mult" data-level="1">
+            1x
+          </span>
+          <span className="hud-ticks" aria-hidden />
+          {/* A Showdown hit's Drain halves the multiplier while it lasts. */}
+          <span className="hud-hold" aria-hidden>
+            <Lock strokeWidth={ICON_STROKE} />
+          </span>
+        </div>
 
-      <button type="button" className="hud-od" data-hud="od" data-sfx="none" tabIndex={-1} aria-label="Start overdrive">
-        <Zap strokeWidth={ICON_STROKE} aria-hidden />
-        <span className="hud-od-head">
+        <button type="button" className="hud-od" data-hud="od" data-sfx="none" tabIndex={-1} aria-label="Start overdrive">
+          <Zap strokeWidth={ICON_STROKE} aria-hidden />
+          {/* One of the three stands here, by how the meter is (see .hud-od-hint). */}
+          <span className="hud-od-hint filling">Hit glowing notes</span>
+          <span className="hud-od-hint ready">
+            {mode !== 'touch' && !replay && (
+              <>
+                Press{' '}
+                {usingPad ? (
+                  <PadGlyph input={settings.padOverdrive} style={style} />
+                ) : (
+                  <kbd className="keycap-hint">{keyLabel(settings.overdriveKey)}</kbd>
+                )}
+              </>
+            )}
+          </span>
+          <span className="hud-od-hint on">Double points</span>
           <span className="hud-od-word">Overdrive</span>
-          {mode !== 'touch' && !replay && (
-            <span className="hud-od-key">
-              {usingPad ? (
-                <PadGlyph input={settings.padOverdrive} style={style} />
-              ) : (
-                <kbd className="keycap-hint">{keyLabel(settings.overdriveKey)}</kbd>
-              )}
-            </span>
-          )}
-        </span>
-        {/* One of the three stands here, by how the meter is (see .hud-od-hint). */}
-        <span className="hud-od-hint filling">Play a glowing phrase to fill it</span>
-        <span className="hud-od-hint ready">Ready to start</span>
-        <span className="hud-od-hint on">Every point counts double</span>
-        <span className="hud-od-meter" aria-hidden />
-      </button>
+          <span className="hud-od-meter" aria-hidden />
+        </button>
+      </div>
       <div className="hud-feedback">
         <div className="fb-tag" data-hud="feedback">
           <span data-hud="fb-word" />

@@ -2,7 +2,7 @@ import type { BandLevels } from '../../audio/bands';
 import type { GraphicsSettings } from '../../game/graphics';
 import type { Part } from '../../chart/types';
 import type { RingPlace, RingSeat } from '../aurora/ring';
-import type { Avatars, StageOptions } from './Stage';
+import type { Avatars, StageCast, StageOptions } from './Stage';
 import type { StageLook } from './look';
 
 /** What the music is doing, as the page last heard it. The stage reads the latest on each of its frames. */
@@ -17,9 +17,10 @@ export interface StageInput {
 
 /**
  * How often a stage draws: every frame, or a frame now and then (the picture stays up while a screen
- * on top has the machine to itself). In a hidden window no stage draws at all (see `visible`).
+ * on top has the machine to itself), or not at all (built ahead of the song it is for, see songStage).
+ * In a hidden window no stage draws at all (see `visible`).
  */
-export type StageRate = 'full' | 'frozen';
+export type StageRate = 'full' | 'frozen' | 'parked';
 
 export type Beat = 'beat' | 'downbeat';
 
@@ -49,6 +50,10 @@ export type ToStage =
   /** A drop tried out in the stage browser: the pyro fires, and the jets keep time for `seconds`. */
   | { type: 'drop'; id: number; seconds: number }
   | { type: 'finale'; id: number; seconds: number }
+  /** Makes a stage used before ready for another song: who is played, how they look, and a clean show. */
+  | { type: 'recast'; id: number; cast: StageCast }
+  /** The highway's frames come late: how far the stage steps back for it, 0 (not at all) to 3. */
+  | { type: 'relief'; id: number; level: number }
   /** Dresses the band as the players on its parts. */
   | { type: 'avatars'; id: number; avatars: Avatars }
   /** Keeps the camera on one part's band member, or lets it roam again (null). */

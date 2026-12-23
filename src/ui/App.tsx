@@ -95,7 +95,7 @@ import { HomeScreen, showOnlineTab, showReplaysTab } from './HomeScreen';
 import { DIFFICULTY_LABEL, PART_LABEL } from './icons';
 import { LibraryScreen, type SongStatus } from './LibraryScreen';
 import { LobbyScreen } from './LobbyScreen';
-import { watchStageLoading } from '../render/stage/StageView';
+import { warmSongStage } from '../render/stage/songStage';
 import { AddSongs, type Adding } from './AddSongs';
 import { bootDone, bootStep } from './boot';
 import { MenuBackground } from './MenuBackground';
@@ -484,25 +484,22 @@ export function App() {
     for (const s of songs) if (!analysisStatus[s.id]) void analysisManager.check(s.id, true);
   }, [songs, analysisStatus, device]);
 
-  // The loading screen stays until everything is there: the library, the scores, which songs have
-  // charts, and the stage behind the menus, built and drawn. Then the game opens in a quiet moment,
-  // so the entrance plays smoothly. Nothing holds it for ever: what has not come after a long wait
-  // is opened without.
-  const [patience, setPatience] = useState(0);
+  // The loading screen stays until the menus have all they show: the library, the scores and which
+  // songs have charts. Then the game opens in a quiet moment, so the entrance plays smoothly. The
+  // stage is not waited for: it is built in its worker and fades in behind the menus. Nothing holds
+  // the loading screen for ever: what has not come after a long wait is opened without.
+  const [patience, setPatience] = useState(false);
   useEffect(() => {
-    const a = window.setTimeout(() => setPatience(1), 8000);
-    const b = window.setTimeout(() => setPatience(2), 30000);
-    return () => (clearTimeout(a), clearTimeout(b));
+    const a = window.setTimeout(() => setPatience(true), 8000);
+    return () => clearTimeout(a);
   }, []);
   const libraryKnown = loaded.songs && loaded.scores && !!device && songs.every((s) => analysisStatus[s.id]);
-  const libraryReady = libraryKnown || patience >= 1;
-  const known = libraryReady && (stageReady || patience >= 2);
+  const known = libraryKnown || patience;
   useEffect(() => {
     if (booted) return bootDone();
-    if (!libraryReady) return bootStep(0.2, 'Opening your library');
-    if (!known) return watchStageLoading((share) => bootStep(0.35 + share * 0.5, share < 1 ? 'Loading the stage' : 'Building the stage'));
+    if (!known) return bootStep(loaded.songs ? 0.7 : 0.35, loaded.songs ? 'Reading your charts' : 'Opening your library');
     bootStep(1, 'Ready');
-  }, [booted, libraryReady, known]);
+  }, [booted, loaded.songs, known]);
   useEffect(() => {
     if (booted) return;
     if (!known) return;
@@ -808,6 +805,14 @@ export function App() {
   // Files dropped anywhere on a menu are imported.
   const [dragging, setDragging] = useState(false);
   const inMenus = view.name !== 'play' && view.name !== 'replay' && view.name !== 'export';
+  // The stage of the next song is built here, while the player is still choosing: once the menus have
+  // theirs and a moment has passed, so neither the entrance nor a change of settings pays for it.
+  const choosing = booted && stageReady && inMenus && view.name !== 'editor' && view.name !== 'settings';
+  useEffect(() => {
+    if (!choosing) return;
+    const later = window.setTimeout(() => warmSongStage(resolveGraphics(settings.graphics), stageVenue(settings.stage)), 1200);
+    return () => clearTimeout(later);
+  }, [choosing, settings.graphics, settings.stage]);
   const takesDrops = inMenus && view.name !== 'editor';
   useEffect(() => {
     if (!takesDrops) return;
@@ -1605,10 +1610,12 @@ export function App() {
     showOnlineTab();
     setView({ name: 'home' });
   }, []);
+  /** Where the songs of a run were picked: a run that ends, or is left, goes back there. */
+  const backToPicking = (run: Run) => setView(run.lobby.from === 'library' ? { name: 'library' } : { name: 'home' });
   const advance = (run: Run) => {
     if (run.index + 1 < run.songs.length) void playAt(run, run.index + 1);
     else if (run.songs.length > 1) setView({ name: 'summary', run: filled(run) });
-    else setView(run.lobby.from === 'library' ? { name: 'library' } : { name: 'home' });
+    else backToPicking(run);
   };
 
   // A song previews by itself (unless that is switched off): the one whose page is open, else the one
@@ -1938,7 +1945,10 @@ export function App() {
         onQuit={() => {
           setSongSettings(false);
           if (partyRun) online.quit(partyRun.songIndex);
-          setView(partyRun ? { name: 'party' } : run.test ? run.test.back : run.lobby);
+          if (partyRun) setView({ name: 'party' });
+          else if (run.test) setView(run.test.back);
+          // To the songs, not to the screen that would start this one again.
+          else backToPicking(run);
         }}
         onSkip={more ? () => void playAt(withResult(run, { song, results: null }), run.index + 1) : undefined}
         // A test play keeps no score: it goes back to the editor with how it went.

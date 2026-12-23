@@ -1,7 +1,7 @@
 import { gpuFound, type GraphicsSettings } from '../../game/graphics';
 import type { Part } from '../../chart/types';
 import type { RingPlace, RingSeat } from '../aurora/ring';
-import type { Avatars, StageOptions } from './Stage';
+import type { Avatars, StageCast, StageOptions } from './Stage';
 import { serveWorkerFetch } from '../../app/workerFetch';
 import { DEFAULT_LOOK, type StageLook } from './look';
 import type { Beat, FromStage, StageInput, StageRate, ToStage } from './protocol';
@@ -171,13 +171,6 @@ export function preloadStage() {
   else void getPageHost().then((handle) => handle({ type: 'preload' }));
 }
 
-/** Calls back with how much of the venue has loaded (0..1), now and as more of it arrives. */
-export function watchStageLoading(cb: (share: number) => void): () => void {
-  venueWatchers.add(cb);
-  cb(venueShare);
-  return () => void venueWatchers.delete(cb);
-}
-
 export class StageView {
   /** Resolves once the stage's first frame is drawn; rejects if it cannot be built. */
   readonly ready: Promise<void>;
@@ -201,7 +194,7 @@ export class StageView {
   constructor(
     private host: HTMLElement,
     private readonly graphics: GraphicsSettings,
-    private readonly options: StageOptions,
+    private options: StageOptions,
   ) {
     this.ready = new Promise<void>((resolve, reject) => {
       this.resolve = resolve;
@@ -348,6 +341,18 @@ export class StageView {
 
   finale(seconds: number) {
     this.send({ type: 'finale', id: this.id, seconds });
+  }
+
+  /** Makes the stage ready for another song (see songStage). */
+  recast(cast: StageCast) {
+    // Kept too for a stage that has to be built again (its worker stopped).
+    this.options = { ...this.options, ...cast };
+    this.send({ type: 'recast', id: this.id, cast });
+  }
+
+  /** How far the stage steps back so the highway keeps its frames, 0 (not at all) to 3. */
+  relief(level: number) {
+    this.send({ type: 'relief', id: this.id, level });
   }
 
   /** Dresses the band as the players on its parts. */

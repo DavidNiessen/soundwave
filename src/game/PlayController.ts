@@ -1,14 +1,17 @@
 import type { Chart } from '../chart/types';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Highway } from '../render/Highway';
-import { StageView } from '../render/stage/StageView';
+import type { StageView } from '../render/stage/StageView';
+import { keepSongStage, songStageWaits, takeSongStage } from '../render/stage/songStage';
 import type { Avatars } from '../render/stage/Stage';
 import type { RingPlace, RingSeat } from '../render/aurora/ring';
-import { resolveGraphics } from './graphics';
+import { FramePace } from './framePace';
+import { resolveGraphics, type GraphicsSettings } from './graphics';
 import { GameSession, PHRASE_REWARD, type Results } from './GameSession';
 import { ReplayPlayback, ReplayRecorder, replayResults, showdownMarks, type ReplayInputs, type ShowdownMarks } from './replay';
 import { feedbackFor, ShowPulse } from './showPulse';
 import { FINALE_SECONDS, REPLAY_START } from './timing';
+import { playSfx } from '../audio/sfx';
 import { BufferAnalyser } from '../audio/bufferAnalyser';
 import { LightShow } from '../input/lightbar';
 import { Rumbler } from '../input/rumble';
@@ -102,6 +105,8 @@ export class PlayController {
   /** Called after every frame is drawn, with its song time: a video takes the highway's picture then. */
   onFrame: ((t: number) => void) | null = null;
   private readonly highway: Highway;
+  /** Watches the highway's own frames, and has the stage step back when they come late. */
+  private readonly pace = new FramePace();
   /** How loud the song is in the bass, middle and treble: for the highway's glow and the stage. */
   private readonly show: ShowPulse;
   /**
@@ -282,11 +287,14 @@ export class PlayController {
     if (stageHost) {
       // Built once the highway is ready to draw: both compile their shaders in the same GPU process,
       // and the highway, which the player needs first, should not queue behind the stage's.
-      void this.highway.ready.then(() => {
+      // One that waits from before the song has nothing left to compile: it is there at once.
+      const build = () => {
         if (this.disposed) return;
         this.stageHost = stageHost;
         this.buildStage();
-      });
+      };
+      if (songStageWaits(JSON.parse(this.graphicsKey), this.venue)) build();
+      else void this.highway.ready.then(build);
     }
 
     const padBindings = chart.lanes === 5 ? settings.pad5 : settings.pad4;
@@ -550,13 +558,12 @@ export class PlayController {
   private buildStage() {
     const pending = this.stage !== this.shownStage ? this.stage : null;
     pending?.dispose();
-    const stage = new StageView(this.stageHost!, JSON.parse(this.graphicsKey), {
-      mode: 'play',
+    const stage = takeSongStage(this.stageHost!, JSON.parse(this.graphicsKey), this.venue, {
       part: this.chart.part,
-      venue: this.venue,
       avatars: this.avatars,
       ring: this.ring,
     });
+    this.pace.reset();
     if (this.places) stage.setPlaces(this.places);
     if (this.isFrozen) stage.setRate('frozen');
     this.stage = stage;
@@ -736,6 +743,11 @@ export class PlayController {
     this.onFinish(inputs ? replayResults(this.chart, inputs) : this.session.results(), inputs);
   }
 
+  /** Whether the stage may be drawn smaller to keep the highway smooth (Settings, Dynamic resolution). */
+  private get yields() {
+    return (JSON.parse(this.graphicsKey) as GraphicsSettings).dynamicResolution;
+  }
+
   private loop = () => {
     if (this.disposed || this.frames) return;
     this.raf = requestAnimationFrame(this.loop);
@@ -745,8 +757,10 @@ export class PlayController {
       this.frozenFrame = now;
     }
     const t = this.now();
-    const f = this.advance(t, performance.now());
+    const now = performance.now();
+    const f = this.advance(t, now);
     const stage = this.stage;
+    if (stage && !this.frozen && this.yields && this.pace.frame(now)) stage.relief(this.pace.level);
     if (stage && f.stage) {
       if (f.beat !== 'none') stage.beat(f.beat);
       stage.input(f.stage);
@@ -879,6 +893,11 @@ export class PlayController {
     this.feedbackTimer = window.setTimeout(() => el.classList.remove('pop'), 1150);
   }
 
+  /** A sound of the game's own over the song: only while it runs (not for a jump in a replay, nor a video's frames). */
+  private cue(name: 'charge' | 'overdrive') {
+    if (!this.frames && this.phase === 'playing') playSfx(name);
+  }
+
   private updateHud(t: number, beat: 'none' | 'beat' | 'downbeat' = 'none') {
     const s = this.session;
     const c = this.hudCache;
@@ -899,6 +918,8 @@ export class PlayController {
       this.hud.streak.textContent = String(s.streak);
     }
     const od = Math.round(s.overdrive * 100);
+    // Heard as well as seen: overdrive can be started now, and it has started.
+    if (od >= 25 && c.od < 25 && !s.overdriveActive) this.cue('charge');
     if (od !== c.od) {
       // (--od itself is the overdrive colour.)
       this.hud.root.style.setProperty('--od-level', (od / 100).toFixed(2));
@@ -907,6 +928,7 @@ export class PlayController {
       this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
     }
     if (s.overdriveActive !== c.odActive) {
+      if (s.overdriveActive) this.cue('overdrive');
       this.hud.root.classList.toggle('overdrive', s.overdriveActive);
       this.hud.root.classList.toggle('strike-ready', !!this.strike && od >= 25 && !s.overdriveActive);
     }
@@ -982,8 +1004,10 @@ export class PlayController {
     this.engine.stop();
     this.engine.onEnded = null;
     this.highway.dispose();
-    this.stage?.dispose();
-    this.shownStage?.dispose();
+    if (this.shownStage !== this.stage) this.shownStage?.dispose();
+    // The next song plays on the same stage (one that has made a video frame by frame no longer runs by itself).
+    if (this.stage && !this.frames) keepSongStage(this.stage, JSON.parse(this.graphicsKey), this.venue);
+    else this.stage?.dispose();
   }
 }
 

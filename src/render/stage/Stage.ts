@@ -22,14 +22,18 @@ import { DEFAULT_LOOK, showIntensity, type StageLook } from './look';
 import { Particles } from './Particles';
 import { Pyro, type PyroBudget } from './pyro';
 
-export interface StageOptions {
-  mode: 'play' | 'menu';
+/** What sets one song's stage apart from another's: who is played and how everyone looks. */
+export interface StageCast {
   /** The part being played: that band member gets the close-ups. */
   part?: Part;
   /** Players' looks: each part's band member in the colours of the player on it. */
   avatars?: Avatars;
   /** A Showdown: the players on a ring of podiums, in place of the band. */
   ring?: RingSeat[];
+}
+
+export interface StageOptions extends StageCast {
+  mode: 'play' | 'menu';
   /** Where the show takes place (Moonrise when not given). */
   venue?: VenueId;
   /** How the player's stage looks (colours, brightness, show): see setLookOptions. */
@@ -61,6 +65,8 @@ const PYRO: Record<Level, PyroBudget> = {
 /** Low fog rolling off the deck in quiet passages, puffs a second (none on low settings). */
 const FOG: Record<Level, number> = { off: 0, low: 0, medium: 6, high: 12 };
 const EXPOSURE = 0.86;
+/** The stage's picture, as a share of its size, at each step back for the highway (see setRelief). */
+const RELIEF_SCALE = [1, 0.8, 0.8, 0.6];
 
 /** A pulse `age` seconds old: it swells to full strength over `attack` seconds, then rings out. */
 function swell(age: number, attack: number, decay: number): number {
@@ -94,7 +100,7 @@ export class Stage {
 
   /** The camera's director: the band's, or a Showdown ring's while there is one. */
   director: Director;
-  private readonly bandDirector: Director;
+  private bandDirector: Director;
   private readonly bandSet: Cast['band'];
   /** Bass, middle and treble as the page meters them (see BandMeter). */
   private readonly bandsIn: BandLevels = { low: 0.25, mid: 0.25, high: 0.2 };
@@ -104,7 +110,7 @@ export class Stage {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4000);
   private composer: EffectComposer | null = null;
-  private readonly show: LightShow;
+  private show: LightShow;
   private readonly beams: Beams;
   private readonly crowd: Figures;
   private readonly band: Figures;
@@ -164,7 +170,7 @@ export class Stage {
   private pendingBeat: StageFrame['beat'] = 'none';
   private disposed = false;
   /** The band member picked out (the part being played). */
-  private readonly focus?: string;
+  private focus?: string;
   /** The player's stage: colours, brightness, haze, beams, show, crowd and pyro. */
   private look: StageLook = DEFAULT_LOOK;
   /** The newest frame of the player's video on the screens. */
@@ -384,6 +390,44 @@ export class Stage {
     this.screenTex.needsUpdate = true;
   }
 
+  /**
+   * Makes a stage that has played a song ready for the next: the band member picked out, the looks,
+   * the ring, and a show that starts from the beginning with nothing left burning in the air.
+   */
+  recast({ part, avatars = {}, ring }: StageCast) {
+    this.focus = part === 'vocals' ? 'vox' : part;
+    for (const p of this.players) p.spot = p.part === this.focus ? 1.3 : 1;
+    this.setAvatars(avatars);
+    this.show = new LightShow(this.menu);
+    this.frame.show = this.show.state;
+    this.venue.shots = this.venue.shotsFor(part);
+    this.bandDirector = new Director(this.venue.shots, this.menu ? 'calm' : 'auto', 7, this.menu);
+    this.setRing(ring ?? null);
+    this.pyro.clear();
+    this.flames?.hold(0, false);
+    this.finaleLeft = this.dropLeft = this.finaleNext = this.finaleShot = this.salvo = 0;
+    this.fog = this.pulse = this.barPulse = this.pulseTail = this.barTail = 0;
+    this.beatAge = this.barAge = 9;
+    this.beatClock = this.beats = this.beatDrift = this.lastBeatAt = 0;
+    this.beatPeriod = 0.5;
+    this.pendingBeat = 'none';
+    this.energy = 0.3;
+    this.setRelief(0);
+    this.lastFrame = performance.now();
+    this.lastRender = 0;
+    this.frameAvg = 16;
+    shared.uBurst.value.w = 0;
+    this.setLook(this.looks[0], 1);
+  }
+
+  /** How far the stage has stepped back for the highway: a smaller picture first, then half the frames. */
+  private relief = 0;
+  setRelief(level: number) {
+    if (level === this.relief) return;
+    this.relief = level;
+    this.applySize();
+  }
+
   overdriveStart() {
     this.show.overdriveStart();
   }
@@ -498,7 +542,7 @@ export class Stage {
 
   private applySize() {
     const { width: w, height: h, dpr } = this.size;
-    const ratio = Math.min(2, dpr) * this.g.resolution * this.dynScale;
+    const ratio = Math.min(2, dpr) * this.g.resolution * this.dynScale * RELIEF_SCALE[this.relief];
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(ratio);
@@ -531,7 +575,8 @@ export class Stage {
         : f.beat === 'beat' || this.pendingBeat === 'beat'
           ? 'beat'
           : 'none';
-    if (!exact && this.g.fpsCap && now - this.lastRender < 1000 / this.g.fpsCap - 2) return;
+    const cap = this.relief >= 2 ? Math.min(30, this.g.fpsCap || 30) : this.g.fpsCap;
+    if (!exact && cap && now - this.lastRender < 1000 / cap - 2) return;
     const dt = Math.min(0.1, (now - (this.lastRender || now)) / 1000) || 1 / 60;
     this.lastRender = now;
     if (!exact) this.adaptResolution(dt);

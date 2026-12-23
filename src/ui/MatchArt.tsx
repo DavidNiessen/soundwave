@@ -14,17 +14,26 @@ import lead from './band/lead.webp';
 import vocals from './band/vocals.webp';
 import { Cover } from './Cover';
 import { hueFor } from './coverHue';
+import { useLiveFigure } from './liveFigures';
+import { posterTitle } from './posterTitle';
 
 export type Who = Part | 'duo' | 'band';
 const FIGURE: Record<Who, string> = { vocals, lead, bass, drums, duo, band };
 
-/** A band member (or two, or all of them), cut out: decoration, so it says nothing to a screen reader. */
-export function Figure({ who, className = '', filter }: { who: Who; className?: string; filter?: string }) {
+/**
+ * A band member (or two, or all of them), cut out and playing: decoration, so it says nothing to a
+ * screen reader. `still` keeps it from moving; one recoloured by a filter never does, as the filter
+ * would run again for every frame.
+ */
+export function Figure({ who, className = '', filter, still = false }: { who: Who; className?: string; filter?: string; still?: boolean }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const src = useLiveFigure(who, FIGURE[who], ref, !still && !filter);
   return (
     <img
+      ref={ref}
       className={`figure ${className}`}
       data-who={who}
-      src={FIGURE[who]}
+      src={src}
       alt=""
       draggable={false}
       style={filter ? { filter } : undefined}
@@ -165,7 +174,7 @@ export function SongCard({
     <span className={`song-card ${className}`} style={{ ...tintStyle(t), ...style }}>
       <Cover blob={song.cover} title={song.title} />
       {accuracy !== null && <Hex value={accuracy} />}
-      <span className="song-card-title">{song.title}</span>
+      <span className="song-card-title">{posterTitle(song.title, song.artist)}</span>
       {children}
     </span>
   );

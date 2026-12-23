@@ -1,7 +1,7 @@
 import { detectGpu } from '../../game/graphics';
 import { loadVenue, watchVenue } from '../aurora/assets';
 import type { RingPlace, RingSeat } from '../aurora/ring';
-import { Stage, type Avatars } from './Stage';
+import { Stage, type Avatars, type StageCast } from './Stage';
 import type { Beat, FromStage, StageInput, StageRate, ToStage } from './protocol';
 import type { StageLook } from './look';
 
@@ -30,6 +30,8 @@ interface Slot {
   copying: boolean;
   /** A video is being made frame by frame (see `step`): the loop leaves this stage alone. */
   stepped: boolean;
+  /** The song it is for, for a stage still being built. */
+  cast?: StageCast;
   /** The players' looks, kept for a stage still being built. */
   avatars?: Avatars;
   /** The latest ring and Showdown places, for a stage still being built. */
@@ -61,7 +63,7 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
     frames++;
     const now = performance.now();
     for (const [id, slot] of slots) {
-      if (!slot.stage || slot.stepped || (!visible && !slot.capture)) continue;
+      if (!slot.stage || slot.stepped || slot.rate === 'parked' || (!visible && !slot.capture)) continue;
       if (slot.rate === 'frozen') {
         if (now - slot.lastFrozen < FROZEN_MS) continue;
         slot.lastFrozen = now;
@@ -128,6 +130,7 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
     await stage.prepare();
     if (slot.disposed) return stage.dispose();
     slot.stage = stage;
+    if (slot.cast) stage.recast(slot.cast);
     if (slot.avatars) stage.setAvatars(slot.avatars);
     if (slot.ring !== undefined) stage.setRing(slot.ring);
     if (slot.places) stage.setPlaces(slot.places);
@@ -189,6 +192,16 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
         break;
       case 'finale':
         slot.stage?.finale(m.seconds);
+        break;
+      case 'recast':
+        slot.cast = m.cast;
+        // The last song's, for a stage taken over from it.
+        slot.avatars = slot.ring = slot.places = undefined;
+        slot.beat = 'none';
+        slot.stage?.recast(m.cast);
+        break;
+      case 'relief':
+        slot.stage?.setRelief(m.level);
         break;
       case 'avatars':
         slot.avatars = m.avatars;

@@ -86,6 +86,8 @@
   --r-l: 0.95rem;
   --gutter: clamp(0.9rem, 2.8vw, 3.2rem);
   --bar-h: 4.1rem;
+  /* The widest a page gets; the action bar keeps to the same edges. */
+  --page-w: 124rem;
   --target: 2.75rem;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -854,7 +856,7 @@ img.cover {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 104rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   padding: var(--safe-t) calc(var(--gutter) + var(--safe-r)) calc(var(--bar-h) + var(--safe-b)) calc(var(--gutter) + var(--safe-l));
 }
@@ -1131,7 +1133,9 @@ img.cover {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  padding: 0.55rem calc(var(--gutter) + var(--safe-r)) calc(0.55rem + var(--safe-b)) calc(var(--gutter) + var(--safe-l));
+  --side: max(0px, (100% - var(--page-w)) / 2);
+  padding: 0.55rem calc(var(--side) + var(--gutter) + var(--safe-r)) calc(0.55rem + var(--safe-b))
+    calc(var(--side) + var(--gutter) + var(--safe-l));
   background: linear-gradient(to top, rgb(12 10 17 / 0.94) 35%, rgb(12 10 17 / 0));
   pointer-events: none;
 }
@@ -3053,12 +3057,19 @@ input.text {
   }
 }
 
-/* On the deck's foot: the multiplier, and ten ticks that fill toward its next step. */
-.hud-dial {
+/* On the deck's foot, under the strike line where the player looks: one card with the multiplier, and
+   overdrive beside it. */
+.hud-deck {
   position: absolute;
   left: var(--hw-x, 50%);
   bottom: calc(1rem + var(--safe-b));
   transform: translateX(-50%);
+  display: flex;
+  gap: 0.3rem;
+}
+/* The multiplier, and ten ticks that fill toward its next step. */
+.hud-dial {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3070,6 +3081,9 @@ input.text {
   --fill: var(--act-hi);
   --track: var(--track-hud);
 }
+.hud-deck > .hud-dial:not(:last-child) {
+  border-radius: 1.12rem 0.4rem 0.4rem 1.12rem;
+}
 .hud-mult {
   font-size: 2.6rem;
   line-height: 1;
@@ -3078,7 +3092,7 @@ input.text {
 .hud-ticks {
   width: 100%;
   height: 0.44rem;
-  margin-top: 0.4rem;
+  margin-top: auto;
   background: linear-gradient(90deg, var(--fill) calc(var(--streak-p, 0) * 100%), var(--track) 0);
   -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 0.19rem), transparent 0 calc(10% + 0.019rem));
   mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 0.19rem), transparent 0 calc(10% + 0.019rem));
@@ -3120,14 +3134,18 @@ input.text {
   scale: 1;
 }
 
-/* Overdrive: its key, what it needs or gives just now, and the meter (two cells for every phrase). */
+/* Overdrive: what to do about it just now, and the meter, a cell for every glowing phrase. One cell is
+   enough to start it, so from the first one on the card is lit and says which key to press. */
 .hud-od {
-  position: absolute;
-  right: calc(var(--hud-edge) + var(--safe-r));
-  bottom: calc(var(--hud-edge) + var(--safe-b));
-  width: 15.6rem;
-  padding: 1.1rem;
-  border-radius: 1.25rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: space-between;
+  align-items: center;
+  column-gap: 0.75rem;
+  width: 18.2rem;
+  padding: 0.6rem 0.9rem 0.65rem;
+  border-radius: 0.4rem 1.12rem 1.12rem 0.4rem;
   background: var(--panel-hud);
   color: var(--ink-hud);
   text-align: left;
@@ -3138,38 +3156,94 @@ input.text {
 .hud-od > svg {
   display: none;
 }
-.hud-od-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+.hud-od-word {
+  order: -1;
   font-size: 1.3rem;
-  line-height: 1.1;
+  line-height: 1.5;
 }
 .hud-od-hint {
   display: none;
-  margin-top: 0.4rem;
+  align-items: center;
+  gap: 0.45rem;
   font-size: 0.94rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
+  white-space: nowrap;
 }
 .hud:not(.od-ready, .overdrive) .hud-od-hint.filling,
 .hud.od-ready .hud-od-hint.ready,
 .hud.overdrive .hud-od-hint.on {
-  display: block;
+  display: flex;
 }
 .hud-od-meter {
-  display: block;
-  height: 1.6rem;
-  margin-top: 0.75rem;
+  grid-column: 1 / -1;
+  height: 0.9rem;
   background: linear-gradient(90deg, var(--fill) calc(var(--od-level, 0) * 100%), var(--track) 0);
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(12.5% - 0.27rem), transparent 0 calc(12.5% + 0.039rem));
-  mask: repeating-linear-gradient(90deg, #000 0 calc(12.5% - 0.27rem), transparent 0 calc(12.5% + 0.039rem));
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(25% - 0.3rem), transparent 0 calc(25% + 0.075rem));
+  mask: repeating-linear-gradient(90deg, #000 0 calc(25% - 0.3rem), transparent 0 calc(25% + 0.075rem));
 }
-/* Charged: the key lights up, so it is noticed at the edge of the eye without pulling it off the notes. */
-.hud.od-ready .hud-od .keycap-hint {
+.hud.od-ready .hud-od {
   background: var(--act);
   color: #fff;
+  --fill: #fff;
+  --track: rgb(255 255 255 / 0.32);
+}
+.hud.od-ready .hud-od .keycap-hint {
+  background: #fff;
+  color: #0b0a0f;
+}
+/* Just charged: the card is pressed out of the deck and a ring runs off it, three times, then it
+   stays lit and still, so it never pulls the eyes off the notes for long. */
+.hud.od-ready .hud-od::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--act-hi);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: od-ring 0.75s var(--ease-out) 3;
+}
+.hud.od-ready .hud-od {
+  animation: od-ready 0.34s var(--ease-out);
+}
+/* A low window: the deck's foot is shorter, so the card is too. */
+@media (max-height: 760px) {
+  :root:not([data-input='touch']) .hud-deck {
+    bottom: calc(0.5rem + var(--safe-b));
+  }
+  :root:not([data-input='touch']) .hud-dial {
+    width: 5rem;
+    padding: 0.3rem 0.5rem 0.45rem;
+  }
+  :root:not([data-input='touch']) .hud-mult {
+    font-size: 1.7rem;
+  }
+  :root:not([data-input='touch']) .hud-od {
+    width: 15.4rem;
+    padding: 0.3rem 0.7rem 0.45rem;
+  }
+  :root:not([data-input='touch']) .hud-od-word {
+    font-size: 1.06rem;
+  }
+  :root:not([data-input='touch']) .hud-od-meter {
+    height: 0.6rem;
+  }
+}
+@keyframes od-ready {
+  from {
+    transform: scale(1.08);
+  }
+}
+@keyframes od-ring {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.12, 1.4);
+  }
 }
 
 /* Beside the strike line: how the last note was hit, on a tag.
@@ -3625,20 +3699,28 @@ input.text {
 :root[data-input='touch'] .hud-pause-word {
   display: none;
 }
+/* By touch the two are no card on the deck, where the fingers are, but stand in the column. */
+:root[data-input='touch'] .hud-deck {
+  display: contents;
+}
 :root[data-input='touch'] .hud-dial {
+  position: absolute;
   left: auto;
   right: calc(var(--hud-edge) + var(--safe-r));
   top: calc(var(--hud-edge) + 3.7rem + var(--safe-t));
   bottom: auto;
-  transform: none;
   width: var(--edge);
   padding: 0.35rem 0.4rem 0.5rem;
-  border-radius: 0.9rem;
 }
 :root[data-input='touch'] .hud-mult {
   font-size: 1.7rem;
 }
+:root[data-input='touch'] :is(.hud-dial, .hud-od) {
+  border-radius: 0.9rem;
+}
 :root[data-input='touch'] .hud-od {
+  position: absolute;
+  right: calc(var(--hud-edge) + var(--safe-r));
   top: calc(var(--hud-edge) + 7.9rem + var(--safe-t));
   bottom: auto;
   display: flex;
@@ -3647,14 +3729,13 @@ input.text {
   gap: 0.4rem;
   width: var(--edge);
   padding: 0.6rem 0.4rem 0.5rem;
-  border-radius: 0.9rem;
 }
 :root[data-input='touch'] .hud-od > svg {
   display: block;
   width: 1.8rem;
   height: 1.8rem;
 }
-:root[data-input='touch'] .hud-od > :is(.hud-od-head, .hud-od-hint) {
+:root[data-input='touch'] .hud-od > :is(.hud-od-word, .hud-od-hint) {
   display: none;
 }
 :root[data-input='touch'] .hud-od-meter {
@@ -3663,12 +3744,6 @@ input.text {
   margin: 0;
   -webkit-mask: none;
   mask: none;
-}
-:root[data-input='touch'] .hud.od-ready .hud-od {
-  background: var(--act);
-  color: #fff;
-  --fill: #fff;
-  --track: rgb(255 255 255 / 0.32);
 }
 /* With the button on the left, it leaves the column for the other edge, under the stars. */
 :root[data-input='touch'] .play[data-od-side='left'] .hud-od {
@@ -4267,7 +4342,7 @@ input.text {
   grid-template-rows: minmax(0, 1fr);
   gap: 0.65rem;
   height: auto;
-  max-height: 46rem;
+  max-height: 58rem;
 }
 .posters[data-sets='3'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4769,10 +4844,6 @@ input.text {
   line-height: 1;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .results-artist {
   margin: 0.4rem 0 1.3rem;
@@ -5821,7 +5892,7 @@ a.btn {
 .play.replay .highway {
   --strike: 0.66;
 }
-.play.replay .hud-dial {
+.play.replay .hud-deck {
   bottom: calc(7rem + var(--safe-b));
 }
 /* By touch too: nothing here is played, so the cards need not stand clear of the lanes. */
@@ -6185,7 +6256,7 @@ a.btn {
     order: -1;
     flex: 1 1 100%;
   }
-  .play.replay .hud-dial,
+  .play.replay .hud-deck,
   :root[data-input='touch'] .play.replay .hud .hud-dial {
     bottom: calc(8.6rem + var(--safe-b));
   }
@@ -11371,7 +11442,7 @@ button.color-own {
   gap: 0.75rem;
   width: 100%;
   max-width: none;
-  max-height: 48rem;
+  max-height: 60rem;
   margin: 0;
   padding: 0;
   overflow: visible;
@@ -11544,7 +11615,7 @@ button.color-own {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  max-height: 48rem;
+  max-height: 60rem;
 }
 .pick-column {
   flex: 1;
@@ -11596,6 +11667,41 @@ button.color-own {
   overflow-y: auto;
   list-style: none;
   scrollbar-width: thin;
+  /* A row moved to by key stops clear of the edges. */
+  scroll-padding-block: 1.6rem;
+}
+/* Rows run out softly where the list goes on, instead of being cut across. */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-foot {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes list-fade-top {
+  to {
+    --fade-top: 1.5rem;
+  }
+}
+@keyframes list-fade-foot {
+  from {
+    --fade-foot: 1.5rem;
+  }
+}
+@supports (animation-timeline: scroll(self)) {
+  .pick-list {
+    mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-foot)), transparent);
+    animation:
+      list-fade-top 1ms linear both,
+      list-fade-foot 1ms linear both;
+    animation-timeline: scroll(self);
+    animation-range:
+      0 2rem,
+      calc(100% - 2rem) 100%;
+  }
 }
 .pick-list li {
   flex: none;
@@ -11772,11 +11878,12 @@ button.color-own {
   --t2: #e4dff0;
   position: relative;
   isolation: isolate;
+  container-type: inline-size;
   flex: 1.3;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1.1rem;
+  gap: clamp(0.8rem, 2.5vh, 1.9rem);
   min-width: 0;
   padding: 1.75rem;
   overflow: hidden;
@@ -11794,17 +11901,18 @@ button.color-own {
 }
 .run-poster .figure {
   left: auto;
-  right: -16%;
+  right: -19%;
   top: 7%;
   height: 104%;
   z-index: -1;
   transform: none;
   animation: run-figure 0.3s var(--ease-out);
 }
+/* The kit is as wide as it is tall: smaller and further out, so it stands clear of the numbers. */
 .run-poster .figure[data-who='drums'] {
-  right: -30%;
-  top: 20%;
-  height: 84%;
+  right: -32%;
+  top: 42%;
+  height: 62%;
 }
 @keyframes run-figure {
   from {
@@ -11832,78 +11940,180 @@ button.color-own {
   background: #a78bff;
   color: #0b0a0f;
 }
+.run-words {
+  width: 100%;
+  min-width: 0;
+}
 .run-title {
-  margin: -0.2rem 0 0;
-  max-width: 7.2em;
-  font-size: clamp(2.2rem, 4.2vw, 4rem);
+  margin: 0;
+  max-width: 66%;
+  font-size: clamp(2.1rem, 7.6cqw, 5rem);
   font-weight: 700;
-  line-height: 0.9;
+  line-height: 0.92;
   letter-spacing: -0.03em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+}
+.run-by {
+  margin: 0.6rem 0 0;
+  max-width: 60%;
+  overflow: hidden;
+  font-size: 1.06rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-by:empty {
+  display: none;
+}
+.run-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.2rem;
 }
 .run-score {
-  font-size: clamp(2.6rem, 5.2vw, 4.75rem);
+  font-size: clamp(2.6rem, 10cqw, 6.4rem);
   font-weight: 700;
   line-height: 0.9;
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
+}
+.run-poster .stars,
+.run-poster .stars svg {
+  filter: none;
 }
 .run-poster .stars svg {
   width: 1.9rem;
   height: 1.9rem;
   color: rgb(11 10 15 / 0.25);
   fill: rgb(11 10 15 / 0.12);
-  filter: none;
 }
 .run-poster .stars svg.on {
   color: #0b0a0f;
   fill: #0b0a0f;
 }
-.run-stats {
-  margin: 0;
-  font-size: 1.06rem;
-}
-.run-stats > div {
-  display: flex;
-  min-height: 1.95rem;
-}
-.run-stats dt {
-  width: 9.4rem;
+.run-rank {
+  margin: -0.4rem 0 0;
   font-weight: 600;
 }
-.run-stats dd {
+/* Every note of the run in one bar, and the numbers it is made of under it. */
+.run-hits {
+  width: min(100%, clamp(18rem, 48cqw, 30rem));
+}
+.run-bar {
+  display: flex;
+  gap: 0.2rem;
+  height: 0.8rem;
+}
+.run-bar i {
+  flex: 1 1 0;
+  min-width: 0.35rem;
+  border-radius: 0.2rem;
+  background: var(--hit);
+}
+.run-hits [data-hit='perfect'] {
+  --hit: #0b0a0f;
+}
+.run-hits [data-hit='great'] {
+  --hit: #6a3df0;
+}
+.run-hits [data-hit='good'] {
+  --hit: #b39bff;
+}
+.run-hits [data-hit='miss'] {
+  --hit: #d4213f;
+}
+.run-hits dl,
+.run-facts {
+  display: flex;
   margin: 0;
+}
+.run-hits dl {
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+.run-hits dt,
+.run-facts dt {
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.run-hits dt::before {
+  content: '';
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.4rem;
+  border-radius: 0.15rem;
+  background: var(--hit);
+}
+.run-hits dd,
+.run-facts dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.35rem;
   font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+}
+.run-facts {
+  gap: 2.2rem;
 }
 .run-note {
   margin: 0;
-  max-width: 17rem;
+  max-width: 24rem;
   font-weight: 600;
 }
+/* Along the foot in one row, wrapping where the poster is narrow. They never leave it. */
 .run-actions {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
-  width: 15.5rem;
+  width: 100%;
   margin-top: auto;
 }
 .run-actions .btn {
-  flex: 1 1 100%;
   justify-content: space-between;
+  gap: 1rem;
 }
-.run-actions .btn.half {
-  flex: 1 1 40%;
+.run-actions .btn.primary {
+  flex: 0 1 14rem;
 }
 .run-actions .btn[aria-pressed='true'] {
   background: #fff;
   color: #0b0a0f;
 }
+.run-poster .run-actions .btn[aria-pressed='true'] .keycap-hint {
+  background: #0b0a0f;
+  color: #fff;
+}
+/* The day over the replays played on it. */
+.pick-list .pick-day {
+  padding: 0.7rem 0.25rem 0.1rem;
+  color: var(--ink-2);
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+.pick-list .pick-day:first-child {
+  padding-top: 0.2rem;
+}
+.pick-end small {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--ink-2);
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-align: right;
+}
+.pick-end:has(small) {
+  text-align: right;
+  line-height: 1.15;
+}
 
 /* Stage: the live stage stands in the frame, with the cards beside it. */
 .home-body[data-tab='stage'] .stages {
-  max-height: 48rem;
+  max-height: 60rem;
 }
 .stage-frame {
   position: relative;
@@ -12075,7 +12285,7 @@ button.color-own {
   display: flex;
   flex-direction: column;
   height: 100%;
-  max-width: 104rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   padding: var(--safe-t) calc(var(--gutter) + var(--safe-r)) calc(var(--bar-h) + var(--safe-b)) calc(var(--gutter) + var(--safe-l));
   border-radius: 0;
@@ -12083,7 +12293,7 @@ button.color-own {
   animation: slide-fwd 0.35s var(--ease) backwards;
 }
 .overlay.page .panes {
-  max-height: 46rem;
+  max-height: 58rem;
 }
 .page-question {
   flex: none;
@@ -12703,13 +12913,6 @@ button.color-own {
   letter-spacing: -0.04em;
   text-transform: uppercase;
   overflow-wrap: anywhere;
-}
-.song-page-title.long {
-  font-size: clamp(2.6rem, 5.6vw, 5.2rem);
-}
-.song-page-title.longer {
-  font-size: clamp(1.9rem, 3.6vw, 3.4rem);
-  line-height: 0.95;
 }
 .song-page-facts {
   margin: 1rem 0 1.5rem;
@@ -13930,13 +14133,6 @@ button.color-own {
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
-.lb-title.long {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: clamp(1.6rem, 2.8vw, 2.6rem);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
 .lb-segs {
   display: flex;
   flex-wrap: wrap;
@@ -14400,6 +14596,8 @@ button.color-own {
 }
 .set-table {
   width: 100%;
+  /* The columns share the width, so a long song or player name never pushes the last one out. */
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 1.06rem;
   font-weight: 700;
@@ -14409,8 +14607,10 @@ button.color-own {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.set-table thead th:first-child {
+  width: 36%;
+}
 .set-table thead th {
-  max-width: 7rem;
   height: 2rem;
   overflow: hidden;
   font-size: 0.94rem;
@@ -14423,7 +14623,10 @@ button.color-own {
 .set-table tbody th {
   height: 3rem;
   padding: 0;
+  overflow: hidden;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .set-table .best {
   display: inline-block;
@@ -14779,12 +14982,12 @@ button.color-own {
 .party-board-row.hit:not(.me) .party-name {
   color: #c22a45;
 }
-/* A Showdown's Strike: whom it would hit, on a card over the overdrive that pays for it. */
+/* A Showdown's Strike: whom it would hit, on a card in the corner beside the deck. */
 .sd-ready {
   left: auto;
   right: calc(1.5rem + var(--safe-r));
   top: auto;
-  bottom: calc(11.4rem + var(--safe-b));
+  bottom: calc(1.5rem + var(--safe-b));
   translate: none;
   align-items: stretch;
   gap: 0.5rem;
@@ -15032,7 +15235,7 @@ button.color-own {
   margin: 1.3rem 0 0;
   font-size: 1rem;
 }
-.app:has(:is(.first-start, .way-page, .podium-page)) .action-bar {
+.app:has(:is(.page.results, .first-start, .way-page, .podium-page)) .action-bar {
   background: none;
 }
 /* The bar over a bright scene: dark words with dark keys, and nothing around them. */
@@ -15992,12 +16195,37 @@ button.color-own {
     min-height: 0;
     gap: 0.8rem;
   }
-  /* The player stands to the right of the numbers, small enough to leave them readable. */
+  /* The player stands beside the title and the score, and fades out over the numbers under them. */
   .run-poster .figure,
   .run-poster .figure[data-who='drums'] {
-    top: auto;
-    bottom: -1.5rem;
-    right: -7rem;
-    height: 25rem;
+    top: 1.2rem;
+    right: -5.5rem;
+    height: 17rem;
+    -webkit-mask-image: linear-gradient(#000 60%, transparent 78%);
+    mask-image: linear-gradient(#000 60%, transparent 78%);
   }
+  .run-poster .figure[data-who='drums'] {
+    right: -8rem;
+  }
+  .run-actions .btn {
+    flex: 1 1 auto;
+  }
+  .run-actions .btn.primary {
+    flex: 1 1 100%;
+  }
+}
+
+/* A title that measures itself (FitTitle.tsx). */
+.fit-title {
+  overflow-wrap: normal;
+}
+.fit-title.cut {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  /* Room for the letters that reach out of a tight line. */
+  padding-block: 0.12em;
+  margin-block: -0.12em;
 }

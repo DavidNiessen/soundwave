@@ -52,8 +52,11 @@
       /* Leaving (see bootDone): the record, the line and the words lift towards the player and blur
          away, the title flies up to become the menu's own, and the backdrop dissolves into the menu. */
       #boot.leaving {
-        pointer-events: none;
         cursor: auto;
+      }
+      /* The menu takes clicks once it can be seen, not before (see lockInput in boot.ts). */
+      #boot.open {
+        pointer-events: none;
       }
       #boot.leaving::before {
         animation: boot-dissolve 0.62s cubic-bezier(0.4, 0, 0.2, 1) 0.14s forwards;

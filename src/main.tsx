@@ -6,7 +6,7 @@ import { findStage } from './game/stages';
 import { setActiveStage } from './render/stage/showStage';
 import { preloadStage } from './render/stage/StageView';
 import { App } from './ui/App';
-import { bootDone, bootFonts } from './ui/boot';
+import { bootDone, bootFonts, lockInput } from './ui/boot';
 import './ui/fonts/bai-jamjuree/bai-jamjuree.css';
 import './ui/styles.css';
 
@@ -34,6 +34,7 @@ function isolate() {
 }
 isolate();
 
+lockInput();
 bootFonts();
 const root = document.getElementById('root')!;
 if (import.meta.env.DEV && location.hash.startsWith('#stage')) {

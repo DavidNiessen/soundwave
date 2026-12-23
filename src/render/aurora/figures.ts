@@ -354,7 +354,7 @@ export class Figures {
     }
   }
 
-  /** Draws a movable person in their colours again, after `top`, `bottom`, `finish` or `recolor` changed. */
+  /** Draws a movable person in their colours again, after `top`, `bottom`, `finish`, `recolor` or `spot` changed. */
   restyle(person: Person) {
     const c = new THREE.Color();
     for (const at of this.placed.get(person) ?? []) {
@@ -369,6 +369,7 @@ export class Figures {
       set('aBottom', person.bottom);
       const vary = g.getAttribute('aVar') as THREE.InstancedBufferAttribute;
       vary.setZ(at.index, person.recolor ?? 0);
+      vary.setW(at.index, person.spot ?? 0);
       vary.needsUpdate = true;
     }
   }

@@ -76,6 +76,8 @@ export interface Venue {
   /** The static scene: buildings, rig, screens. Added to the stage's scene as it is. */
   root: THREE.Object3D;
   shots: Shot[];
+  /** The shots for a song played on `part`: its band member gets the close-ups. */
+  shotsFor(part?: Part): Shot[];
   /** Where each player stands (band keys), for the shaders that light them. */
   band: Record<string, Vec3>;
   audience: Person[];

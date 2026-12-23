@@ -155,6 +155,7 @@ export async function buildMoonrise(ctx: VenueContext): Promise<Venue> {
   return {
     root,
     shots: buildShots(data.cameras, data.band, ctx.part),
+    shotsFor: (part) => buildShots(data.cameras, data.band, part),
     band: data.band,
     audience,
     players,

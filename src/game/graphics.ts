@@ -55,7 +55,8 @@ export const PRESETS: Record<Tier, Omit<GraphicsSettings, 'preset'>> = {
   high: {
     resolution: 1,
     dynamicResolution: true,
-    fpsCap: 0,
+    // The highway keeps the screen's own rate; the stage behind it looks the same at 60.
+    fpsCap: 60,
     crowd: 'high',
     beams: 'high',
     lights: 'high',

@@ -118,6 +118,8 @@ class PadHub {
   private handlers: Handler[] = [];
   private listeners = new Set<() => void>();
   private started = false;
+  /** Presses reach nobody while the loading screen is up (see lockInput in ui/boot.ts). */
+  locked = false;
   private snap: PadSnapshot = { pads: [], lastDevice: 'keyboard', family: 'generic', lastPad: -1 };
 
   start() {
@@ -170,6 +172,7 @@ class PadHub {
   }
 
   private emit(e: PadEvent) {
+    if (this.locked) return;
     for (let i = this.handlers.length - 1; i >= 0; i--) if (this.handlers[i](e) !== false) return;
   }
 

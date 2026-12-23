@@ -656,7 +656,7 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
               anew on each switch would be blank for a moment, which flickers. */}
           <div className="set-detail-art" aria-hidden>
             {FIGURES.map((who) => (
-              <Figure key={who} who={who} className={who === TAB_FIGURE[tab] ? 'on' : ''} />
+              <Figure key={who} who={who} still={who !== TAB_FIGURE[tab]} className={who === TAB_FIGURE[tab] ? 'on' : ''} />
             ))}
           </div>
         </aside>
