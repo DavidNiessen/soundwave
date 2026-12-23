@@ -266,6 +266,8 @@ export class PlayController {
     // The canvas changes size with the window and when the touch pads take the bottom of the screen.
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(highwayCanvas);
+    // The text size can be changed over a paused song, and the deck's card with it.
+    this.observer.observe(hud.dial.parentElement!);
     window.addEventListener('resize', this.resize);
     this.placeKeys();
     if (this.playback) return;
@@ -471,8 +473,19 @@ export class PlayController {
   private placeKeys() {
     const pos = this.highway.padScreenPositions();
     if (!pos.length) return;
-    // The labels stand just past the strike line; the multiplier has the deck's foot below them.
-    const foot = this.highway.footRow(Math.max(84, Math.min(170, window.innerHeight * 0.142)));
+    // The labels stand just past the strike line; the multiplier has the deck's foot below them. Its
+    // card grows with the text and the row with the window, so the row is lifted where they would
+    // meet, and where the strike line leaves no room for that the card is made smaller.
+    const deck = this.hud.dial.parentElement!;
+    const cap = this.hud.keys[0]?.offsetHeight ?? 0;
+    const below = this.hud.root.clientHeight - deck.offsetTop - deck.offsetHeight;
+    const clear = cap * 0.75; // from the row's middle down to the card: half a key and a gap
+    const usual = Math.max(84, Math.min(170, window.innerHeight * 0.142));
+    const foot = this.highway.footRow(cap ? Math.max(usual, below + deck.offsetHeight + clear) : usual);
+    // By touch there are no labels, and the card stands in the column at the side.
+    const room = this.hud.root.clientHeight - foot[0].y - clear - below;
+    const fit = cap && deck.offsetHeight ? Math.max(0.6, Math.min(1, room / deck.offsetHeight)) : 1;
+    deck.style.setProperty('--deck-fit', fit.toFixed(3));
     foot.forEach((p, i) => {
       const key = this.hud.keys[i];
       if (key) key.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
