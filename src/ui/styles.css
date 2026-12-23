@@ -81,6 +81,11 @@
   /* A gentler landing than --ease, for large things that arrive (the home tiles). */
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ring-ms: 200ms;
+  /* The focus ring is a line this wide, this far off its control. Controls in a row where one is
+     filled in stand --ring-gap apart, so the ring on one is never drawn over its neighbour. */
+  --ring-w: 3px;
+  --ring-off: 3px;
+  --ring-gap: calc(var(--ring-off) + var(--ring-w) + 2px);
   --r-s: 0.35rem;
   --r-m: 0.6rem;
   --r-l: 0.95rem;
@@ -460,8 +465,8 @@ ol {
   pointer-events: none;
   opacity: 0;
   border-radius: var(--ring-radius, var(--r-m));
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: var(--ring-w) solid var(--focus);
+  outline-offset: var(--ring-off);
   transition: opacity 0.16s;
 }
 .focus-ring.on {
@@ -2029,7 +2034,7 @@ img.cover {
 .diff-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.35rem;
+  gap: var(--ring-gap);
   padding: 0.3rem;
   border-radius: calc(var(--r-m) + 0.3rem);
   background: var(--well);
@@ -2219,7 +2224,7 @@ img.cover {
 }
 .tab-row {
   display: flex;
-  gap: 0.15rem;
+  gap: var(--ring-gap);
   padding: 0.3rem;
   border-radius: calc(var(--r-m) + 0.3rem);
   background: var(--well);
@@ -3992,6 +3997,9 @@ input.text {
   .home-body {
     justify-content: flex-start;
     overflow-y: auto;
+    /* Room for the first card's lift, which the scrolling would cut (see .online-panel). */
+    margin-top: -0.7rem;
+    padding-top: 0.7rem;
     padding-bottom: 1rem;
   }
   .tiles {
@@ -5729,9 +5737,12 @@ kbd.mark {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 .home-tabs .tab-row {
-  gap: 0.1rem;
   padding: 0;
   background: none;
+}
+/* No ring is drawn for a finger, and a phone needs the width for the words. */
+:root[data-input='touch'] .home-tabs .tab-row {
+  gap: 0.1rem;
 }
 .home-tabs .tab {
   height: 2.9rem;
@@ -9940,7 +9951,6 @@ button.color-own {
   padding-bottom: 0.8rem;
 }
 .set-tabs .tab-row {
-  gap: 0.35rem;
   padding: 0;
   background: none;
 }
@@ -11228,8 +11238,12 @@ button.color-own {
   margin: 0 0 0 auto;
 }
 
+/* The tab itself scrolls here, so it keeps the room for a card's lift (see .online-panel): without
+   it the scrolling cuts the top, corners and all, off a card under the pointer. */
 .home-body[data-tab='online'] {
   overflow-x: hidden;
+  margin-top: -0.7rem;
+  padding-top: 0.7rem;
 }
 
 /* ------------------------------------------------------------------------------------------- */
@@ -12202,7 +12216,7 @@ button.color-own {
 .switch-row {
   flex: none;
   display: flex;
-  gap: 0.25rem;
+  gap: var(--ring-gap);
   padding: 0.25rem;
   border-radius: 0.9rem;
   background: var(--raised);
@@ -12589,7 +12603,7 @@ button.color-own {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--ring-gap);
 }
 .source {
   min-height: 2.75rem;
@@ -13243,7 +13257,7 @@ button.color-own {
 .segbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--ring-gap);
   padding: 0.25rem;
   border-radius: 0.9rem;
   background: #26232f;
