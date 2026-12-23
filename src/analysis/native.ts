@@ -133,10 +133,11 @@ export function nativeSession(key: string, entry: string): NativeSession {
 }
 
 /**
- * The keys the app keeps the models under. The stem model's is its source's id; the two bundled
+ * The keys the app keeps the models under. The stem model's is its source's id; the bundled
  * models' must change whenever their files in public/models do.
  */
 export const PITCH_MODEL = { key: 'basic-pitch-nmp-1', entry: 'nmp.onnx' };
+export const VOICE_MODEL = { key: 'swift-f0-0.3-1', entry: 'swift-f0.onnx' };
 export const BEAT_MODEL = { key: 'beat-this-small0-1', entry: 'small0.onnx' };
 
 /** Hands one of the game's bundled models (by its URL) to the app, once. */

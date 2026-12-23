@@ -254,7 +254,7 @@ export async function analyzeParts(signal: Float32Array, mix: MixAnalysis, opts:
       );
       clock.lap('stem levels');
       if (st.vocals && silent(st.vocals)) vocals = [];
-      else if (st.vocals && sn.vocals.length) vocals = vocalLineFromStem({ signal: st.vocals, sr, notes: sn.vocals, mixLoudness });
+      else if (st.vocals) vocals = vocalLineFromStem({ signal: st.vocals, sr, contour: sn.vocals, mixLoudness });
       clock.lap('vocal line');
       report('melody', 0.4);
       // Lead follows the instrument only: where no instrument plays, the part rests (like a real chart).

@@ -4,7 +4,7 @@ import { wavBytes } from '../../audio/wav';
 import { ANALYSIS_SAMPLE_RATE, STEM_NAMES, type StemName, type StemNotes } from '../types';
 import { stemModel } from './model';
 import { joinPartsOf, MODEL_RATE, MODEL_STEMS, segmentOffsets, songLevel } from './separate';
-import { storeBundledModel, storeModel, PITCH_MODEL } from '../native';
+import { storeBundledModel, storeModel, PITCH_MODEL, VOICE_MODEL } from '../native';
 import { analysisHold } from '../hold';
 import { Stopwatch } from '../timing';
 import { analysisDevice, onWebKit } from './support';
@@ -15,7 +15,7 @@ import type { ModelDevice, SeparationRequest, SeparationResponse } from './worke
 export interface StemResult {
   /** Each stem as WAV bytes (mono, 16-bit, at the analysis rate), also kept for listening. */
   stems: Record<StemName, ArrayBuffer>;
-  /** What the transcriber heard in the bass, vocal and instrument stems. */
+  /** The notes heard in the bass and instrument stems, and the pitch of the singing. */
   notes: StemNotes;
 }
 
@@ -80,6 +80,7 @@ export const stemAnalyzer: StemAnalyzer = async (songId, onProgress, signal) => 
   const [left, right] = await modelInput(await loadSongBuffer(songId));
   clock.lap('decoding');
   const pitchModelUrl = new URL(`${import.meta.env.BASE_URL}models/basic-pitch/nmp.onnx`, location.href).href;
+  const voiceModelUrl = new URL(`${import.meta.env.BASE_URL}models/swift-f0/swift-f0.onnx`, location.href).href;
   // The app runs the models itself: it is handed them once and keeps them (see analysis/native.ts).
   const native = device === 'native' ? { key: stemModel.source.id, entry: stemModel.source.entry } : undefined;
   if (native) {
@@ -89,6 +90,7 @@ export const stemAnalyzer: StemAnalyzer = async (songId, onProgress, signal) => 
       async () => (await stemModel.load()).files,
     );
     await storeBundledModel(PITCH_MODEL, pitchModelUrl);
+    await storeBundledModel(VOICE_MODEL, voiceModelUrl);
   }
   const model = native ? null : await stemModel.load();
   if (signal.aborted) throw abortError();
@@ -148,7 +150,7 @@ export const stemAnalyzer: StemAnalyzer = async (songId, onProgress, signal) => 
     () => {
       const pitched = { bass: rated.bass.slice(), vocals: rated.vocals.slice(), other: rated.other.slice() };
       return {
-        req: { type: 'transcribe', stems: pitched, device: used, pitchModelUrl },
+        req: { type: 'transcribe', stems: pitched, device: used, pitchModelUrl, voiceModelUrl },
         transfer: Object.values(pitched).map((s) => s.buffer),
       };
     },

@@ -2,9 +2,10 @@
 import * as ort from 'onnxruntime-web/webgpu';
 import { proxyWorkerFetch } from '../../app/workerFetch';
 import { transcribeOnnx } from '../pitch/basicPitchOnnx';
-import { nativeSession, PITCH_MODEL } from '../native';
+import { voicePitch } from '../pitch/voiceModel';
+import { nativeSession, PITCH_MODEL, VOICE_MODEL } from '../native';
 import { GpuReader, loadRuntime, nudgeCollector, openOnDevice, runtimeMemory } from '../runtime';
-import type { StemNotes } from '../types';
+import { ANALYSIS_SAMPLE_RATE, type StemNotes } from '../types';
 import type { LoadedModel } from './model';
 import { PAIR_CHANNELS, PAIR_PLANES, pairOutput, separatePart, type SegmentModel, type StemPart } from './separate';
 import { BINS, FRAMES, SEGMENT } from './stft';
@@ -46,6 +47,7 @@ export type SeparationRequest =
       stems: Record<'bass' | 'vocals' | 'other', Float32Array>;
       device: ModelDevice;
       pitchModelUrl: string;
+      voiceModelUrl: string;
     };
 
 export type SeparationResponse =
@@ -286,7 +288,7 @@ self.onmessage = async (e: MessageEvent<SeparationRequest>) => {
     if (!held) resume?.();
     return;
   }
-  if (req.type === 'transcribe') return transcribeStems(req.stems, req.pitchModelUrl, req.device);
+  if (req.type === 'transcribe') return transcribeStems(req);
   if (req.device === 'native') return separateInApp(req);
   try {
     await loadRuntime(ort, req.device);
@@ -369,28 +371,45 @@ async function letGoOfGpu() {
 /** Separation is nearly all of the work, on a graphics card and on a processor alike. */
 const share = 0.9;
 
-async function transcribeStems(stems: Record<'bass' | 'vocals' | 'other', Float32Array>, url: string, device: ModelDevice) {
+/**
+ * The singing pitch model (SwiftF0, 135 KB), always on the processor: a four-minute song takes it a
+ * second or two there, less than a graphics card needs to get ready for it.
+ */
+async function openVoiceSession(url: string): Promise<ort.InferenceSession> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`the singing model could not be loaded (${res.status})`);
+  return ort.InferenceSession.create(new Uint8Array(await res.arrayBuffer()), { executionProviders: ['wasm'], logSeverityLevel: 3 });
+}
+
+async function transcribeStems({ stems, device, pitchModelUrl, voiceModelUrl }: Extract<SeparationRequest, { type: 'transcribe' }>) {
   try {
-    if (device !== 'native') await loadRuntime(ort, device);
-    const notes = {} as StemNotes;
-    const pitched = ['bass', 'vocals', 'other'] as const;
-    const transcriber =
-      device === 'native' ? nativeSession(PITCH_MODEL.key, PITCH_MODEL.entry).session : await openPitchSession(url, device);
-    for (const [i, name] of pitched.entries()) {
-      const at = share + ((1 - share) * i) / pitched.length;
-      const label = name === 'other' ? 'Transcribing instruments' : `Transcribing ${name}`;
-      post({ type: 'progress', progress: at, step: label });
-      const t = await transcribeOnnx(ort, transcriber, stems[name], (p) =>
-        post({ type: 'progress', progress: at + ((1 - share) * p) / pitched.length, step: label }),
-      );
-      notes[name] = t.notes;
+    const native = device === 'native';
+    if (!native) await loadRuntime(ort, device);
+    const steps = 3;
+    const report = (done: number, step: string) => post({ type: 'progress', progress: share + ((1 - share) * done) / steps, step });
+
+    report(0, 'Transcribing vocals');
+    const started = performance.now();
+    const singer = native ? nativeSession(VOICE_MODEL.key, VOICE_MODEL.entry).session : await openVoiceSession(voiceModelUrl);
+    const vocals = await voicePitch(ort, singer, stems.vocals, ANALYSIS_SAMPLE_RATE);
+    await singer.release();
+    post({ type: 'log', message: `followed the singing in ${Math.round(performance.now() - started)} ms` });
+
+    const transcriber = native ? nativeSession(PITCH_MODEL.key, PITCH_MODEL.entry).session : await openPitchSession(pitchModelUrl, device);
+    const transcribe = async (name: 'bass' | 'other', at: number, label: string) => {
+      report(at, label);
+      const t = await transcribeOnnx(ort, transcriber, stems[name], (p) => report(at + p, label));
       post({
         type: 'log',
         message: `transcribed ${name} on ${device} in ${Math.round(t.modelMs + t.notesMs)} ms (${Math.round(t.notesMs)} ms of it decoding notes), runtime memory ${runtimeMemory()} MB`,
       });
-    }
+      return t.notes;
+    };
+    const bass = await transcribe('bass', 1, 'Transcribing bass');
+    const other = await transcribe('other', 2, 'Transcribing instruments');
     await transcriber.release();
     if (device === 'gpu') await letGoOfGpu();
+    const notes: StemNotes = { bass, vocals, other };
     post({ type: 'done', notes, device });
   } catch (err) {
     post({ type: 'error', message: (err as Error).message || String(err) });
