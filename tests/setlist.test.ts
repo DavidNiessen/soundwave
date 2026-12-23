@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GOLD_THRESHOLD, starProgress, STAR_THRESHOLDS } from '../src/game/scoring';
-import { formatTime, partForSong, pruneSetlist, SET_MAX, songParts, suggestSets, toggleSong } from '../src/game/setlist';
+import { dealable, formatTime, partForSong, playTab, pruneSetlist, SET_MAX, songParts, suggestSets, toggleSong } from '../src/game/setlist';
 import { modeForKey, modeForPointer } from '../src/input/inputMode';
 
 describe('setlist', () => {
@@ -61,6 +61,36 @@ describe('suggested sets', () => {
     expect(suggestSets([song('a', 1)], new Set(), 1)).toEqual([]);
     // Two songs, none played: shuffle, newest and unplayed would all be the same two.
     expect(suggestSets([song('a', 1), song('b', 2)], new Set(), 1).map((s) => s.id)).toEqual(['shuffle']);
+  });
+});
+
+describe('songs from a server on the Play tab', () => {
+  const song = (id: string) => ({ id, addedAt: 1, duration: 100 });
+  const all = () => true;
+
+  it('deals sets from the server’s songs for a player with none of their own', () => {
+    const deck = dealable([], all, [song('x'), song('y')], true);
+    expect(suggestSets(deck, new Set(), 1)[0].songs.sort()).toEqual(['x', 'y']);
+  });
+
+  it('puts the player’s playable songs first and lists a song on both sides once', () => {
+    const deck = dealable([song('a'), song('b'), song('c')], (id) => id !== 'b', [song('c'), song('x')], true);
+    expect(deck.map((s) => s.id)).toEqual(['a', 'c', 'x']);
+  });
+
+  it('leaves the server’s own copy of a song out while the player’s is not ready', () => {
+    expect(dealable([song('a')], () => false, [song('a')], true)).toEqual([]);
+  });
+
+  it('does not deal songs that would be downloaded', () => {
+    expect(dealable([song('a')], all, [song('x')], false).map((s) => s.id)).toEqual(['a']);
+  });
+
+  it('asks for a first song only when there is none anywhere', () => {
+    expect(playTab(0, 0, false)).toBe('first');
+    expect(playTab(0, 0, true)).toBe('connecting');
+    expect(playTab(0, 3, false)).toBe('sets');
+    expect(playTab(2, 0, true)).toBe('sets');
   });
 });
 
