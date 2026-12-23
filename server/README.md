@@ -134,6 +134,11 @@ account and a week. The owner and moderators make them in any mode (Admin → **
 person, a group of ten, or with no limit to post for a whole community. An invite lets its holder
 past a server password too.
 
+A party's link (**Copy invite** in the party) is the same page with the party's code,
+`/join?party=B7KQX&invite=…`: the game joins the party once the player is signed in. Its invite is
+made with it where the server wants one, for a full party's 15 friends and a day: on an invite-only
+server by any player, on one with a password by the owner and moderators. A public server's has none.
+
 ## Leaderboards
 
 A finished song comes with its run, the inputs as they were played. The server plays them into the
@@ -292,7 +297,7 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | --------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `GET /health`                                       | `{ ok, players, parties, users }` while the server and its database work            |
 | `GET /info`                                         | The server's name, description, join mode, protocol version, players online, its id |
-| `GET /join?invite=…`, `GET /join?recover=…`         | The page an invite or recovery link opens (HTML)                                    |
+| `GET /join?invite=…`, `?party=…`, `?recover=…`      | The page an invite or recovery link opens (HTML)                                    |
 | `POST /auth/challenge`                              | A challenge to sign: `{ nonce }`, good for two minutes and one try                  |
 | `POST /auth/key`                                    | Sign in with a proof (404: that key has no account here)                            |
 | `POST /auth/signup`                                 | Join: a proof and `{ name, invite?, serverPassword? }`                              |
@@ -304,6 +309,7 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { character?, top?, bottom?, finish? } \| null }`    |
 | `GET /presence`                                     | Who is online and what they are doing                                               |
 | `POST /invites`                                     | Make an invite link: `{ uses?, hours? }`                                            |
+| `POST /party/invite`                                | What a link to your party carries: `{ party, invite }` (`invite` may be null)       |
 | `POST /scores`                                      | A finished run, judged again before it is taken; `share` lists it if it is the best |
 | `GET /boards/top`                                   | The week's top players                                                              |
 | `GET /boards/:songId`                               | The charts of a song that have boards                                               |

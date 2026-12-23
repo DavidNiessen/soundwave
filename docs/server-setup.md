@@ -206,7 +206,9 @@ Copy the link and send it. It opens your server's own join page, which offers to
 app, to play in the browser, or to paste the link in by hand. Any player can also make one-time
 invites on an invite-only server (Online tab → **Invite**).
 
-Once your friends are in, start a party on the Online tab and share its code, or let Discord
+Once your friends are in, start a party on the Online tab and share its code. Or start the party
+first and send **Copy invite**'s link, which lets friends onto the server (15 accounts at most, for
+a day, on an invite-only server) and into the party at once. Or let Discord
 friends join from your status (the **Let Discord friends join** switch in the party lobby, desktop
 app only).
 
