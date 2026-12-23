@@ -238,7 +238,8 @@ whole /64 to pick addresses from. nginx needs the WebSocket headers: see
 ## Moderation
 
 The owner names more admins (role `owner`: each can do all the first one can) and moderators;
-admins and moderators remove players from the server, ban them (for a time or for good)
+admins and moderators sign players out, ban them (for a time or for good); admins also remove
+players for good, with their runs,
 and read the log of every moderation action, which records who did what to whom, when and why. In
 the game this is all on the **Admin** page (`M` on the Online tab): the players list, invites, the
 server library, the Showdown rotation, the moderation log and reported songs. The API takes a
@@ -248,6 +249,8 @@ signed-in owner's or moderator's access token:
 | ---------------------------- | ----------------------------------------------------------------------- |
 | `GET /mod/users`             | Every account, with its role, bans and whether it is online             |
 | `POST /mod/kick`             | `{ name, reason? }`                                                     |
+| `POST /mod/played` (owner)   | `{ name }`: answers `{ runs, seconds }`, what removing them would delete |
+| `POST /mod/remove` (owner)   | `{ name, reason?, confirm? }`: deletes the account and its runs         |
 | `POST /mod/ban`              | `{ name, hours?, reason? }` (no hours: for good)                        |
 | `POST /mod/unban`            | `{ name, reason? }`                                                     |
 | `POST /mod/role` (owner)     | `{ name, role: "owner" \| "moderator" \| "player" }`                    |
@@ -256,6 +259,11 @@ signed-in owner's or moderator's access token:
 | `GET /mod/reports`           | Reported songs                                                          |
 | `GET /mod/duplicates`        | Songs that may be the same song twice, most alike first                 |
 | `POST /mod/duplicates/ok`    | `{ a, b }`: these two differ; the pair is not listed again              |
+
+A kick only signs a player out: they can sign in again. `/mod/remove` deletes the account and
+everything with it except songs they shared, and needs `confirm: "DELETE"` for a player with more
+than a minute of playing. A ban goes with the account, so ban, not remove, to keep someone out.
+The log keeps a removed player's name.
 
 Moderators can only act on players, and admins on anyone but admins. An admin steps down only
 themselves (`/mod/role` with their own name), and never as the server's last admin; the last admin's

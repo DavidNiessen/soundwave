@@ -144,6 +144,18 @@ export interface UserEntry {
   online: boolean;
 }
 
+/** What a player has played on the server, to know what removing them would delete (`POST /mod/played`). */
+export interface Played {
+  /** The runs the server holds. */
+  runs: number;
+  /** The length of the songs those runs are of, together. */
+  seconds: number;
+}
+
+/** Removing a player who played longer than this asks for `REMOVE_WORD` as well: their runs go for good. */
+export const REMOVE_FREELY_S = 60;
+export const REMOVE_WORD = 'DELETE';
+
 /** What signing up or in, or refreshing, gives back. */
 export interface Session {
   user: Account;

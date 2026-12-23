@@ -229,6 +229,8 @@ Private servers can combine invites and key files.
 - **Roles:** the owner names **moderators**, who can do everything below except naming moderators.
 - **Kick and ban:** remove a player from a party or from the server, with an optional reason. A ban can be
   permanent or time-limited.
+- **Remove:** an admin deletes a player's account with their runs, after typing DELETE when they have played for
+  more than a minute.
 - **Delete:** remove a cheated score, or a reported song, everywhere on the server at once.
 - **Audit log:** every moderation action is recorded with who did it, to whom or what, when and why. Owners and
   moderators can read it in the game.

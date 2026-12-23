@@ -29,6 +29,7 @@ import {
   type Part,
   type PartyMode,
   type PartyState,
+  type Played,
   type Recovery,
   type ServerInfo,
   type ServerMessage,
@@ -44,6 +45,13 @@ import {
 import type { SoundwaveAnalysis, SoundwaveEdits, SoundwaveMeta } from '../storage/soundwaveFile';
 import { identity } from './identity';
 import { wellFormed } from './check';
+
+/** A server from before players could be removed has no such address: said as what to do about it. */
+function olderServer(e: unknown): never {
+  if (e instanceof ServerRefusal && e.status === 404 && e.message === 'There is nothing here.')
+    throw new ServerRefusal(404, 'This server is an older version that cannot remove players. Update it, then try again.');
+  throw e;
+}
 
 /** A refusal from the server, with its status (404: an identity with no account there yet, say). */
 export class ServerRefusal extends Error {
@@ -758,6 +766,14 @@ class OnlineClient {
 
   moderate(action: 'kick' | 'ban' | 'unban' | 'role', body: Record<string, unknown>) {
     return this.request<{ ok?: boolean }>(`/mod/${action}`, { body, auth: true });
+  }
+  /** How much a player has played here, which goes with their account (admins). */
+  played(name: string) {
+    return this.request<Played>('/mod/played', { body: { name }, auth: true }).catch(olderServer);
+  }
+  /** Deletes a player's account and their runs; `confirm` is the typed word, for one who has played (admins). */
+  removePlayer(name: string, reason: string, confirm?: string) {
+    return this.request<{ ok?: boolean }>('/mod/remove', { body: { name, reason, confirm }, auth: true });
   }
   /** An admin makes a one-time link that gives a player who lost their identity their account back. */
   recoveryLink(name: string) {

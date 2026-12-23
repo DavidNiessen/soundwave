@@ -255,8 +255,9 @@ copy `soundwave.db` together with its `-wal` and `-shm` files.
 
 **Moderation.** On the **Admin** page:
 
-- **Players**: find anyone, remove them, ban them (an hour, a day, a week or for good), lift a ban.
-  An admin can also set anyone's role (Player, Moderator or Admin), and make a **recovery link** for
+- **Players**: find anyone, sign them out, ban them (an hour, a day, a week or for good), lift a ban.
+  An admin can also remove a player for good, with their scores (you type DELETE if they have played
+  for more than a minute; to keep someone out, ban them instead), set anyone's role (Player, Moderator or Admin), and make a **recovery link** for
   a player who lost their identity (a new device with no backup, cleared browser data). The link
   works once, for a week: send it to that player only. Opened in their game, it gives them their
   account back with that game's identity, and signs out the old one everywhere. Admins are not

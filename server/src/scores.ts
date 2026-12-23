@@ -16,6 +16,7 @@ import {
   type Board,
   type Difficulty,
   type Part,
+  type Played,
   type RankLine,
   type Run,
   type ScoreSubmission,
@@ -349,6 +350,16 @@ export class Scores {
 
   private result(r: ScoreRow): SongScore {
     return { score: r.score, stars: r.stars, accuracy: r.accuracy, bestStreak: r.best_streak, fullCombo: !!r.full_combo };
+  }
+
+  /** How much of a player's playing is held here: what goes when their account does. */
+  playedBy(user: string): Played {
+    return this.store.db
+      .prepare(
+        `SELECT COUNT(*) AS runs, COALESCE(SUM(json_extract(c.json, '$.duration')), 0) AS seconds
+         FROM scores s JOIN charts c ON c.id = s.chart_id WHERE s.user = ?`,
+      )
+      .get(user) as unknown as Played;
   }
 
   /** A player shares one of their runs to the server's list of replays (or takes it back). */

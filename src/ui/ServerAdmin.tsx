@@ -30,7 +30,18 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { online } from '../net/client';
-import type { DuplicatePair, Invite, Role, SetSong, SharedSong, Topic, UserEntry } from '../net/protocol';
+import {
+  REMOVE_FREELY_S,
+  REMOVE_WORD,
+  type DuplicatePair,
+  type Invite,
+  type Played,
+  type Role,
+  type SetSong,
+  type SharedSong,
+  type Topic,
+  type UserEntry,
+} from '../net/protocol';
 import type { SongMeta } from '../storage/db';
 import { EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Cover } from './Cover';
@@ -522,8 +533,8 @@ const BAN_LENGTHS: [number | null, string][] = [
 
 /**
  * The server's players: a list to search, and for the one picked, what an admin or a moderator
- * may do to them (remove, ban, lift a ban; an admin also names admins and moderators and makes
- * recovery links). An admin is changed only by themselves: they can step down, unless they are the last.
+ * may do to them (sign out, ban, lift a ban; an admin also removes them, names admins and moderators
+ * and makes recovery links). An admin is changed only by themselves: they can step down, unless they are the last.
  * What cannot be undone is asked first.
  */
 function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; owner: boolean; me: string; onChange(): void }) {
@@ -533,6 +544,8 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
   const [hours, setHours] = useState<number | null>(24);
   const [note, setNote] = useState<string | null>(null);
   const [asking, setAsking] = useState<null | { title: string; hint: string; yes: string; run(): void }>(null);
+  /** The player about to be removed, by name. */
+  const [removing, setRemoving] = useState<string | null>(null);
   /** A recovery link just made, to copy and send. */
   const [recovery, setRecovery] = useState<{ name: string; link: string } | null>(null);
   const q = query.trim().toLowerCase();
@@ -584,6 +597,11 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
         </ol>
       </div>
       <div className="admin-detail">
+        {note && (
+          <p className="hint admin-note" role="status">
+            {note}
+          </p>
+        )}
         {!user ? (
           <p className="hint">Pick a player to see what you can do.</p>
         ) : (
@@ -642,15 +660,15 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
                     className="btn"
                     onClick={() =>
                       setAsking({
-                        title: `Remove ${user.name}?`,
-                        hint: 'They are signed out now. They can sign in again; a ban keeps them out.',
-                        yes: 'Remove',
-                        run: () => act('kick', {}, `${user.name} was removed.`),
+                        title: `Sign ${user.name} out?`,
+                        hint: 'They leave the server and their party now, and can sign in again at any time. A ban keeps them out.',
+                        yes: 'Sign them out',
+                        run: () => act('kick', {}, `${user.name} was signed out.`),
                       })
                     }
                   >
                     <LogOut strokeWidth={ICON_STROKE} aria-hidden />
-                    Remove from the server
+                    Sign them out
                   </button>
                   {user.bannedUntil === null ? (
                     <div className="admin-ban">
@@ -739,12 +757,15 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
                         <KeyRound strokeWidth={ICON_STROKE} aria-hidden />
                         Recovery link
                       </button>
+                      <button type="button" className="btn danger" onClick={() => setRemoving(user.name)}>
+                        <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
+                        Remove from the server
+                      </button>
                     </>
                   )}
                 </div>
               </>
             )}
-            {note && <p className="hint admin-note">{note}</p>}
             {recovery && recovery.name === user.name && (
               <div className="admin-recovery">
                 <p className="hint">Send this to {recovery.name} only. It works once, for a week:</p>
@@ -758,6 +779,21 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
           </>
         )}
       </div>
+      {removing && (
+        <RemovePlayer
+          name={removing}
+          banned={users?.find((u) => u.name === removing)?.bannedUntil != null}
+          reason={reason}
+          onClose={() => setRemoving(null)}
+          onDone={() => {
+            setNote(`${removing} was removed from the server.`);
+            setReason('');
+            setPicked(null);
+            setRemoving(null);
+            onChange();
+          }}
+        />
+      )}
       {asking && (
         <Dialog title={asking.title} variant="card" closeLabel="Go back" onClose={() => setAsking(null)}>
           {(close) => (
@@ -783,6 +819,117 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
         </Dialog>
       )}
     </div>
+  );
+}
+
+/**
+ * Removing a player for good. What goes is said first; one who has played for more than a minute
+ * is asked about twice, the second time with a word to type, as their runs cannot be brought back.
+ */
+function RemovePlayer({
+  name,
+  banned,
+  reason,
+  onClose,
+  onDone,
+}: {
+  name: string;
+  banned: boolean;
+  reason: string;
+  onClose(): void;
+  onDone(): void;
+}) {
+  const [played, setPlayed] = useState<Played | null>(null);
+  const [typing, setTyping] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    online.played(name).then(
+      (p) => !gone && setPlayed(p),
+      (e) => !gone && setError((e as Error).message),
+    );
+    return () => void (gone = true);
+  }, [name]);
+  const twice = !!played && played.seconds > REMOVE_FREELY_S;
+  const typed = word.trim().toUpperCase() === REMOVE_WORD;
+  const remove = () => {
+    if (busy || (twice && !typed)) return;
+    setBusy(true);
+    setError(null);
+    online.removePlayer(name, reason, twice ? REMOVE_WORD : undefined).then(onDone, (e) => {
+      setError((e as Error).message);
+      setBusy(false);
+    });
+  };
+  const runs =
+    played && `${played.runs} ${played.runs === 1 ? 'run' : 'runs'} (${twice ? minutes(played.seconds) : 'under a minute'} of playing)`;
+  return (
+    <Dialog title={`Remove ${name}`} variant="card" closeLabel="Keep them" onClose={onClose}>
+      {(close) => (
+        <form
+          className="pause-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (typing) remove();
+          }}
+        >
+          <h2 className="display">{typing ? 'Are you sure?' : `Remove ${name}?`}</h2>
+          {typing ? (
+            <label className="meta-field">
+              <span className="hint">
+                {name}’s {runs} cannot be brought back. Type {REMOVE_WORD} to remove them.
+              </span>
+              <input
+                key="word"
+                value={word}
+                onChange={(e) => setWord(e.target.value)}
+                placeholder={REMOVE_WORD}
+                aria-label={`Type ${REMOVE_WORD}`}
+                maxLength={12}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                autoFocus
+              />
+            </label>
+          ) : (
+            <p className="hint">
+              Their account, look and places on the leaderboards are deleted for good
+              {played ? (played.runs ? `, with ${runs}` : '. They have not played here') : ''}. Songs they shared stay.{' '}
+              {banned
+                ? 'Their ban goes with the account, so they could join again. Keep the account to keep them out.'
+                : 'They could join again as a new player; a ban keeps them out.'}
+            </p>
+          )}
+          {error && (
+            <p className="hint admin-note" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="button" className="btn primary big" data-autofocus={typing ? undefined : ''} data-sfx="back" onClick={close}>
+            Keep them
+            <EscHint />
+          </button>
+          {typing ? (
+            <button key="sure" type="submit" className="btn danger wide" disabled={!typed || busy}>
+              Remove {name} for good
+            </button>
+          ) : (
+            <button
+              key="ask"
+              type="button"
+              className="btn danger wide"
+              disabled={!played || busy}
+              onClick={() => (twice ? setTyping(true) : remove())}
+            >
+              {twice ? 'Continue' : 'Remove'}
+            </button>
+          )}
+        </form>
+      )}
+    </Dialog>
   );
 }
 
@@ -865,7 +1012,11 @@ function ModLog({ log }: { log: LogEntry[] | null }) {
         <ol className="admin-rows scroll">
           {shown.map((a, i) => (
             <li key={i} className="admin-row">
-              <span className={`admin-pill ${a.action.startsWith('ban') ? 'bad' : a.action === 'unban' ? 'good' : ''}`}>{a.action}</span>
+              <span
+                className={`admin-pill ${a.action.startsWith('ban') || a.action === 'remove' ? 'bad' : a.action === 'unban' ? 'good' : ''}`}
+              >
+                {a.action}
+              </span>
               <span className="admin-row-text">
                 <span className="admin-row-title">
                   {a.target} <span className="dim">by {a.actor}</span>

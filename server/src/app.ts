@@ -349,11 +349,18 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     },
     'POST /mod/kick': (req, body) => {
       const u = accounts.kick(me(req), body.name, body.reason);
+      drop(u.id, `A moderator signed you out.${typeof body.reason === 'string' && body.reason ? ` Reason: ${body.reason}` : ''}`);
+      notify(['users', 'log']);
+      return { ok: true };
+    },
+    'POST /mod/played': (req, body) => scores.playedBy(accounts.removable(me(req), body.name).id),
+    'POST /mod/remove': (req, body) => {
+      const u = accounts.remove(me(req), body.name, body.reason, body.confirm, (id) => scores.playedBy(id));
       drop(
         u.id,
-        `A moderator removed you from the server.${typeof body.reason === 'string' && body.reason ? ` Reason: ${body.reason}` : ''}`,
+        `An admin removed your account from this server.${typeof body.reason === 'string' && body.reason ? ` Reason: ${body.reason}` : ''}`,
       );
-      notify(['users', 'log']);
+      notify(['users', 'presence', 'boards', 'replays', 'log']);
       return { ok: true };
     },
     'POST /mod/ban': (req, body) => {
