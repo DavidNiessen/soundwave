@@ -11,6 +11,7 @@ import type { SongMeta } from '../storage/db';
 import { isSoundwaveFile } from '../storage/soundwaveFile';
 import { EscHint, Hint, useHints } from './actions';
 import { Cover } from './Cover';
+import { useLeftPlace, useListPlace } from './listPlace';
 import { Dialog } from './Dialog';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL } from './icons';
 import { analysisLabel, type SongStatus } from './LibraryScreen';
@@ -58,9 +59,6 @@ interface Props extends TrackPickerProps {
 /** What the setup card is about: a song of the library, or a file not added yet. */
 type Subject = { song: SongMeta; picked?: undefined } | { song: SongMeta; picked: PickedSong };
 
-/** The track opened last, for as long as the game is open: coming back from the editor lands on it. */
-let lastOpened: string | null = null;
-
 const editable = (st: SongStatus | undefined) => st?.state === 'ready';
 const busy = (st: SongStatus | undefined) => st?.state === 'queued' || st?.state === 'analyzing';
 
@@ -83,8 +81,11 @@ export function TrackPicker({
   onOpen,
 }: Props) {
   const hints = useHints(settings);
-  const [query, setQuery] = useState('');
-  const [currentId, setCurrentId] = useState<string | null>(null);
+  const left = useLeftPlace('tracks');
+  const [query, setQuery] = useState(left?.query ?? '');
+  const [currentId, setCurrentId] = useState<string | null>(left?.id ?? null);
+  const list = useRef<HTMLUListElement>(null);
+  useListPlace('tracks', list, { id: currentId, query });
   const [subject, setSubject] = useState<Subject | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -105,8 +106,8 @@ export function TrackPicker({
 
   // A track previews while the player is on its row, and stops when they are anywhere else.
   usePreviewRows(onCurrent);
-  /** The row focus starts on: the track that was open last, else the first. */
-  const startId = (lastOpened && shown.some((s) => s.id === lastOpened) ? lastOpened : shown[0]?.id) ?? null;
+  /** The row focus starts on: the track the player was on before (back from the editor), else the first. */
+  const startId = (left?.id && shown.some((s) => s.id === left.id) ? left.id : shown[0]?.id) ?? null;
 
   const add = () => file.current?.click();
   const first = useRef(pickSignal);
@@ -115,11 +116,7 @@ export function TrackPicker({
   }, [pickSignal]);
 
   /** Opens a song in the editor, or asks how to chart it when it has nothing to edit yet. */
-  const open = (song: SongMeta) => {
-    lastOpened = song.id;
-    onOpen(song);
-  };
-  const choose = (song: SongMeta) => (editable(status[song.id]) ? open(song) : setSubject({ song }));
+  const choose = (song: SongMeta) => (editable(status[song.id]) ? onOpen(song) : setSubject({ song }));
 
   const pick = async (f: File) => {
     try {
@@ -186,7 +183,7 @@ export function TrackPicker({
               )}
             </label>
           )}
-          <ul className="pick-list" data-nav-group="tracks" aria-label="Tracks">
+          <ul ref={list} className="pick-list" data-nav-group="tracks" aria-label="Tracks">
             {shown.map((s) => {
               const st = status[s.id];
               const working = busy(st);
@@ -271,7 +268,7 @@ export function TrackPicker({
           onScratch={onScratch}
           onOpen={(song) => {
             setSubject(null);
-            open(song);
+            onOpen(song);
           }}
           onStored={(song) => setSubject({ song })}
           onClose={() => setSubject(null)}

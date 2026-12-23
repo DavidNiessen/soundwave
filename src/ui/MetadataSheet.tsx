@@ -5,6 +5,7 @@ import type { MetaChange } from '../storage/songFile';
 import type { Settings } from '../game/settings';
 import { backInput } from '../input/pads';
 import { Hint, useHints } from './actions';
+import { albumName } from './albumName';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 
@@ -101,7 +102,13 @@ export function MetadataSheet({ song, settings, onSave, onClose }: Props) {
               </label>
               <label className="field">
                 Album
-                <input value={album} onChange={(e) => setAlbum(e.target.value)} maxLength={300} spellCheck={false} placeholder="None" />
+                <input
+                  value={album}
+                  onChange={(e) => setAlbum(e.target.value)}
+                  maxLength={300}
+                  spellCheck={false}
+                  placeholder={albumName({ title: title.trim() || song.title })}
+                />
               </label>
             </div>
           </div>

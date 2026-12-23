@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { DIFFICULTIES, PARTS } from '../chart/types';
 import { formatTime } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
+import { albumName } from './albumName';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import { Grooves, Hex, tintStyle, useTint } from './MatchArt';
@@ -67,7 +68,7 @@ export function SongSheet({
   const canSet = ready && (slot >= 0 || !setFull);
   const mine = scores.filter((s) => s.songId === song.id);
 
-  const facts = [song.artist, song.album, song.duration > 0 ? formatTime(song.duration) : ''].filter(Boolean).join('. ');
+  const facts = [song.artist, albumName(song), song.duration > 0 ? formatTime(song.duration) : ''].filter(Boolean).join('. ');
   /** What else can be done with it, as links under the buttons. */
   const more: [string, () => void, boolean?][] = [
     ['Edit charts', onEdit, !ready],

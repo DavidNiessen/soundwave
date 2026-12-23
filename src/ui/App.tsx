@@ -93,6 +93,7 @@ import { EditorScreen } from './EditorScreen';
 import { FocusRing } from './FocusRing';
 import { HomeScreen, showOnlineTab, showReplaysTab } from './HomeScreen';
 import { DIFFICULTY_LABEL, PART_LABEL } from './icons';
+import { forgetPlace } from './listPlace';
 import { LibraryScreen, type SongStatus } from './LibraryScreen';
 import { LobbyScreen } from './LobbyScreen';
 import { warmSongStage } from '../render/stage/songStage';
@@ -1700,6 +1701,12 @@ export function App() {
       cancelFocus();
     };
   }, [sceneKey, view.name, booted]);
+
+  // The library opens where it was left coming back from the editor, the lobby or a song; back on the
+  // menu or in the party the visit is over, and it starts at its top next time.
+  useEffect(() => {
+    if (view.name === 'home' || view.name === 'party') forgetPlace('library');
+  }, [view.name]);
 
   // The settings over a song close with it: a party's song plays on under them and can end there,
   // and the next song must not start under settings left open.

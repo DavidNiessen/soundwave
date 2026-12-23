@@ -25,6 +25,7 @@ import type { BestScore, SongMeta } from '../storage/db';
 import type { SharedSong } from '../net/protocol';
 import { Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
+import { useLeftPlace, useListPlace } from './listPlace';
 import { PageHead } from './PageHead';
 import { useNarrow } from './useNarrow';
 import { TAB_EVENT } from '../input/menuNav';
@@ -174,14 +175,15 @@ export function LibraryScreen({
   gathering,
   forParty = false,
 }: Props) {
-  const [query, setQuery] = useState('');
+  const left = useLeftPlace('library');
+  const [query, setQuery] = useState(left?.query ?? '');
   /** Songs picked for a menu that acts on several at once, and where a Shift-click range starts. */
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   /** The open song menu: the songs it is for and where it opens. */
   const [menu, setMenu] = useState<{ ids: string[]; at: { x: number; y: number } | null; remove?: boolean } | null>(null);
   const [sort, setSort] = useState<Sort>(loadSort);
-  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [currentId, setCurrentId] = useState<string | null>(left?.id ?? null);
   const search = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<Source>('all');
   // Once the server's songs are gone (signed out), the player's own are all there is.
@@ -249,6 +251,11 @@ export function LibraryScreen({
   };
   useEffect(() => () => clearTimeout(restTimer.current), []);
   const setTime = formatTime(picked.reduce((t, s) => t + s.duration, 0));
+
+  const grid = useRef<HTMLUListElement>(null);
+  useListPlace('library', grid, { id: currentId, query });
+  /** Focus starts on the song the player was on, else the first. */
+  const startId = (left?.id && shown.some((s) => s.id === left.id) ? left.id : shown[0]?.id) ?? null;
 
   // The song the player is on plays its preview, and only while they are on it.
   usePreviewRows(onCurrent);
@@ -494,7 +501,7 @@ export function LibraryScreen({
               )}
             </div>
           )}
-          <ul className="song-list song-grid" data-nav-group="songs" aria-label="Songs">
+          <ul ref={grid} className="song-list song-grid" data-nav-group="songs" aria-label="Songs">
             {shown.map((s, i) => {
               const st = status[s.id] ?? { state: 'idle' };
               const slot = setlist.indexOf(s.id);
@@ -513,7 +520,7 @@ export function LibraryScreen({
                   <button
                     type="button"
                     className="song-row"
-                    data-autofocus={i === 0 ? '' : undefined}
+                    data-autofocus={s.id === startId ? '' : undefined}
                     aria-pressed={ready ? slot >= 0 : undefined}
                     aria-label={`${chosen ? 'Selected. ' : ''}${s.title} by ${s.artist}. ${!ready ? (busy ? 'Being analyzed.' : st.noNotes ? 'No notes found.' : 'Not ready to play.') + ' Opens song details.' : slot >= 0 ? `In the setlist at ${slot + 1}. Press to remove.` : full ? 'The setlist is full.' : 'Press to add to the setlist.'}`}
                     onFocus={() => setCurrentId(s.id)}
@@ -540,7 +547,14 @@ export function LibraryScreen({
                         <Check strokeWidth={3} />
                       </span>
                     )}
-                    <Cover blob={s.cover} title={s.title} />
+                    <span className="song-cover">
+                      <Cover blob={s.cover} title={s.title} />
+                      {previewing === s.id && (
+                        <span className="song-playing" role="img" aria-label="Playing a preview">
+                          <Volume2 strokeWidth={ICON_STROKE} aria-hidden />
+                        </span>
+                      )}
+                    </span>
                     <Hex value={best.get(s.id)} />
                     <span className="song-text">
                       <span className="song-title">{s.title}</span>
@@ -553,11 +567,6 @@ export function LibraryScreen({
                       </span>
                       {!busy && !ready && <StatusPill status={st} />}
                     </span>
-                    {previewing === s.id && (
-                      <span className="song-playing" role="img" aria-label="Playing a preview">
-                        <Volume2 strokeWidth={ICON_STROKE} aria-hidden />
-                      </span>
-                    )}
                     <span className={`slot-badge ${slot >= 0 ? 'on' : ''}`} aria-hidden>
                       {slot >= 0 ? slot + 1 : ready && !full ? <Plus strokeWidth={ICON_STROKE} /> : null}
                     </span>
