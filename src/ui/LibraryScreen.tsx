@@ -693,7 +693,7 @@ export function LibraryScreen({
               {Array.from({ length: SET_MAX }, (_, i) => {
                 const s = picked[i];
                 return (
-                  <li key={s ? s.id : `empty-${i}`} data-slot={s?.id}>
+                  <SetSlot key={s ? s.id : `empty-${i}`} song={s}>
                     {s ? (
                       <button
                         type="button"
@@ -716,11 +716,13 @@ export function LibraryScreen({
                             <ProgressRing value={server.coming[s.id].progress} />
                           </span>
                         ) : (
-                          <X className="slot-x" strokeWidth={ICON_STROKE} aria-hidden />
+                          <span className="slot-x" aria-hidden>
+                            <X strokeWidth={ICON_STROKE} />
+                          </span>
                         )}
                       </button>
                     ) : (
-                      <div className="slot empty">
+                      <div className={`slot empty ${i === picked.length ? 'next' : ''}`}>
                         <span className="slot-num" aria-hidden>
                           {i + 1}
                         </span>
@@ -730,7 +732,7 @@ export function LibraryScreen({
                         </span>
                       </div>
                     )}
-                  </li>
+                  </SetSlot>
                 );
               })}
             </ol>
@@ -759,6 +761,16 @@ export function LibraryScreen({
         />
       )}
     </div>
+  );
+}
+
+/** A place in the setlist: a song's card is in its cover's colours, like its card in the grid. */
+function SetSlot({ song, children }: { song?: SongMeta; children: ReactNode }) {
+  const tint = useTint(song);
+  return (
+    <li data-slot={song?.id} style={tintStyle(tint)}>
+      {children}
+    </li>
   );
 }
 
