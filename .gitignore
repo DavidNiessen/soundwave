@@ -6,7 +6,6 @@ coverage/
 .vite/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
-/ml-service/
 .venv/
 venv/
 __pycache__/

@@ -24,12 +24,5 @@
     }
   ],
   "env": { "browser": true, "es2024": true },
-  "ignorePatterns": [
-    "**/dist/**",
-    "**/src-tauri/target/**",
-    "**/src-tauri/gen/**",
-    "**/public/**",
-    "models/**",
-    "local-audio/**"
-  ]
+  "ignorePatterns": ["**/dist/**", "**/src-tauri/target/**", "**/src-tauri/gen/**", "**/public/**", "models/**", "local-audio/**"]
 }
