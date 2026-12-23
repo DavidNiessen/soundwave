@@ -8,6 +8,7 @@ import { useGlyphStyle } from '../input/usePads';
 import { Hint } from './actions';
 import { Cover } from './Cover';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL } from './icons';
+import { PlaceCard, StrikeWord, type ShowdownHudProps } from './ShowdownHud';
 
 interface Props {
   title: string;
@@ -22,6 +23,8 @@ interface Props {
   onPause?(): void;
   /** Watched, not played: no lane keys and no prompt to press overdrive. */
   replay?: boolean;
+  /** A Showdown's song: the player's place, and whom the overdrive button strikes. */
+  showdown?: ShowdownHudProps;
 }
 
 /**
@@ -30,7 +33,7 @@ interface Props {
  * deck's foot, where the eyes already are, the tag for each note and the break countdown. The controller fills it in (see
  * `hudRefs`); React only lays it out.
  */
-export function PlayHud({ title, cover, position, total, chart, settings, onPause, replay = false }: Props) {
+export function PlayHud({ title, cover, position, total, chart, settings, onPause, replay = false, showdown }: Props) {
   const mode = useInputMode();
   const style = useGlyphStyle(settings.glyphs);
   const keys = chart.lanes === 5 ? settings.keys5 : settings.keys4;
@@ -80,7 +83,7 @@ export function PlayHud({ title, cover, position, total, chart, settings, onPaus
         </div>
       </div>
 
-      <div className="hud-deck">
+      <div className={`hud-deck ${showdown ? 'showdown' : ''}`}>
         <div className="hud-dial">
           <span className="hud-mult" data-hud="mult" data-level="1">
             1x
@@ -92,7 +95,14 @@ export function PlayHud({ title, cover, position, total, chart, settings, onPaus
           </span>
         </div>
 
-        <button type="button" className="hud-od" data-hud="od" data-sfx="none" tabIndex={-1} aria-label="Start overdrive">
+        <button
+          type="button"
+          className="hud-od"
+          data-hud="od"
+          data-sfx="none"
+          tabIndex={-1}
+          aria-label={showdown ? undefined : 'Start overdrive'}
+        >
           <Zap strokeWidth={ICON_STROKE} aria-hidden />
           {/* One of the three stands here, by how the meter is (see .hud-od-hint). */}
           <span className="hud-od-hint filling">Hit glowing notes</span>
@@ -109,9 +119,10 @@ export function PlayHud({ title, cover, position, total, chart, settings, onPaus
             )}
           </span>
           <span className="hud-od-hint on">Double points</span>
-          <span className="hud-od-word">Overdrive</span>
+          <span className="hud-od-word">{showdown ? <StrikeWord {...showdown} /> : 'Overdrive'}</span>
           <span className="hud-od-meter" aria-hidden />
         </button>
+        {showdown && <PlaceCard {...showdown} />}
       </div>
       <div className="hud-feedback">
         <div className="fb-tag" data-hud="feedback">

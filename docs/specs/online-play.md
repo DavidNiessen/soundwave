@@ -14,8 +14,8 @@ Decisions made while building, which override what follows:
   replays stay.
 - **Showdown, as built:** Strike has no button of its own. With hits on, the overdrive button strikes when the board
   shows someone above the player to aim at, and the charge starts the striker's own overdrive as well; first place, or
-  a player with nobody to aim at, gets overdrive alone. Rests need
-  no rule of their own: charge only comes from completing phrases, which a rest has none of. "The server's rotation" is
+  a player with nobody to aim at, gets overdrive alone. The button reads "Strike" and the name, and "Overdrive" only in
+  first place. Rests need no rule of their own: charge only comes from completing phrases, which a rest has none of. "The server's rotation" is
   a song list the owner and moderators set (`GET`/`POST /showdown/rotation`). Showdown runs are not posted to the
   leaderboards, since hits shape them. Players level at a cut all stay.
 - **Avatars, as built:** every band member comes with their own instrument and its animation (`band.glb`), so a

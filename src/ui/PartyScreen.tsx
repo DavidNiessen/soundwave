@@ -46,6 +46,7 @@ import { keysOf } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
 import { confirmInput } from '../input/pads';
 import { online, parseInvite, partyInvite, type OnlineState } from '../net/client';
+import { standing } from '../net/standing';
 import { identity, identitySupported } from '../net/identity';
 import { partySongs, type Transfer } from '../net/partySongs';
 import {
@@ -1607,16 +1608,15 @@ export function PlayerFace({ id, className = '' }: { id: string; className?: str
 }
 
 /**
- * A Showdown's board beside the highway: big pills, the leader under a crown, then the players
- * around you, yours in gold; the cut line with how far above (+) or below (−) it you are; and your
- * place, large, in the corner. The pills glide to their new places as the order changes.
+ * A Showdown's board at the bottom right: big pills, the leader under a crown, then the players
+ * around you, yours in violet, and the cut line with how far above
+ * (+) or below (−) it you are. (By touch PlaceCard stands in for the board.) The pills glide to their new places as the order changes.
  */
 function ShowdownBoard({ me }: { me: string }) {
   const s = useOnline();
   const board = useSyncExternalStore(online.subscribeBoard, online.board);
   const listRef = useRef<HTMLOListElement>(null);
-  const ranked = [...(board?.lines ?? [])].filter((l) => !l.out).sort((a, b) => b.score - a.score);
-  const at = ranked.findIndex((l) => l.id === me);
+  const { ranked, at, cut, safe, margin } = standing(board?.lines ?? [], me, s.party?.cut);
   const order = ranked.map((l) => l.id).join(',');
   // The pills glide from where they were to where they are now (FLIP).
   const tops = useRef(new Map<string, number>());
@@ -1637,17 +1637,11 @@ function ShowdownBoard({ me }: { me: string }) {
   }, [order]);
   if (!ranked.length) return null;
   const mine = ranked[at];
-  const cut = Math.min(s.party?.cut ?? ranked.length, ranked.length);
   // The leader, then the two above you and the one below (more when you lead).
   const shown = new Set<number>([0]);
   if (at >= 0) for (let i = Math.max(0, at - 2); i <= Math.min(ranked.length - 1, at + 1); i++) shown.add(i);
   else for (let i = 1; i < Math.min(4, ranked.length); i++) shown.add(i);
   const rows = [...shown].sort((a, b) => a - b);
-  // How far you are from the cut, in points: above it, ahead of the first who would go out;
-  // below it, behind the last who would stay.
-  const safe = at >= 0 && at < cut;
-  const margin =
-    at < 0 || cut >= ranked.length ? null : safe ? mine.score - (ranked[cut]?.score ?? 0) : mine.score - (ranked[cut - 1]?.score ?? 0);
   const cutRow = (
     <li key="cut" className={`sd-cut ${safe ? 'safe' : 'danger'}`} aria-label={`The cut: ${cut} go through`}>
       <Scissors strokeWidth={ICON_STROKE} aria-hidden />
