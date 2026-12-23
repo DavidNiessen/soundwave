@@ -10,8 +10,8 @@ import {
   type SegmentInfo,
   type SongLevel,
   type StemPart,
-} from './separate';
-import { BINS, FRAMES, SEGMENT } from './stft';
+} from '@soundwave/analysis/separation/separate';
+import { BINS, FRAMES, SEGMENT } from '@soundwave/analysis/separation/stft';
 
 /**
  * The work around the stem model, done by helper workers (transform.worker.ts) while the model

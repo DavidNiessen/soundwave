@@ -27,7 +27,7 @@
     "lucide-react": "^1.94.0",
     "mediabunny": "1.66.8",
     "music-metadata": "^13.6.2",
-    "onnxruntime-web": "^1.31.1",
+    "onnxruntime-web": "catalog:",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0"

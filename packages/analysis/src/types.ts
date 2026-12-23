@@ -1,7 +1,7 @@
 /**
  * Output of song analysis: what chart generation works from.
  */
-export const ANALYSIS_VERSION = 6;
+export const ANALYSIS_VERSION = 7;
 export const ANALYSIS_SAMPLE_RATE = 22050;
 
 export type DrumKind = 'kick' | 'snare' | 'hat';
@@ -72,10 +72,21 @@ export interface AnalysisResult {
 export type StemName = 'drums' | 'bass' | 'vocals' | 'other';
 export const STEM_NAMES: StemName[] = ['drums', 'bass', 'vocals', 'other'];
 
-/** Raw transcription of each separated stem (before any line extraction). */
+/** The pitch of a single voice over time (see pitch/voiceModel.ts). */
+export interface PitchContour {
+  /** Seconds between two frames; the first is at 0. */
+  hop: number;
+  /** Each frame's pitch in fractional MIDI, whether or not there is one. */
+  midi: Float32Array;
+  /** 0..1, how sure it is that the frame has a pitch and that this is it (voiced from 0.5). */
+  confidence: Float32Array;
+}
+
+/** What was heard in each separated stem (before any line extraction). */
 export interface StemNotes {
   bass: PitchedNote[];
-  vocals: PitchedNote[];
+  /** The singing, as a pitch over time: one voice, whose notes are found in it (pitch/singing.ts). */
+  vocals: PitchContour;
   other: PitchedNote[];
 }
 

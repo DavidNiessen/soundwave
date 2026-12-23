@@ -1,8 +1,9 @@
 import { bandFlux, normalize, percentile, pickPeaks } from '../dsp/onsets.ts';
 import { highpass, lowpass, refineOnset } from '../dsp/refine.ts';
 import { stft } from '../dsp/stft.ts';
-import type { PitchedNote } from '../types.ts';
-import { BASS_SPLIT, dropStrayVocals } from './lines.ts';
+import type { PitchContour, PitchedNote } from '../types.ts';
+import { dropStrayVocals } from './lines.ts';
+import { pitchBetween, sungNotes } from './singing.ts';
 
 /**
  * Lines from separated stems, timed by what you can hear.
@@ -126,39 +127,11 @@ function isOnset(env: Envelope, t: number, minLevel: number, keep = 0.9): boolea
   return after >= minLevel && after >= level(env, t - 0.1, t - 0.01) * keep;
 }
 
-/**
- * End of a held pitch: transcribers split long notes (vibrato, breathy tone) into back-to-back
- * pieces of the same pitch, so follow the chain of same-pitch pieces. `byTime` is the notes in
- * order of their starts.
- */
-function heldUntil(byTime: PitchedNote[], start: PitchedNote): number {
-  let end = start.t + start.dur;
-  for (const n of byTime) {
-    if (n.midi !== start.midi || n.t <= start.t) continue;
-    if (n.t - end > 0.12) break;
-    end = Math.max(end, n.t + n.dur);
-  }
-  return end;
-}
-
 /** Notes sounding at time t (started up to `lead` seconds later count as sounding). */
 const soundingAt = (notes: PitchedNote[], t: number, lead = 0) => notes.filter((n) => n.t <= t + lead && n.t + n.dur > t);
 
-/** Dominant (strongest, then highest) pitch sounding during [a, b]. */
-function dominantPitch(notes: PitchedNote[], a: number, b: number): PitchedNote | undefined {
-  let best: PitchedNote | undefined;
-  let bestScore = 0;
-  for (const n of notes) {
-    const overlap = Math.min(b, n.t + n.dur) - Math.max(a, n.t);
-    if (overlap <= 0) continue;
-    const score = overlap * n.strength;
-    if (score > bestScore || (score === bestScore && best && n.midi > best.midi)) {
-      bestScore = score;
-      best = n;
-    }
-  }
-  return best;
-}
+/** Notes that start with an attack at time t, as the transcription times them. */
+const struckAt = (notes: PitchedNote[], t: number) => notes.filter((n) => n.t >= t - 0.05 && n.t <= t + 0.08);
 
 /** When the sound has faded below `frac` of its level just after `t`. */
 function fadeEnd(env: Envelope, t: number, limit: number, frac: number): number {
@@ -169,71 +142,70 @@ function fadeEnd(env: Envelope, t: number, limit: number, frac: number): number 
   return limit;
 }
 
-/** Spectral flux jump that counts as a vocal attack (consonants and vowel starts are subtle). */
-const VOCAL_ATTACK_DELTA = 0.08;
 /** Quietest level (relative to the stem's loud parts) at which a syllable still counts. */
 const VOCAL_MIN_LEVEL = 0.1;
-/** How far (s) an unpitched syllable may look for a sung pitch to borrow. */
-const BORROW_WINDOW = 0.5;
 /** Unpitched sounds quieter than this are breaths, not syllables. */
-const BORROW_MIN_LEVEL = 0.25;
-/** Transcribed notes at least this confident start a syllable even without an audible attack. */
-const SOFT_ONSET_STRENGTH = 0.5;
+const SPOKEN_MIN_LEVEL = 0.25;
+/** Spectral flux jump that starts a syllable without a pitch. */
+const SPOKEN_ATTACK_DELTA = 0.12;
+/** How far (s) a syllable without a pitch may look for a sung one to borrow. */
+const BORROW_WINDOW = 0.5;
 /** Shortest syllable kept (s): quick rap syllables are often barely longer than this. */
 const MIN_SYLLABLE = 0.04;
 
+/** How much a spoken syllable's pitch moves, as a rule (see PitchedNote.bend): speech holds no note. */
+const SPOKEN_BEND = 0.3;
+
+/** The pitch of the sung note nearest to a time, when one is near enough. */
+function nearestPitch(sung: PitchedNote[], t: number): number | undefined {
+  let best: number | undefined;
+  let least = BORROW_WINDOW;
+  for (const n of sung) {
+    const away = Math.max(n.t - t, t - (n.t + n.dur));
+    if (away < least) {
+      least = away;
+      best = n.fine;
+    }
+  }
+  return best;
+}
+
+export interface VoiceInput extends Omit<StemInput, 'notes' | 'beats'> {
+  /** The voice's pitch over time. */
+  contour: PitchContour;
+}
+
 /**
- * Sung line: one note per audible syllable, plus legato pitch changes inside a held vowel.
- * Quiet breaths produce nothing; spoken or rapped syllables without a stable pitch take the
- * nearest sung pitch.
+ * Sung line: the notes found in the voice's pitch (see singing.ts), each settled onto the semitone
+ * that was meant. Loud syllables between them that hold no pitch (rapped, spoken, shouted) take the
+ * one they pass through, or without any the nearest sung one; breaths produce nothing.
  */
-export function vocalLineFromStem({ signal, sr, notes, mixLoudness }: StemInput): PitchedNote[] {
+export function vocalLineFromStem({ signal, sr, contour, mixLoudness }: VoiceInput): PitchedNote[] {
   const env = envelope(signal, sr, mixLoudness);
-  const voiced = notes.filter((n) => n.strength >= 0.15 && n.midi >= 40 && n.midi <= 88);
-  // Syllables follow each other closely and often start softer than the previous one ended, so
-  // the onset test only rejects attacks clearly quieter than what came before (note endings).
-  const events = attacks(signal, sr, 120, 6000, VOCAL_ATTACK_DELTA).filter((a) => isOnset(env, a.t, VOCAL_MIN_LEVEL, 0.5));
+  const out: PitchedNote[] = sungNotes(signal, sr, contour, env.ref * VOCAL_MIN_LEVEL)
+    .filter((n) => n.dur >= MIN_SYLLABLE)
+    .map(({ t, dur, fine, bend, sure }) => ({
+      t,
+      dur,
+      midi: Math.round(fine),
+      strength: Math.min(1, 0.4 * sure + 0.6 * Math.min(1, level(env, t, t + Math.min(dur, 0.3)))),
+      bend,
+      fine,
+    }));
 
-  // Syllables with soft onsets (no jump in the sound) still start a confidently transcribed note,
-  // unless it is a weaker continuation of the same pitch (a held note the transcriber split).
-  for (const n of voiced) {
-    if (n.strength < SOFT_ONSET_STRENGTH || events.some((e) => Math.abs(e.t - n.t) < 0.08)) continue;
-    const before = dominantPitch(voiced, n.t - 0.12, n.t - 0.02);
-    if (before && before.midi === n.midi && before.strength >= n.strength) continue;
-    if (level(env, n.t, n.t + 0.1) >= VOCAL_MIN_LEVEL) events.push({ t: n.t, strength: 0.45 });
-  }
-
-  // Legato: the pitch moves to a new note inside a held syllable, with no new attack.
-  const sorted = [...voiced].sort((x, y) => x.t - y.t);
-  for (const n of sorted) {
-    if (n.dur < 0.1) continue;
-    if (events.some((e) => Math.abs(e.t - n.t) < 0.12)) continue;
-    const before = dominantPitch(voiced, n.t - 0.12, n.t - 0.02);
-    if (before && Math.abs(before.midi - n.midi) >= 1 && level(env, n.t, n.t + 0.1) >= 0.12) events.push({ t: n.t, strength: 0.5 });
-  }
-  events.sort((x, y) => x.t - y.t);
-
-  const out: PitchedNote[] = [];
-  for (let i = 0; i < events.length; i++) {
-    const e = events[i];
-    const next = events[i + 1]?.t ?? e.t + 2;
-    let pitch = dominantPitch(voiced, e.t + 0.03, Math.min(next, e.t + 0.2));
-    // Rapped or spoken syllables often have no stable pitch; borrow the nearest sung one.
-    if (!pitch && level(env, e.t, e.t + 0.1) >= BORROW_MIN_LEVEL) pitch = dominantPitch(voiced, e.t - BORROW_WINDOW, e.t + BORROW_WINDOW);
-    if (!pitch) continue;
-    // A borrowed pitch (from a note that ended before this syllable) sets the pitch, not the length.
-    const held = Math.max(heldUntil(sorted, pitch) + 0.1, e.t + 0.1);
-    const end = Math.min(next - 0.02, held, fadeEnd(env, e.t, next, 0.3));
-    if (end - e.t < MIN_SYLLABLE) continue;
-    out.push({
-      t: e.t,
-      dur: end - e.t,
-      midi: pitch.midi,
-      strength: Math.min(1, 0.4 + e.strength * 0.6),
-      bend: pitch.bend,
-      fine: pitch.fine,
-    });
-  }
+  const sung = [...out];
+  const spoken = attacks(signal, sr, 120, 6000, SPOKEN_ATTACK_DELTA).filter((a) => isOnset(env, a.t, SPOKEN_MIN_LEVEL, 0.5));
+  spoken.forEach((a, i) => {
+    // The consonant of a sung note comes just before its pitch, and is not a syllable of its own.
+    if (sung.some((n) => a.t > n.t - 0.12 && a.t < n.t + n.dur + 0.03)) return;
+    const next = Math.min(spoken[i + 1]?.t ?? Infinity, sung.find((n) => n.t > a.t)?.t ?? Infinity, a.t + 0.25);
+    const end = Math.min(next - 0.02, fadeEnd(env, a.t, next, 0.3));
+    if (end - a.t < MIN_SYLLABLE) return;
+    const fine = pitchBetween(contour, a.t, end) ?? nearestPitch(sung, a.t);
+    if (fine !== undefined)
+      out.push({ t: a.t, dur: end - a.t, midi: Math.round(fine), strength: 0.4 + a.strength * 0.4, bend: SPOKEN_BEND, fine });
+  });
+  out.sort((x, y) => x.t - y.t);
   // A note or two alone in a long break is usually bleed from an instrument.
   return dropStrayVocals(stabilizePitches(out), (n) => level(env, n.t, n.t + Math.min(0.3, Math.max(0.1, n.dur))));
 }
@@ -271,6 +243,31 @@ function pitchGroups(sorted: number[], fine: (i: number) => number): number[][] 
   return out;
 }
 
+/** How far (semitones) a pitch may be pulled towards a note the singer sings a lot. */
+const FAMILIAR = 0.25;
+/** A note this close to its semitone says clearly which one it is. */
+const CLEAR = 0.25;
+
+/**
+ * Which semitone a pitch (tuning taken off) was meant as. A pitch near the middle between two is the
+ * one the singer sings clearly elsewhere, in any octave: a melody has a scale, and rounding alone
+ * would put notes in it that the song does not have.
+ */
+function pitchMeant(notes: PitchedNote[], tuning: number): (pitch: number) => number {
+  const sung = new Float64Array(12);
+  for (const n of notes) {
+    const p = n.fine! - tuning;
+    if (Math.abs(p - Math.round(p)) <= CLEAR) sung[((Math.round(p) % 12) + 12) % 12] += n.dur;
+  }
+  // From a tenth of the song's singing on, a note is as familiar as any other.
+  const enough = sung.reduce((a, b) => a + b, 0) / 10 || 1;
+  const cost = (p: number, semitone: number) => Math.abs(p - semitone) - FAMILIAR * Math.min(1, sung[((semitone % 12) + 12) % 12] / enough);
+  return (p) => {
+    const low = Math.floor(p);
+    return cost(p, low) <= cost(p, low + 1) ? low : low + 1;
+  };
+}
+
 export function stabilizePitches(notes: PitchedNote[]): PitchedNote[] {
   const withFine = notes.filter((n) => n.fine !== undefined);
   if (withFine.length < 8) return notes;
@@ -283,6 +280,7 @@ export function stabilizePitches(notes: PitchedNote[]): PitchedNote[] {
     sy += Math.sin(a) * n.dur;
   }
   const tuning = Math.atan2(sy, sx) / (2 * Math.PI);
+  const meant = pitchMeant(withFine, tuning);
   const out = notes.map((n) => ({ ...n }));
   let start = 0;
   while (start < out.length) {
@@ -292,7 +290,7 @@ export function stabilizePitches(notes: PitchedNote[]): PitchedNote[] {
     const sorted = [...idx].sort((a, b) => out[a].fine! - out[b].fine!);
     for (const group of pitchGroups(sorted, (i) => out[i].fine!)) {
       const vals = group.map((i) => out[i].fine!);
-      const midi = Math.round(vals[vals.length >> 1] - tuning);
+      const midi = meant(vals[vals.length >> 1] - tuning);
       for (const i of group) out[i].midi = midi;
     }
     start = end;
@@ -333,7 +331,7 @@ function voicing(pitches: number[]): { top: number; chord?: number[] } {
  * Only at eighth-note grid positions where the instrument is playing: a small dip-and-recovery
  * in the flux close to the grid counts there, where it would be noise anywhere else.
  */
-function gridStrums(sound: Band, sr: number, env: Envelope, beats: number[], heard: Attack[]): Attack[] {
+function gridStrums(sound: Band, sr: number, env: Envelope, beats: number[], heard: Attack[], notes: PitchedNote[]): Attack[] {
   const { flux, filtered } = sound;
   const fps = sr / HOP;
   const out: Attack[] = [];
@@ -355,7 +353,9 @@ function gridStrums(sound: Band, sr: number, env: Envelope, beats: number[], hea
         n++;
       }
       if (flux[best] < (around / Math.max(1, n)) * GRID_STRUM_RATIO) continue;
-      out.push({ t: refineOnset(filtered, sr, best / fps, 0.03, 0.05), strength: 0.5 });
+      const t = refineOnset(filtered, sr, best / fps, 0.03, 0.05);
+      // The end of a chord makes such a bump too: then no pitch starts there, and less sound follows.
+      if (struckAt(notes, t).length || isOnset(env, t, 0.25)) out.push({ t, strength: 0.5 });
     }
   }
   return out;
@@ -368,10 +368,10 @@ const GRID_STRUM_RATIO = 1.5;
  * Attack times for an instrument stem: audible jumps in the sound, plus quieter strums on the
  * eighth-note grid (re-strummed distorted chords barely change the sound level).
  */
-function instrumentAttacks(signal: Float32Array, sr: number, env: Envelope, beats?: number[]): Attack[] {
+function instrumentAttacks(signal: Float32Array, sr: number, env: Envelope, notes: PitchedNote[], beats?: number[]): Attack[] {
   const sound = band(signal, sr, 150, 8000);
   const heard = attacks(signal, sr, 150, 8000, 0.08, sound).filter((a) => isOnset(env, a.t, 0.1));
-  if (beats && beats.length > 1) heard.push(...gridStrums(sound, sr, env, beats, heard));
+  if (beats && beats.length > 1) heard.push(...gridStrums(sound, sr, env, beats, heard, notes));
   heard.sort((a, b) => a.t - b.t);
   const out = heard;
   return out.filter((a, i) => i === 0 || a.t - out[i - 1].t >= MIN_IOI);
@@ -386,11 +386,11 @@ export function leadLineFromStem({ signal, sr, notes, beats, mixLoudness }: Stem
   const env = envelope(signal, sr, mixLoudness);
   const pitched = notes.filter((n) => n.strength >= 0.2 && n.midi >= 45);
   const out: PitchedNote[] = [];
-  const hits = instrumentAttacks(signal, sr, env, beats);
+  const hits = instrumentAttacks(signal, sr, env, pitched, beats);
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
     const next = hits[i + 1]?.t ?? h.t + 2;
-    const struck = pitched.filter((n) => n.t >= h.t - 0.05 && n.t <= h.t + 0.08);
+    const struck = struckAt(pitched, h.t);
     const prev = out[out.length - 1];
     let top: number;
     let chord: number[] | undefined;
@@ -438,7 +438,7 @@ export function leadLineFromStem({ signal, sr, notes, beats, mixLoudness }: Stem
  */
 const BASS_LAG = 0.3;
 
-/** Bass line: one note per audible attack in the bass stem, lowest struck pitch, octave-folded. */
+/** Bass line: one note per audible attack in the bass stem, lowest struck pitch, in the octave it is played in. */
 export function bassLineFromStem({ signal, sr, notes, mixLoudness }: StemInput): PitchedNote[] {
   const env = envelope(signal, sr, mixLoudness);
   const low = notes.filter((n) => n.strength >= 0.12);
@@ -459,23 +459,57 @@ export function bassLineFromStem({ signal, sr, notes, mixLoudness }: StemInput):
     if (end - h.t < 0.05) continue;
     raw.push({ t: h.t, dur: end - h.t, midi: lowest.midi, strength: Math.min(1, 0.4 + h.strength * 0.6) });
   }
-  return foldOctaves(raw);
+  return withoutBassOvertones(raw, signal, sr);
+}
+
+/** Overtones the transcriber takes for the note itself, in semitones above it: the octave, the twelfth, two octaves. */
+const BASS_OVERTONES = [12, 19, 24];
+/** A lower note is really there when it sounds no more than this many dB below what was named. */
+const BASS_AUDIBLE = 12;
+/** Seconds of a note that are listened to: two waves of the lowest string and more. */
+const BASS_LISTEN = 0.19;
+
+/** How loud a pitch is just after `t` (dB), taken as the loudest within half a semitone of it. */
+function pitchLevel(signal: Float32Array, sr: number, t: number, midi: number): number {
+  const from = Math.max(0, Math.floor(t * sr));
+  const n = Math.min(signal.length - from, Math.floor(BASS_LISTEN * sr));
+  let best = 1e-9;
+  for (const off of [-0.5, -0.25, 0, 0.25, 0.5]) {
+    const w = (2 * Math.PI * 440 * 2 ** ((midi + off - 69) / 12)) / sr;
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < n; i++) {
+      const x = signal[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+      re += x * Math.cos(w * i);
+      im += x * Math.sin(w * i);
+    }
+    best = Math.max(best, Math.hypot(re, im) / Math.max(1, n));
+  }
+  return 20 * Math.log10(best);
 }
 
 /**
- * Moves each bass note to the octave nearest the recent bass register (pitch class unchanged).
- * Every attack is kept: repeated notes are real here, not re-detections.
+ * Bass notes named by an overtone, put back on the note played. A bright bass can sound louder an
+ * octave (or a twelfth) up than on the note itself, and then that is what gets transcribed. The note
+ * below counts only when it is one the bass plays elsewhere in the song and can be heard here; every
+ * other note stays where it is, so octave jumps that are really played are charted as jumps, and a
+ * riff has the same pitches each time it comes back.
  */
-export function foldOctaves(notes: PitchedNote[]): PitchedNote[] {
-  const recent: number[] = [];
-  const sorted = notes.map((n) => n.midi).sort((a, b) => a - b);
-  let ref = sorted[sorted.length >> 1] ?? 36;
-  return notes.map((n) => {
-    let midi = n.midi;
-    for (let m = n.midi % 12; m < BASS_SPLIT + 12; m += 12) if (Math.abs(m - ref) < Math.abs(midi - ref)) midi = m;
-    recent.push(midi);
-    if (recent.length > 8) recent.shift();
-    ref = [...recent].sort((a, b) => a - b)[recent.length >> 1];
-    return { ...n, midi };
+export function withoutBassOvertones(notes: PitchedNote[], signal: Float32Array, sr: number): PitchedNote[] {
+  const times = new Map<number, number>();
+  for (const n of notes) times.set(n.midi, (times.get(n.midi) ?? 0) + 1);
+  const below = notes.map((n) => {
+    const played = BASS_OVERTONES.map((up) => n.midi - up).filter((m) => (times.get(m) ?? 0) >= 2);
+    if (!played.length) return undefined;
+    const named = pitchLevel(signal, sr, n.t, n.midi);
+    return played.find((m) => pitchLevel(signal, sr, n.t, m) >= named - BASS_AUDIBLE);
   });
+  // Where most of the notes named alike are the lower one, all of them are: the same string struck a
+  // little brighter does not jump an octave.
+  const settled = new Map<number, number>();
+  for (const [midi, count] of times) {
+    const lower = below.filter((m, i): m is number => notes[i].midi === midi && m !== undefined);
+    if (lower.length > count / 2) settled.set(midi, lower.sort((a, b) => a - b)[lower.length >> 1]);
+  }
+  return notes.map((n, i) => ({ ...n, midi: settled.get(n.midi) ?? below[i] ?? n.midi }));
 }

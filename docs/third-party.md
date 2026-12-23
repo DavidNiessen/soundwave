@@ -15,6 +15,7 @@ Soundwave itself is under the [Apache License 2.0](../LICENSE); see also [NOTICE
 | The applause under it: recordings by thore (public domain) and by Sandermotions (CC0), from Wikimedia Commons                     | Public domain / CC0 1.0                                                          |
 | Demucs (the code the stem model was exported from)                                                                                | MIT                                                                              |
 | Beat This (code and model)                                                                                                        | MIT                                                                              |
+| SwiftF0 (the singing pitch model)                                                                                                 | MIT                                                                              |
 
 The Demucs stem model (`models/htdemucs/`, and the copy the game downloads) is the published `htdemucs` weights in another file format. Its authors released the code under the MIT licence but state that the licence of the weights is not clear, because part of the music they were trained on was only cleared for research; the Apache licence of this repository does not cover them. Songs you import stay on your machine.
 

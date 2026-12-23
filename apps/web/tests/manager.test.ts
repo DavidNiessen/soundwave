@@ -25,6 +25,9 @@ const result = (): AnalysisResult => ({
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
+/** A vocal stem nobody sings in. */
+const unsung = () => ({ hop: 0.016, midi: new Float32Array(0), confidence: new Float32Array(0) });
+
 describe('AnalysisManager', () => {
   it('does not keep a failure from a song removed mid-analysis, and re-analyzes on re-import', async () => {
     let calls = 0;
@@ -76,7 +79,7 @@ describe('AnalysisManager', () => {
       onProgress(0.5, 'Separating stems');
       return {
         stems: { drums: wav(), bass: wav(), vocals: wav(), other: wav() },
-        notes: { bass: [{ t: 1, dur: 0.2, midi: 40, strength: 1 }], vocals: [], other: [] },
+        notes: { bass: [{ t: 1, dur: 0.2, midi: 40, strength: 1 }], vocals: unsung(), other: [] },
       };
     };
     let got: Assist | undefined;
@@ -106,7 +109,7 @@ describe('AnalysisManager', () => {
         onProgress(1, 'Downloading the analysis model', true);
         onProgress(0, 'Separating stems');
         onProgress(1, 'Separating stems');
-        return { stems: { drums: wav(), bass: wav(), vocals: wav(), other: wav() }, notes: { bass: [], vocals: [], other: [] } };
+        return { stems: { drums: wav(), bass: wav(), vocals: wav(), other: wav() }, notes: { bass: [], vocals: unsung(), other: [] } };
       },
     );
     m.subscribe(() => {
@@ -143,7 +146,7 @@ describe('AnalysisManager', () => {
     const m = new AnalysisManager(local, async (id) => {
       events.push(`separate ${id}`);
       if (id === 'broken') throw new Error('The song could not be separated into stems.');
-      return { stems: { drums: wav(), bass: wav(), vocals: wav(), other: wav() }, notes: { bass: [], vocals: [], other: [] } };
+      return { stems: { drums: wav(), bass: wav(), vocals: wav(), other: wav() }, notes: { bass: [], vocals: unsung(), other: [] } };
     });
     m.enqueue('song');
     m.enqueue('broken');
@@ -162,7 +165,10 @@ describe('AnalysisManager', () => {
         new Promise((resolve) => {
           events.push(`separate ${id}`);
           separated = () =>
-            resolve({ stems: { drums: wav(), bass: wav(), vocals: wav(), other: wav() }, notes: { bass: [], vocals: [], other: [] } });
+            resolve({
+              stems: { drums: wav(), bass: wav(), vocals: wav(), other: wav() },
+              notes: { bass: [], vocals: unsung(), other: [] },
+            });
         }),
       { olderAnalyses: async () => [], canAnalyze: async () => true, hold },
     );

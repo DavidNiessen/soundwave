@@ -8,8 +8,8 @@ import {
   separatePart,
   type SegmentModel,
   type StemPart,
-} from '../src/analysis/separation/separate';
-import { addInverse, addInversePair, BINS, FRAMES, SEGMENT, spectrogram } from '../src/analysis/separation/stft';
+} from '@soundwave/analysis/separation/separate';
+import { addInverse, addInversePair, BINS, FRAMES, SEGMENT, spectrogram } from '@soundwave/analysis/separation/stft';
 import { HELPERS, separateWithHelpers, serveHelper, type PairModel } from '../src/analysis/separation/transform';
 
 const PLANE = BINS * FRAMES;

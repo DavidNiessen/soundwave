@@ -1,12 +1,11 @@
 import type * as Ort from 'onnxruntime-web';
-import { nudgeCollector } from '../runtime';
-import type { PitchedNote } from '@soundwave/analysis/types';
-import { addPitchBends, bendActivity, CONTOUR_BINS, decodeNotes, notesToTime, PITCHES } from '@soundwave/analysis/pitch/noteEvents';
+import type { PitchedNote } from '../types.ts';
+import { addPitchBends, bendActivity, CONTOUR_BINS, decodeNotes, notesToTime, PITCHES } from './noteEvents.ts';
 
 /**
  * Basic Pitch (Spotify, Apache-2.0) on ONNX Runtime: the same network as the TF.js transcriber in
  * basicPitch.ts, from the ONNX file Spotify ships with its Python package
- * (public/models/basic-pitch/nmp.onnx). The audio is cut into windows exactly as the TF.js package
+ * (apps/web/public/models/basic-pitch/nmp.onnx). The audio is cut into windows exactly as the TF.js package
  * does it, and the notes are decoded as its own post-processing does (noteEvents.ts, much faster),
  * so both give the same notes. It runs on whatever the stem model already runs on (WebGPU or
  * WebAssembly), several windows per call.
@@ -90,7 +89,6 @@ export async function transcribeOnnx(
     const o = (await out[ONSETS].getData()) as Float32Array;
     const c = (await out[CONTOURS].getData()) as Float32Array;
     for (const name of [NOTES, ONSETS, CONTOURS]) out[name].dispose();
-    nudgeCollector();
     // Each window keeps its middle: half the overlap is dropped at both ends.
     for (let w = 0; w < batch.length && filled < total; w++) {
       const keep = Math.min(KEPT_PER_WINDOW, total - filled);

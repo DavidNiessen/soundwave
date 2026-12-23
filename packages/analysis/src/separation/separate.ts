@@ -1,4 +1,4 @@
-import { addInversePair, BINS, FRAMES, SEGMENT, spectrogram } from './stft';
+import { addInversePair, BINS, FRAMES, SEGMENT, spectrogram } from './stft.ts';
 
 /** The stems in the order the model gives them. */
 export const MODEL_STEMS = ['drums', 'bass', 'other', 'vocals'] as const;

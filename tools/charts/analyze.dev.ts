@@ -14,9 +14,10 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { analyzeSignal } from '@soundwave/analysis/pipeline';
 import { transcribe } from './basicPitch';
-import type { AnalysisResult, PitchedNote, StemNotes } from '@soundwave/analysis/types';
+import type { AnalysisResult, PitchedNote } from '@soundwave/analysis/types';
 import { generateChart } from '@soundwave/analysis/chart/generator';
 import { DIFFICULTIES, PARTS } from '@soundwave/core/chart/types';
+import { voiceIn } from './models';
 
 const song = process.env.SONG ?? 'my-song';
 const dir = join(import.meta.dirname, '../..', 'local-audio');
@@ -55,11 +56,14 @@ it(`analyze ${song}`, async () => {
     const drumSignal = existsSync(drumPath) ? readWav16(drumPath, signal.length) : undefined;
     const stem = (n: string) =>
       existsSync(join(dir, `${song}.ml.${n}.wav`)) ? readWav16(join(dir, `${song}.ml.${n}.wav`), signal.length) : undefined;
-    const stemNotes = (ml as { stemNotes?: StemNotes }).stemNotes;
+    // The service lists the notes it heard in the singing; the game follows the voice's pitch instead.
+    const heard = (ml as { stemNotes?: { bass: PitchedNote[]; other: PitchedNote[] } }).stemNotes;
+    const singing = stem('vocals');
+    const stemNotes = heard && singing && { bass: heard.bass, other: heard.other, vocals: await voiceIn(singing) };
     const a = await analyzeSignal(signal, {
       lines: { bass: ml.bass, lead: ml.lead, vocals: ml.vocals },
       drumSignal,
-      stems: { bass: stem('bass'), vocals: stem('vocals'), other: stem('other') },
+      stems: { bass: stem('bass'), vocals: singing, other: stem('other') },
       stemNotes: process.env.STEM_LINES === '0' ? undefined : stemNotes,
       onLog: (m) => console.log(m),
     });

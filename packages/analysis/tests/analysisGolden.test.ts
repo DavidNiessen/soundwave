@@ -24,7 +24,11 @@ function band() {
     other: new Float32Array(length),
     vocals: new Float32Array(length),
   };
-  const notes: StemNotes = { bass: [], vocals: [], other: [] };
+  const notes: StemNotes = {
+    bass: [],
+    vocals: { hop: 0.016, midi: new Float32Array(SECONDS / 0.016).fill(60), confidence: new Float32Array(SECONDS / 0.016) },
+    other: [],
+  };
   const spb = 60 / BPM;
   let seed = 7;
   const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
@@ -79,7 +83,11 @@ function band() {
         spb * 0.7,
         (s) => Math.sin(2 * Math.PI * f * s + 0.3 * Math.sin(2 * Math.PI * 5.5 * s)) * 0.2 * Math.min(1, s * 40),
       );
-      note(notes.vocals, t + 0.02, spb * 0.7, m, 0.65);
+      const { hop, midi, confidence } = notes.vocals;
+      for (let i = Math.ceil((t + 0.02) / hop); i * hop < t + 0.02 + spb * 0.7; i++) {
+        midi[i] = m + 0.3 * Math.sin(2 * Math.PI * 5.5 * (i * hop - t - 0.02));
+        confidence[i] = 0.95;
+      }
     }
   }
   const mix = new Float32Array(length);

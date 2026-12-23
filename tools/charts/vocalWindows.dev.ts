@@ -1,13 +1,15 @@
 /**
- * Where does the vocal line put notes? Per window: vocal stem loudness, how much pitched singing
- * the transcriber found, and our vocal notes (dev tooling for spotting notes without singing).
+ * Where does the vocal line put notes? Per window: vocal stem loudness, how much of it has
+ * a sung pitch, and our vocal notes (dev tooling for spotting notes without singing).
  *
  *   SONG=my-song pnpm dev:analyze vocalWindows
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import type { AnalysisResult, StemNotes } from '@soundwave/analysis/types';
+import { resample } from '@soundwave/analysis/pitch/voiceModel';
+import { ANALYSIS_SAMPLE_RATE, type AnalysisResult } from '@soundwave/analysis/types';
+import { voiceIn } from './models';
 
 const song = process.env.SONG ?? 'my-song';
 const dir = join(import.meta.dirname, '../..', 'local-audio');
@@ -29,11 +31,10 @@ function wavMono(path: string): { x: Float32Array; sr: number } {
   return { x, sr };
 }
 
-it(`vocal windows ${song}`, () => {
+it(`vocal windows ${song}`, async () => {
   const a = JSON.parse(readFileSync(join(dir, `${song}.hybrid.json`), 'utf8')) as AnalysisResult;
-  const ml = JSON.parse(readFileSync(join(dir, `${song}.ml.json`), 'utf8')) as { stemNotes?: StemNotes };
-  const voiced = (ml.stemNotes?.vocals ?? []).filter((n) => n.strength >= 0.15 && n.midi >= 40 && n.midi <= 88);
   const { x, sr } = wavMono(join(dir, `${song}.ml.vocals.wav`));
+  const voice = await voiceIn(sr === ANALYSIS_SAMPLE_RATE ? x : resample(x, sr, ANALYSIS_SAMPLE_RATE));
   const rms: number[] = [];
   for (let t = 0; t < a.duration; t += WIN) {
     let s = 0;
@@ -48,7 +49,7 @@ it(`vocal windows ${song}`, () => {
   rms.forEach((r, k) => {
     const t0 = k * WIN;
     const t1 = t0 + WIN;
-    const vs = voiced.reduce((s, n) => s + Math.max(0, Math.min(t1, n.t + n.dur) - Math.max(t0, n.t)), 0);
+    const vs = voice.confidence.slice(Math.round(t0 / voice.hop), Math.round(t1 / voice.hop)).filter((c) => c >= 0.5).length * voice.hop;
     const ours = a.vocals.filter((n) => n.t >= t0 && n.t < t1).length;
     const p = prev?.filter((n) => n.t >= t0 && n.t < t1).length;
     out.push(
