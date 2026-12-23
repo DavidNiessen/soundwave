@@ -338,7 +338,8 @@ which browsers answer by themselves) and cuts one that nothing came over for two
 game does the same with `ping` and `pong`. A player whose connection went shows as not `connected` and
 keeps their place for 30 seconds, or during a song until it is over and 30 seconds more. The results
 do not wait for a player gone that long once everyone else is done; in Versus their score still goes
-into them when it comes. A game's `hello` says the last `start` it got (`started`): one that comes
+into them when it comes. When the host's place runs out, the connected player who joined first hosts
+the party from then on; it ends only with nobody left in it, or when its host leaves on purpose. A game's `hello` says the last `start` it got (`started`): one that comes
 back in the middle of a song it knows nothing of is sent the `start` again.
 
 **Live updates.** Every game online hears, over its WebSocket, what changed on the server: a

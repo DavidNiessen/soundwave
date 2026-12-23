@@ -1814,6 +1814,20 @@ export function App() {
   );
   // What the server says went wrong comes as a notification, whatever screen is open.
   useEffect(() => online.onServerError((message) => notify.error(message)), []);
+  // The party has another host (the last one was gone too long): the player is told, above all when it is them.
+  const hostRef = useRef<{ code: string; host: string } | null>(null);
+  useEffect(() => {
+    const party = onlineState.party;
+    const was = hostRef.current;
+    hostRef.current = party && { code: party.code, host: party.host };
+    if (!party || !was || was.code !== party.code || was.host === party.host) return;
+    const name = party.members.find((m) => m.id === party.host)?.name;
+    notify.info(
+      party.host === onlineState.account?.id
+        ? 'The host lost their connection, so you host the party now.'
+        : `The host lost their connection, so ${name ?? 'another player'} hosts the party now.`,
+    );
+  }, [onlineState.party, onlineState.account]);
   // A party joined from Discord: its lobby opens as soon as the server has let this player in.
   const joiningRef = useRef<string | null>(null);
   useEffect(() => {

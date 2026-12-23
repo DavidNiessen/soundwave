@@ -153,6 +153,67 @@ describe('a song a player drops out of', () => {
   });
 });
 
+describe('a host who is gone too long', () => {
+  function lobby() {
+    let now = 1000;
+    const errors: string[] = [];
+    const parties = new Parties(
+      (_to, msg) => msg.type === 'error' && errors.push(msg.message),
+      () => now,
+    );
+    const say = (id: string, m: ClientMessage) => parties.handle({ id, name: id }, m);
+    say('host', { type: 'party-create' });
+    const code = parties.stateOf('host')!.code;
+    for (const id of ['ben', 'cleo']) say(id, { type: 'party-join', code });
+    return { parties, say, errors, code, advance: (ms: number) => ((now += ms), parties.tick()) };
+  }
+
+  it('hands the party to the connected player who has been in it longest', () => {
+    const p = lobby();
+    p.parties.disconnected('ben');
+    p.advance(1000);
+    p.parties.disconnected('host');
+    p.advance(1000);
+    p.parties.reconnected('host');
+    expect(p.parties.stateOf('cleo')!.host).toBe('host');
+    p.parties.disconnected('host');
+    p.parties.reconnected('ben');
+    p.parties.disconnected('ben');
+    p.advance(RECONNECT_GRACE_MS - 100);
+    expect(p.parties.stateOf('cleo')!.host).toBe('host');
+    p.advance(200);
+    expect(p.parties.stateOf('cleo')).toMatchObject({ host: 'cleo', phase: 'lobby' });
+    // The new host can do what a host does, and the old one comes back as any player.
+    p.say('cleo', { type: 'mode', mode: 'versus' });
+    p.say('host', { type: 'party-join', code: p.code });
+    p.say('host', { type: 'mode', mode: 'showdown' });
+    expect(p.errors).toEqual(['Only the host picks what the party plays.']);
+    expect(p.parties.stateOf('host')).toMatchObject({ host: 'cleo', mode: 'versus' });
+  });
+
+  it('hands it on after the song when they dropped during one', () => {
+    const p = lobby();
+    p.say('host', { type: 'mode', mode: 'versus' });
+    p.say('host', { type: 'set', songs: [{ id: SONG, title: 'One', artist: '', duration: 120 }] });
+    for (const id of ['host', 'ben']) p.say(id, { type: 'ready', part: 'lead', difficulty: 'medium', ready: true, have: [SONG] });
+    p.say('host', { type: 'start', songIndex: 0, charts: [chart], assign: { host: 0, ben: 0 } });
+    p.parties.disconnected('host');
+    p.advance(60_000);
+    p.say('ben', { type: 'finish', songIndex: 0, result: result(100) });
+    p.advance(50);
+    expect(p.parties.stateOf('ben')).toMatchObject({ host: 'host', phase: 'results' });
+    p.advance(RECONNECT_GRACE_MS + 100);
+    expect(p.parties.stateOf('ben')).toMatchObject({ host: 'ben', phase: 'results' });
+  });
+
+  it('ends the party once everyone is gone', () => {
+    const p = lobby();
+    for (const id of ['host', 'ben', 'cleo']) p.parties.disconnected(id);
+    p.advance(RECONNECT_GRACE_MS + 100);
+    expect(p.parties.count).toBe(0);
+  });
+});
+
 describe('the heartbeat', () => {
   let server: RunningServer;
   let store: Store;

@@ -616,7 +616,7 @@ export class Parties {
         // Dropped during the song: it plays on in their own game, so their place is kept until it is over.
         if (party.song?.playing.has(id)) continue;
         party.gone.delete(id);
-        if (id === party.state.host) this.end(party, 'The host lost their connection, so the party ended.');
+        if (id === party.state.host && !this.passHost(party)) this.end(party, 'The host lost their connection, so the party ended.');
         else this.removeMember(party, id);
       }
     }
@@ -635,6 +635,17 @@ export class Parties {
     delete line.missing;
     lines.sort((a, b) => (b.result?.score ?? -1) - (a.result?.score ?? -1));
     this.share(party);
+  }
+
+  /**
+   * The host is gone for good: the player who has been in the party longest hosts it from here on,
+   * one who is connected before one who may still come back. False when nobody else is left.
+   */
+  private passHost(party: Party): boolean {
+    const others = party.state.members.filter((m) => m.id !== party.state.host);
+    const next = others.find((m) => m.connected) ?? others[0];
+    if (next) party.state.host = next.id;
+    return !!next;
   }
 
   /**

@@ -149,7 +149,8 @@ Everyone should hear the first note at the same moment, give or take a few milli
 
 - **A player leaves:** they leave the scoreboard; their last score stays on the results as **left**.
 - **The host leaves:** the session ends for everyone, with a "The host ended the session" card. There's no host
-  migration in level 1.
+  migration in level 1. On a server, a host who only lost their connection and is gone too long hands the party to
+  the connected player who joined first.
 - **Pausing:** a player can pause their own run, but the song doesn't pause for anyone else.
 - **Connection drops:** the song keeps playing on the player's own machine, because the music and the judging are
   local. The game reconnects in the background, and the scoreboard shows the player as **reconnecting** in the
