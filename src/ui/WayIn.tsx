@@ -9,7 +9,7 @@ import { ArrowLeft, ClipboardPaste, KeyRound, LogIn, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { keysOf } from '../input/bindings';
 import { getInputMode } from '../input/inputMode';
-import { dropServer, knownServers, online, readWayIn } from '../net/client';
+import { dropServer, knownServers, online, readWayIn, type Invitation } from '../net/client';
 import { EnterHint, EscHint, Hint, useActions, type Action, type useHints } from './actions';
 import { bringBackIdentity } from './IdentityDialog';
 import { ICON_STROKE } from './icons';
@@ -19,14 +19,13 @@ import { notify } from './notify';
 export const hostOf = (server: string) => server.replace(/^https?:\/\//, '');
 
 /**
- * Takes what was typed or pasted and goes there. A party's invite also joins the party once the
- * player is signed in. Throws a sentence for the player.
+ * Takes what was typed or pasted and goes there. An invite to a party is the App's to follow: the
+ * party's lobby opens once the player is in. Throws a sentence for the player.
  */
-export async function takeWayIn(text: string, onPartyInvite: (server: string, code: string) => void): Promise<void> {
+export async function takeWayIn(text: string, onPartyInvite: (invite: Invitation) => void): Promise<void> {
   const way = readWayIn(text);
   if (way?.kind === 'recovery') return online.recover(way.server, way.code);
-  if (way?.kind === 'invite') return online.useInvite({ server: way.server, invite: way.code });
-  if (way?.kind === 'party') return onPartyInvite(way.server, way.code);
+  if (way?.kind === 'invite') return way.party ? onPartyInvite(way) : online.accept(way);
   if (way?.kind === 'code')
     throw new Error(`${way.code} is a party’s code. Join the server the party is on first: ask your friend for its address or an invite.`);
   await online.choose(text);
@@ -37,17 +36,16 @@ function reading(text: string): { text: ReactNode; warn?: boolean } | null {
   const way = text.trim() ? readWayIn(text) : null;
   switch (way?.kind) {
     case 'invite':
-      return { text: <>An invite to {hostOf(way.server)}. It lets you in.</> };
-    case 'recovery':
-      return { text: <>A recovery link. It brings your account on {hostOf(way.server)} back.</> };
-    case 'party':
+      if (!way.party) return { text: <>An invite to {hostOf(way.server)}. It lets you in.</> };
       return {
         text: (
           <>
-            Party {way.code} on {hostOf(way.server)}. You join it once you are signed in.
+            Party {way.party} on {hostOf(way.server)}. You join it once you are signed in.
           </>
         ),
       };
+    case 'recovery':
+      return { text: <>A recovery link. It brings your account on {hostOf(way.server)} back.</> };
     case 'code':
       return { text: 'That is a party’s code. Join its server first: ask your friend for the address.', warn: true };
     case 'address':
@@ -181,7 +179,7 @@ const LINES: Record<Door, { label: string; placeholder: string }> = {
 
 interface WhereProps {
   hints: ReturnType<typeof useHints>;
-  onPartyInvite(server: string, code: string): void;
+  onPartyInvite(invite: Invitation): void;
   /** The server is found (or signed in to): what follows is the Play together screen's. */
   onServer(): void;
   /** An identity was brought back, for the server the player is on. */
