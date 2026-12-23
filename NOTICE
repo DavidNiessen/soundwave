@@ -7,7 +7,7 @@ animation loops written for the crowd in public/stage/aurora, the players and th
 instruments in public/players, the menu theme and interface sounds in public/audio, the app icon,
 and the build scripts in tools/.
 
-Third-party software and fonts are used under their own licences; the README lists them.
+Third-party software and fonts are used under their own licences; docs/third-party.md lists them.
 No third-party music or charts are part of this repository.
 
 The crowd in public/stage/aurora is built by tools/stage/aurora/build_cast.py

@@ -1,6 +1,6 @@
 # Development
 
-Setup and checks are in the [README](../README.md#development) and [CONTRIBUTING.md](../CONTRIBUTING.md).
+Setup and checks are in the [README](../README.md#build-it-or-build-on-it) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Desktop app
 
