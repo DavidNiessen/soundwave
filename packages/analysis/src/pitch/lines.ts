@@ -243,15 +243,6 @@ function trimOverlaps(notes: PitchedNote[]): PitchedNote[] {
   return notes;
 }
 
-/** Legacy split used when no bend data is available (salience tracker). */
-export function splitLines(notes: PitchedNote[], minStrength = 0.15): { bass: PitchedNote[]; lead: PitchedNote[] } {
-  const strong = notes.filter((n) => n.strength >= minStrength);
-  const high = strong.filter((n) => n.midi >= BASS_SPLIT);
-  const bass = bassLine(strong);
-  const lead = monophonic(high, (n) => n.strength * (1 + (n.midi - 60) * 0.015) * Math.min(1.5, 0.6 + n.dur * 2));
-  return { bass, lead };
-}
-
 /** Silence (s) around a cluster of sung notes that makes it stand alone. */
 const STRAY_GAP = 1.5;
 /** Clusters this small (or smaller) in a break need to prove they are singing. */

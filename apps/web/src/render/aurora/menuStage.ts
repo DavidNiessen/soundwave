@@ -1,7 +1,6 @@
 import type { GraphicsSettings } from '../../game/graphics';
 import type { VenueId } from '../venues/catalog';
 import { StageView } from '../stage/StageView';
-import type { Part } from '@soundwave/core/chart/types';
 import type { Avatars } from '../stage/Stage';
 import type { RingSeat } from './ring';
 
@@ -37,15 +36,6 @@ let held: Held | null = null;
 let dressed: Avatars = {};
 /** A Showdown lobby's players on the ring, or null for the band. */
 let ringed: RingSeat[] | null = null;
-/** Where the menu stage's camera holds, for any menu stage built later. */
-let looking: { part: Part | null; shift: number } = { part: null, shift: 0 };
-
-/** Keeps the menu stage's camera on one part's band member, or lets it roam again (null). */
-export function setMenuLook(part: Part | null, shift = 0) {
-  looking = { part, shift };
-  held?.stage.lookAt(part, shift);
-}
-
 /** Dresses the menu stage's band, now and for any menu stage built later. */
 export function setMenuAvatars(avatars: Avatars) {
   dressed = avatars;
@@ -144,7 +134,6 @@ export function acquireMenuStage(host: HTMLElement, g: GraphicsSettings, venue: 
       },
     );
     held = mine;
-    if (looking.part) mine.stage.lookAt(looking.part, looking.shift);
   }
   const h = held;
   if (h.timer) {

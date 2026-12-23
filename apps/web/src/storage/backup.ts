@@ -446,5 +446,3 @@ export async function restoreBackup(b: BackupContents, onProgress?: (p: BackupPr
   }
   return result;
 }
-
-export const isBackupFile = (f: File) => f.name.toLowerCase().endsWith(BACKUP_EXT);

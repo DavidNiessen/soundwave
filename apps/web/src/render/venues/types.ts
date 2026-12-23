@@ -122,5 +122,3 @@ export interface Venue {
   cameraLift?(shot: string): number;
   dispose(): void;
 }
-
-export type VenueBuilder = (ctx: VenueContext) => Promise<Venue> | Venue;

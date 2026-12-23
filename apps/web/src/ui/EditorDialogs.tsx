@@ -228,8 +228,6 @@ const ON_OFF = [
   { value: true, label: 'On' },
 ] as const;
 
-export const SNAP_MODE_LABEL: Record<SnapMode, string> = { grid: 'The grid', sounds: 'Sounds in the song', off: 'Nothing' };
-
 /** A full-width button with its name and, under it, a line that says what it does. */
 function MenuButton({
   icon: Icon,

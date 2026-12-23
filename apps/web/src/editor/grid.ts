@@ -25,7 +25,6 @@ export const MAX_BPM = 260;
 export const SNAPS = [1, 2, 3, 4, 6, 8] as const;
 export type Snap = (typeof SNAPS)[number];
 
-export const SNAP_LABEL: Record<Snap, string> = { 1: '1/4', 2: '1/8', 3: '1/8 triplet', 4: '1/16', 6: '1/16 triplet', 8: '1/32' };
 export const SNAP_NAME: Record<Snap, string> = {
   1: 'Quarter notes',
   2: 'Eighth notes',

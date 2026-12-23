@@ -11,7 +11,6 @@ export interface Spectrogram {
 }
 
 export const binHz = (s: Spectrogram) => s.sr / s.nfft;
-export const frameTime = (s: Spectrogram, f: number) => (f * s.hop) / s.sr;
 export const hzToBin = (s: Spectrogram, hz: number) => Math.min(s.bins - 1, Math.max(0, Math.round(hz / binHz(s))));
 
 /** Magnitude STFT with a Hann window. Frame f is centered on sample f * hop. */

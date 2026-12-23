@@ -1,6 +1,5 @@
 import type { BandLevels } from '../../audio/bands';
 import type { GraphicsSettings } from '../../game/graphics';
-import type { Part } from '@soundwave/core/chart/types';
 import type { RingPlace, RingSeat } from '../aurora/ring';
 import type { Avatars, StageCast, StageOptions } from './Stage';
 import type { StageLook } from './look';
@@ -56,8 +55,6 @@ export type ToStage =
   | { type: 'relief'; id: number; level: number }
   /** Dresses the band as the players on its parts. */
   | { type: 'avatars'; id: number; avatars: Avatars }
-  /** Keeps the camera on one part's band member, or lets it roam again (null). */
-  | { type: 'hold'; id: number; part: Part | null; shift?: number }
   /** A Showdown's players on a ring of podiums in place of the band, or the band again (null). */
   | { type: 'ring'; id: number; seats: RingSeat[] | null }
   /** A Showdown's board as it stands: the ring's podiums follow it. */

@@ -239,10 +239,6 @@ export async function deleteEdits(songId: string) {
 
 export const scoreKey = (songId: string, part: Part, d: Difficulty) => `${songId}:${part}:${d}`;
 
-export async function getScores(songId: string): Promise<BestScore[]> {
-  return (await db()).getAllFromIndex('scores', 'songId', songId);
-}
-
 /** Every best score, across all songs. */
 export async function listAllScores(): Promise<BestScore[]> {
   return (await db()).getAll('scores');

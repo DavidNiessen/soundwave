@@ -1,5 +1,4 @@
 import { gpuFound, type GraphicsSettings } from '../../game/graphics';
-import type { Part } from '@soundwave/core/chart/types';
 import type { RingPlace, RingSeat } from '../aurora/ring';
 import type { Avatars, StageCast, StageOptions } from './Stage';
 import { serveWorkerFetch } from '../../app/workerFetch';
@@ -47,8 +46,6 @@ export function setStageLook(look: StageLook) {
   currentLook = look;
   for (const view of views.values()) view.setLook(look);
 }
-
-export const stageLook = (): StageLook => currentLook;
 
 /** What covers every stage (a video or picture in its place, or a menu's solid ground): they stop drawing until it all goes. */
 const covers = new Set<string>();
@@ -373,11 +370,6 @@ export class StageView {
   /** A Showdown Strike from one player to another, landing in `ms` milliseconds. */
   strike(from: string, to: string, ms: number) {
     this.send({ type: 'strike', id: this.id, from, to, ms });
-  }
-
-  /** Keeps the camera on one part's band member, or lets it roam again (null). */
-  lookAt(part: Part | null, shift = 0) {
-    this.send({ type: 'hold', id: this.id, part, shift });
   }
 
   /**

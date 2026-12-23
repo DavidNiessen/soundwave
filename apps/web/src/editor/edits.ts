@@ -11,7 +11,6 @@ export const EDITS_VERSION = 1;
 
 export type ChartKey = `${Part}:${Difficulty}`;
 export const chartKey = (part: Part, difficulty: Difficulty) => `${part}:${difficulty}` as ChartKey;
-export const CHART_KEYS: ChartKey[] = PARTS.flatMap((p) => DIFFICULTIES.map((d) => chartKey(p, d)));
 
 export interface SongEdits {
   version: number;

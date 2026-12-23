@@ -485,25 +485,6 @@ export class Stage {
     this.ring?.strike(from, to, ms);
   }
 
-  /**
-   * Keeps the camera on one part's band member (while a player dresses them), or lets it roam again
-   * (null). `shift`: how far right of the middle they stand in the picture, as a share of its width
-   * (the menus beside them take the left).
-   */
-  lookAt(part: Part | null, shift = 0) {
-    this.director.hold(part ? `band-${part}` : null);
-    this.shift = part ? shift : 0;
-    this.frameShift();
-  }
-
-  /** A share of the picture's width the view is moved by, so the held subject stands off-centre. */
-  private shift = 0;
-  private frameShift() {
-    const { width: w, height: h } = this.size;
-    if (this.shift) this.camera.setViewOffset(w, h, -this.shift * w, 0, w, h);
-    else this.camera.clearViewOffset();
-  }
-
   /** Dresses each part's band member as the player on that part, or as themselves where nobody is. */
   setAvatars(avatars: Avatars) {
     for (const p of this.players) {
@@ -557,7 +538,6 @@ export class Stage {
     this.mirror?.setSize(Math.max(1, Math.round((w * ratio) / 2)), Math.max(1, Math.round((h * ratio) / 2)));
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
-    this.frameShift();
   }
 
   /**

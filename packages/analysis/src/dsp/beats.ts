@@ -1,11 +1,5 @@
 import { smooth } from './onsets.ts';
 
-export interface BeatResult {
-  tempo: number;
-  /** Beat times in seconds. */
-  beats: number[];
-}
-
 /** Global tempo from the autocorrelation of the onset envelope, with a log-normal prior around 120 BPM. */
 export function estimateTempo(env: Float32Array, fps: number, minBpm = 60, maxBpm = 200): number {
   const n = env.length;

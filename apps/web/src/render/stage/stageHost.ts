@@ -207,9 +207,6 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
         slot.avatars = m.avatars;
         slot.stage?.setAvatars(m.avatars);
         break;
-      case 'hold':
-        slot.stage?.lookAt(m.part, m.shift);
-        break;
       case 'ring':
         slot.ring = m.seats;
         slot.stage?.setRing(m.seats);
