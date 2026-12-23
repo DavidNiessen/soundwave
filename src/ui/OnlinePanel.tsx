@@ -4,7 +4,7 @@
  * songs, the player's look, who is online and their account. The party itself (its lobby and
  * songs) and making an account are on the Play together screen, which this opens.
  */
-import { Download, Gavel, KeyRound, LogIn, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound } from 'lucide-react';
+import { ArrowLeft, Download, Gavel, KeyRound, LogIn, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
@@ -116,6 +116,20 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
   };
   useActions([
     ...base,
+    // From another server's address back to the one known, not out of the game.
+    ...(other
+      ? [
+          {
+            id: 'online-known',
+            label: 'Back',
+            icon: ArrowLeft,
+            kbd: 'Escape',
+            sfx: 'back' as const,
+            bar: false,
+            run: () => setOther(false),
+          },
+        ]
+      : []),
     {
       id: 'online-connect',
       label: known ? (been ? 'Sign in' : 'Go on') : 'Connect',
@@ -265,9 +279,7 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
       onParty();
     }
   }, [party, onParty]);
-  useEffect(() => {
-    if (s.error) asked.current = false;
-  }, [s.error]);
+  useEffect(() => online.onServerError(() => (asked.current = false)), []);
 
   useActions(
     [
@@ -280,14 +292,18 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
         disabled: !party && away,
         run: start,
       },
-      {
-        id: 'party-join',
-        label: 'Join a party',
-        icon: UserPlus,
-        ...keysOf('party.join'),
-        disabled: away,
-        run: () => (code.trim() ? join() : codeInput.current?.focus()),
-      },
+      ...(party
+        ? []
+        : [
+            {
+              id: 'party-join',
+              label: 'Join a party',
+              icon: UserPlus,
+              ...keysOf('party.join'),
+              disabled: away,
+              run: () => (code.trim() ? join() : codeInput.current?.focus()),
+            },
+          ]),
       {
         id: 'party-account',
         label: 'Your account',
@@ -330,20 +346,12 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
     <>
       <h2 className="sr-only">Play online</h2>
       <div className="online-panel">
-        {s.error && (
-          <p className="party-error" role="alert">
-            {s.error}
-            <button type="button" className="btn small" onClick={() => online.clearError()}>
-              OK
-            </button>
-          </p>
-        )}
         <div className="panes">
           <div className="online-posters" data-nav-group="tiles">
             <div className="online-row">
               <button
                 type="button"
-                className="tile poster lit online-poster main"
+                className={`tile poster lit online-poster main ${party ? 'yours' : ''}`}
                 data-action="party-create"
                 data-autofocus
                 disabled={!party && away}
@@ -355,10 +363,22 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                   <span className="tile-title">{party ? 'Your party' : 'Start a party'}</span>
                   {party ? (
                     <>
-                      <span className="display party-code-text">{party.code}</span>
+                      <span className="party-tiles" role="img" aria-label={`Code ${party.code}`}>
+                        {[...party.code].map((c, i) => (
+                          <span key={i} aria-hidden>
+                            {c}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="party-crew">
+                        {party.members.slice(0, 4).map((m) => (
+                          <span key={m.id}>{m.id === s.account!.id ? 'You' : m.name}</span>
+                        ))}
+                        {players > 4 && <span>{players - 4} more</span>}
+                      </span>
                       <span className="tile-cap">
-                        {players} {players === 1 ? 'player' : 'players'}
-                        {party.mode ? `, ${MODES[party.mode].label}` : ', picking what to play'}. Open the lobby.
+                        {players === 1 ? 'Friends join with this code. ' : ''}
+                        {party.mode ? `Playing ${MODES[party.mode].label}.` : 'The mode is not picked yet.'}
                       </span>
                     </>
                   ) : (
@@ -369,9 +389,16 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                     </span>
                   )}
                 </span>
-                <span className="corner-hint">
-                  <Hint {...keysOf('party.create')} {...hints} />
-                </span>
+                {party ? (
+                  <span className="party-open">
+                    Open the lobby
+                    <Hint {...keysOf('party.create')} {...hints} />
+                  </span>
+                ) : (
+                  <span className="corner-hint">
+                    <Hint {...keysOf('party.create')} {...hints} />
+                  </span>
+                )}
               </button>
               {!party && (
                 <form

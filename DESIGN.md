@@ -378,10 +378,10 @@ components:
     backgroundColor: '{colors.deep}'
     rounded: '{rounded.s}'
   notification:
-    backgroundColor: '{colors.panel-solid}'
+    backgroundColor: '#3b3557'
     textColor: '{colors.ink}'
-    rounded: '{rounded.m}'
-    padding: '0.6rem 0.6rem 0.65rem 0.7rem'
+    rounded: '0.9rem'
+    padding: '0.7rem 0.75rem'
   hud-panel:
     backgroundColor: 'rgb(16 9 50 / 0.76)'
     textColor: '{colors.ink}'
@@ -420,13 +420,13 @@ The menus are being tried in a new look. Where this section and the rest of the 
 - **Parties:** every player has a seat, a poster with their band member in the colours of their look; a seat is lit when its player is ready (in the room, yours is). Someone who joins drops into their seat and the others make room. The results are a podium on the song's ground: third place rises first and the winner last, each carrying their player, and any press skips to the end. A Showdown ends on the same podium.
 - **A Strike** is a bolt across the page (`strikeBolt.ts`), from who struck to whom it hits, and the one hit shakes as it lands.
 - **Your look** stands on a violet poster while it is edited. Changing the part walks the next band member on as the last walks off; "Surprise me" turns them once around.
-- **A song's page** is headed by its sleeve on the song's colours; its record slides out and turns while the preview plays. A leaderboard lies on the same ground.
+- **A song's page** is headed by its sleeve on the song's colours; its record slides out and turns while the preview plays. A leaderboard lies on the same ground, each run a white card with its place in a square, the player's own in violet with Share on it.
 - **Settings** are cards on the plain ground, one a setting, with the sections as words in a row over them (the open one violet). The highlighted card is white with dark ink, and a violet poster beside the list says what it does. On and off is a switch, up to five short choices all stand in view with the chosen one violet, an amount is a line with a knob. A violet dot marks a setting changed from its default; one action puts it back. Search looks through every section at once.
 - **Joining a server** (`WayIn.tsx`) is one bright scene, on the Online tab signed out and on the Play together screen: the address, the name and the password (only if the server asks) on one page, so one press joins. The field says what it read, and a button is never dead: pressed too early, it says what is missing and goes to that field.
 - **Heads** (`PageHead`): every screen under the main menu starts with Back and its key, its name, and at the far end what can be done from it. Most screens are panes side by side (`.panes`, `.pane.light`) that fill the page down to the hints.
 - **Adding songs** (`AddSongs.tsx`): the song being listened to on a violet poster with what the game is doing and how long it takes, each picked file as a row beside it. Nothing has to be waited for; a song that finishes after the page was closed says so in a notification.
 - **Cards that ask or tell** are white over the blurred screen: the title, a sentence, the big violet answer, the others below it in pale violet, each with its key. Where something is lost, the big one keeps it (Esc) and the one that deletes is pale red.
-- **Notifications** stand at the top right under the head of the menus, newest first and each in full: white for news and what is done, violet for what the player can act on, pale red for what failed. The first clause is the headline. During a song they are folded along the top edge.
+- **Notifications** stand at the top right under the head of the menus, newest first and each in full: a flat dusk card with a filled square in the colour of its kind, red for what failed, amber for what the player can act on, green for what is done, violet for news. The first clause is the headline. What went wrong is said once, there, and never on the screen as well (only a form keeps its own problem by its fields). During a song they are folded along the top edge.
 - **The track editor** has its tools at the right, the chart's place and tempo at the left, both white, and the transport along the foot.
 - **The loading screen** (`index.html`) is the bright scene with the record cropped at the right and the wordmark large at the lower left; the word flies to its place in the menu.
 - **Nothing here yet** is a poster too (`EmptyPoster`). With no songs, adding music is the first and largest card.
@@ -567,14 +567,13 @@ On touch the lanes themselves are the controls. The deck runs to the foot of the
 
 ## Elevation & Depth
 
-Depth comes from layers of night, not from shadows. From back to front: the indigo ground with a violet glow rising from below, the live stage, a veil that darkens it (thinner on Ready up, Results and the summary so the stage shows more), then the panels. Panels are flat violet sheets with no border and no shadow at rest; they separate from the night by fill alone, and rows and wells separate from panels the same way. (The direction called for a lit top edge on panels; the build does not draw one.) The few shadows mark things that sit above a screen: the focus ring's glow, the selection sheet, dialogs and notifications. Overlays dim the screen to 74% and blur it 8px.
+Depth comes from layers of night, not from shadows. From back to front: the indigo ground with a violet glow rising from below, the live stage, a veil that darkens it (thinner on Ready up, Results and the summary so the stage shows more), then the panels. Panels are flat violet sheets with no border and no shadow at rest; they separate from the night by fill alone, and rows and wells separate from panels the same way. (The direction called for a lit top edge on panels; the build does not draw one.) The few shadows mark things that sit above a screen: the focus ring's glow, the selection sheet and dialogs. Overlays dim the screen to 74% and blur it 8px.
 
 ### Shadow Vocabulary
 
 - **Ring glow** (`outline: 3px solid var(--mint); outline-offset: 3px; box-shadow: 0 12px 28px -4px rgb(93 242 214 / 0.42)`): the travelling focus ring.
 - **Selection sheet** (`box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.6)`): under the lavender selection.
 - **Dialog** (`box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.7)`): sheets and cards over the dimmed screen.
-- **Notification** (`box-shadow: 0 18px 34px -16px rgb(0 0 0 / 0.85)`).
 - **Lane underline** (`box-shadow: inset 0 -3px 0 var(--lane)`, 4px on settings caps): the lane colour of a bound key. The same inset in gold marks a full combo in the best-scores table.
 - **Text glow** (wordmark `0 0.08em 0.5em rgb(255 77 157 / 0.55)`, countdown `0 0 40px var(--pink)`): the only glows in the menus.
 - **Gameplay glow** (`0 0 14px` to `0 0 26px` in Overdrive Ice; `drop-shadow(0 0 8px)` on the break ring): the overdrive meter when ready or active, and the break ring.
@@ -670,14 +669,14 @@ A dialog dims and blurs the screen, takes focus and directional navigation (a co
 
 ### Notifications
 
-Short news that comes and goes by itself (`ui/notify.ts` raises them, `ui/Notifications.tsx` shows them). Each is a Solid Panel card (0.75rem radius, the glass edge and blur, the notification shadow) with a round icon on a wash of its tone's colour, the message in body type, a close mark (the Dismiss a notification key on the newest one for a keyboard, Z by default) and a 2px line along its foot in the tone's colour that runs out with the time it has left. A faint wash of the tone lights the card from the left. The tone says what kind of news it is, and never trades places:
+Short news that comes and goes by itself (`ui/notify.ts` raises them, `ui/Notifications.tsx` shows them). Each is a flat dusk card (#3b3557, between the night and the white panels so it stands off both; 0.9rem radius, no edge and no shadow) with an icon on a filled square of its tone's colour, the first clause as a bold headline with the rest under it a step softer, a close mark (the Dismiss a notification key on the newest one for a keyboard, Z by default) and a 3px line along its foot in the tone's colour that runs out with the time it has left. The tone says what kind of news it is, and never trades places:
 
-- **Error** (soft pink-red #ffa3b4, a circled cross): something the player asked for failed. The error sound and pulse. Stays 8s.
+- **Error** (red #ff5a72, a cross): something the player asked for failed. The error sound and pulse. Stays 8s.
 - **Warning** (soft amber #ffc98a, a triangle): the game did not do something, for a reason the player can act on (the setlist is full, no notes at this difficulty). The back sound and pulse. Stays 6s.
-- **Done** (Ready Green, a circled tick): something that finishes out of sight is done (a file saved, a video made). The toggle-on sound and a select pulse. Stays 5s.
-- **News** (Ink 2 on a lavender wash, a circled i): worth knowing, nothing went wrong. The move sound, no pulse. Stays 5s.
+- **Done** (green #4ade98, a tick): something that finishes out of sight is done (a file saved, a video made). The toggle-on sound and a select pulse. Stays 5s.
+- **News** (violet #8f6bff, a circled i): worth knowing, nothing went wrong. The move sound, no pulse. Stays 5s.
 
-A longer message stays longer (about 55ms a character, at most 14s). The same message again is not a second card: the one on screen counts it (a small pill, "×2" in the tone's colour), bumps and starts its time over. At most three are kept, and they fold: only the newest is read, the older ones stand as edges behind it, each a little smaller and darker, so the stack never covers more than one card. The pointer resting on the stack unfolds it, newest nearest the edge, and stops every clock (as does the window going out of sight); unfolded, the gaps between the cards belong to the stack and it folds only 0.35s after the pointer leaves, so the pointer can travel up to the older cards. Pressing a card dismisses it; the key dismisses the newest and brings the next forward.
+A longer message stays longer (about 55ms a character, at most 14s). The same message again is not a second card: the one on screen counts it ("×2" in the tone's colour), bumps and starts its time over. At most three are kept, and they fold: only the newest is read, the older ones stand as edges behind it, each a little smaller and darker, so the stack never covers more than one card. The pointer resting on the stack unfolds it, newest nearest the edge, and stops every clock (as does the window going out of sight); unfolded, the gaps between the cards belong to the stack and it folds only 0.35s after the pointer leaves, so the pointer can travel up to the older cards. Pressing a card dismisses it; the key dismisses the newest and brings the next forward.
 
 They stand centred, 30rem wide at most: above the action bar in the menus, along the top on a phone (where the foot holds the setlist and the thumbs), and along the top edge while a song or replay plays, where they make no sound or pulse. They rise in 0.8rem toward their edge over 0.38s and fade out in 0.2s; with calm motion they appear in place and the time line is hidden.
 
@@ -753,9 +752,8 @@ The light bar of a PlayStation controller (desktop app, USB cable) lights up wit
 - **Finale** (the four seconds between the last note and the result): the whole crowd clapping and cheering, up at once, held, and down quickly as the result comes up. On the stage every flame jet fires and burns at full height in one long burst until the result comes up, the fireworks go off in salvos (the middle, the sides, the lot) with smoke on every third, and the crowd applauds: most clap, each in a time of their own, the rest cheer with their arms up.
 - **Results:** the crowd has had its say in the finale, so the screen opens on the stars. Each star lands with a knock and rings a step higher up the D major chord (the fifth opens into the whole chord), a small tick counts the score, and a new best runs up to a low drop and a bright chord. The set summary opens quietly: the crowd cheered each song already.
 - **Hold** (the Ready up button filling): a charge-up: a plucked cello and bass under the finger, a timpani roll and tremolo violins swelling on the key note, a harp running up two octaves, quicker as it climbs, with bells on its top notes, air opening upward and a cymbal swelling into the end. It stops short of an arrival, because the launch is the arrival; letting go early fades it out where it is, and pressing again picks it up from where the fill stands. It is levelled with the select and add sounds, not under them.
-- **Add / pause / resume / error:** a pop and three notes up the chord on import, the sound sinking onto a soft knock on pause and breathing back in on resume, two dull low knocks a semitone apart with a thud pulse for errors.
-- **Overdrive** (over the song): three glassy notes up as the first cell fills and it can be started; a low drop, an opening chord and air rushing past as it starts.
-  During a song only the pause menu makes menu sounds, and overdrive its two. In the track editor a step of the cursor is a move, a note set down the rising choice sound and one taken away the falling one, undo is a back and a change of grid a tab, each with its pulse; while the song plays in the editor the sounds stay silent and only the pulses remain.
+- **Add / pause / resume / error:** a pop and three notes up the chord on import, two plucked low strings down onto a soft drum on pause and back up with a harp on resume (the orchestra's, as these are heard in a song), two dull low knocks a semitone apart with a thud pulse for errors.
+  During a song only the pause menu makes sounds: nothing is laid over the music, overdrive included. In the track editor a step of the cursor is a move, a note set down the rising choice sound and one taken away the falling one, undo is a back and a change of grid a tab, each with its pulse; while the song plays in the editor the sounds stay silent and only the pulses remain.
 
 Sounds are wired in one place: a shared handler gives every button, tab and row its move and select sound, and a control picks another with `data-sfx` (back, tab, launch, or none when it makes its own). The theme and the sounds are rendered by `tools/audio` (see the README); new sounds belong there, levelled against the others, and not as synthesized tones in the app.
 

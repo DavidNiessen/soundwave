@@ -140,7 +140,8 @@ game's own judging (it runs `src/game/` as it is, so a score is checked by exact
 played by) and takes the score only if it comes out exactly the same: there is no tolerance for a
 cheat to use. Boards are per song, chart (a hash of its notes), part and difficulty, all time and
 this week. Any run on a board can be watched, and players can share runs to the server's replay
-list. The owner and moderators remove cheated runs.
+list. A game set to share by itself (the default) marks each run it sends with `share`: the server
+lists it if it beats what that player shares on that board, in place of the last one listed this way. The owner and moderators remove cheated runs.
 
 ## Profiles
 
@@ -294,7 +295,7 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { top, bottom, finish } \| null }`                  |
 | `GET /presence`                                     | Who is online and what they are doing                                               |
 | `POST /invites`                                     | Make an invite link: `{ uses?, hours? }`                                            |
-| `POST /scores`                                      | A finished run, judged again before it is taken                                     |
+| `POST /scores`                                      | A finished run, judged again before it is taken; `share` lists it if it is the best |
 | `GET /boards/top`                                   | The week's top players                                                              |
 | `GET /boards/:songId`                               | The charts of a song that have boards                                               |
 | `GET /boards/:songId/:chartId/:part/:difficulty`    | A board (`?week=1` for this week's)                                                 |

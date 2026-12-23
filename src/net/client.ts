@@ -361,6 +361,9 @@ class OnlineClient {
     this.errorListeners.add(fn);
     return () => void this.errorListeners.delete(fn);
   }
+  private tell(message: string) {
+    for (const l of this.errorListeners) l(message);
+  }
   private readonly errorListeners = new Set<(message: string) => void>();
 
   /** Called for what happens to the player during a party's song (see PlayEvent). */
@@ -867,7 +870,11 @@ class OnlineClient {
       }
       // Too many connections from this network (a shared address): said, and tried again in a while.
       if (e.code === 4009) {
-        if (reason) this.set({ error: reason });
+        // Said once, not at every try. (Without an account yet, the sign-in shows it.)
+        if (reason && reason !== this.state.error) {
+          this.set({ error: reason });
+          if (this.state.account) this.tell(reason);
+        }
         return this.again();
       }
       // The server said why it closed (banned, signed in elsewhere, too old): no point trying again.
@@ -947,8 +954,7 @@ class OnlineClient {
         if (this.state.account?.id === msg.you.id) this.set({ account: msg.you });
         return;
       case 'error':
-        this.set({ error: msg.message });
-        for (const l of this.errorListeners) l(msg.message);
+        this.tell(msg.message);
         return;
       case 'hit':
       case 'strikeFired':
@@ -980,10 +986,6 @@ class OnlineClient {
 
   clearError() {
     this.set({ error: null });
-  }
-  /** Shows something that went wrong on the party screen. */
-  report(message: string) {
-    this.set({ error: message });
   }
   createParty() {
     this.send({ type: 'party-create' });

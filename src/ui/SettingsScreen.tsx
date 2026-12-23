@@ -133,7 +133,7 @@ const FIELDS: Record<Tab, readonly (keyof Settings)[]> = {
   controller: ['glyphs', 'rumble', 'rumbleHits', 'rumbleMisses', 'rumbleSustains', 'rumbleOverdrive', 'ps5Haptics', 'lightbar'],
   touch: ['touchHaptics', 'touchOverdriveSide'],
   shortcuts: ['keys4', 'keys5', 'overdriveKey', 'pad4', 'pad5', 'padOverdrive', 'bindings'],
-  online: ['postScores', 'discordJoin', 'shareSongs', 'shareLibrary', 'serverSongs', 'streamQuality'],
+  online: ['postScores', 'shareRuns', 'discordJoin', 'shareSongs', 'shareLibrary', 'serverSongs', 'streamQuality'],
   advanced: ['checkUpdates', 'discordStatus'],
 };
 
@@ -2160,6 +2160,14 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
           'Every song you finish while signed in goes to the server’s leaderboards with its run, which the server checks by judging it again.',
           s.postScores,
           (v) => set({ postScores: v }),
+        ),
+        onOff(
+          'shareRuns',
+          'Share my runs',
+          'Your best run on each chart joins the server’s list of replays by itself, where everyone can watch it. A better one takes its place. Needs your scores to be posted.',
+          s.shareRuns && s.postScores,
+          (v) => set({ shareRuns: v }),
+          !s.postScores,
         ),
         onOff(
           'discordJoin',

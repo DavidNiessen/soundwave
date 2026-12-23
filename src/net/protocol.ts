@@ -453,6 +453,8 @@ export interface ScoreSubmission {
   /** Their song times, float32 little-endian, base64. */
   times: string;
   result: SongScore;
+  /** Share it to the list of replays too, if it beats every run of the player's shared on this chart. */
+  share?: boolean;
 }
 
 export interface RankLine {

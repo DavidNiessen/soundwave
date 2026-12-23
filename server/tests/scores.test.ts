@@ -187,4 +187,38 @@ describe('leaderboards', () => {
     expect((await submit(solo, 3, kim.access)).status).toBe(200);
     expect(await top()).toEqual(expect.arrayContaining(['Lu', 'Kim']));
   });
+
+  it('share a player’s best run by itself in place of the one before, and leave runs shared by hand', async () => {
+    const own = { ...chart, part: 'bass' as const };
+    const song = 'e'.repeat(64);
+    const [nia, oz] = [await signUp('Nia'), await signUp('Oz')];
+    const submit = async (miss: number, share?: boolean) => {
+      const { inputs, results } = play(miss);
+      const res = await api<{ id: string }>(
+        'POST',
+        '/scores',
+        submission(inputs, results, { songId: song, chart: own, share }),
+        nia.access,
+      );
+      expect(res.status).toBe(200);
+      return res.body.id;
+    };
+    const listed = async () =>
+      (await api<{ scoreId: string }[]>('GET', `/replays?song=${song}`, undefined, oz.access)).body.map((r) => r.scoreId);
+
+    // Not unless the game asks for it.
+    const plain = await submit(3);
+    expect(await listed()).toEqual([]);
+    const first = await submit(4, true);
+    expect(await listed()).toEqual([first]);
+    // A worse run changes nothing; a better one takes its place.
+    await submit(2, true);
+    expect(await listed()).toEqual([first]);
+    const better = await submit(8, true);
+    expect(await listed()).toEqual([better]);
+    // One shared by hand stays when a better run shares itself.
+    await api('POST', `/scores/${plain}/share`, {}, nia.access);
+    const best = await submit(1000, true);
+    expect((await listed()).sort()).toEqual([best, plain].sort());
+  });
 });

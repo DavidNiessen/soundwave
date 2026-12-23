@@ -328,7 +328,7 @@ export async function startServer(config: Config, store: Store, log: (line: stri
     },
     'POST /scores': async (req, body) => {
       const taken = await scores.submit(me(req), body);
-      notify(['boards'], typeof body.songId === 'string' ? [body.songId] : []);
+      notify(body.share === true ? ['boards', 'replays'] : ['boards'], typeof body.songId === 'string' ? [body.songId] : []);
       return taken;
     },
     'GET /boards/top': (req) => (me(req), scores.topThisWeek()),

@@ -1211,6 +1211,7 @@ export function App() {
         artist: song.artist,
         chart: run.charts[run.index],
         ...encodeRun(inputs),
+        share: settingsRef.current.shareRuns,
         result: {
           score: results.score,
           stars: results.stars,
@@ -1792,9 +1793,8 @@ export function App() {
       }),
     [],
   );
-  // What the server says went wrong shows on the party screen; anywhere else (the library, picking
-  // the party's songs) it comes as a notification, so it is not first seen later, out of date.
-  useEffect(() => online.onServerError((message) => viewRef.current.name !== 'party' && notify.error(message)), []);
+  // What the server says went wrong comes as a notification, whatever screen is open.
+  useEffect(() => online.onServerError((message) => notify.error(message)), []);
   // A party joined from Discord: its lobby opens as soon as the server has let this player in.
   const joiningRef = useRef<string | null>(null);
   useEffect(() => {
@@ -2078,7 +2078,7 @@ export function App() {
           onPick={setPick}
           onStartSong={(i) => void startPartySong(i)}
           settings={settings}
-          onBack={goHome}
+          onBack={goOnline}
           onLeft={goOnline}
           onPartyInvite={(server, code) => joinInvitedRef.current(server, code)}
           lastRun={lastRun}

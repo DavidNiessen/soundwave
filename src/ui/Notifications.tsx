@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Check, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { playSfx, type Sfx } from '../audio/sfx';
 import type { Settings } from '../game/settings';
@@ -10,11 +10,11 @@ import { Hint, useHints } from './actions';
 import { ICON_STROKE } from './icons';
 import { dismiss, dismissNewest, hold, onRaised, snapshot, subscribe, type Tone } from './notify';
 
-const LOOK: Record<Tone, { label: string; sfx: Sfx; pulse: MenuPulse | null }> = {
-  error: { label: 'Error', sfx: 'error', pulse: 'error' },
-  warning: { label: 'Note', sfx: 'back', pulse: 'back' },
-  success: { label: 'Done', sfx: 'toggle-on', pulse: 'select' },
-  info: { label: 'For your information', sfx: 'move', pulse: null },
+const LOOK: Record<Tone, { label: string; icon: LucideIcon; sfx: Sfx; pulse: MenuPulse | null }> = {
+  error: { label: 'Error', icon: X, sfx: 'error', pulse: 'error' },
+  warning: { label: 'Note', icon: TriangleAlert, sfx: 'back', pulse: 'back' },
+  success: { label: 'Done', icon: Check, sfx: 'toggle-on', pulse: 'select' },
+  info: { label: 'For your information', icon: Info, sfx: 'move', pulse: null },
 };
 
 /** How long the unfolded stack waits after the pointer leaves it before it folds again. */
@@ -143,6 +143,9 @@ export function Notifications({
         aria-label={`${look.label}: ${n.text}${n.count > 1 ? ` (${n.count} times)` : ''}. Dismiss.`}
         onClick={() => dismiss(n.id)}
       >
+        <span className="notice-icon" aria-hidden>
+          <look.icon strokeWidth={2.4} />
+        </span>
         <span className="notice-text">
           <b>{head}</b>
           {rest && <span>{rest}</span>}

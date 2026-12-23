@@ -189,26 +189,14 @@ export function PartyScreen(props: Props) {
     body = <InParty {...props} s={s} party={party} />;
   }
 
-  if (party?.showdown && party.phase === 'results')
-    return (
-      <div className="page party sd-between">
-        {s.error && (
-          <p className="party-error" role="alert">
-            {s.error}
-            <button type="button" className="btn small" onClick={() => online.clearError()}>
-              OK
-            </button>
-          </p>
-        )}
-        {body}
-      </div>
-    );
+  if (party?.showdown && party.phase === 'results') return <div className="page party sd-between">{body}</div>;
 
   // A Versus song's results stand on a bright ground of their own, in the song's colours.
   const podium = party?.phase === 'results' && party.members.some((m) => m.id === s.account?.id);
   if (podium) return <PodiumPage song={props.library.get(party.set[party.songIndex]?.id) ?? party.set[party.songIndex]}>{body}</PodiumPage>;
 
-  const problem = s.error && (
+  // Why the sign-in did not work stays by it. Everything else that goes wrong is a notification.
+  const problem = wayIn && s.error && (
     <p className="party-error" role="alert">
       {s.error}
       <button type="button" className="btn small" onClick={() => online.clearError()}>
@@ -226,7 +214,6 @@ export function PartyScreen(props: Props) {
             Connection lost, trying again…
           </p>
         )}
-        {problem}
         {body}
       </div>
     );
@@ -247,7 +234,6 @@ export function PartyScreen(props: Props) {
 }
 
 function PodiumPage({ song, children }: { song?: { cover?: Blob; title: string }; children: React.ReactNode }) {
-  const s = useOnline();
   // A press shows the whole result at once.
   const [skipped, setSkipped] = useState(false);
   useStageCovered();
@@ -255,14 +241,6 @@ function PodiumPage({ song, children }: { song?: { cover?: Blob; title: string }
     <>
       <SceneGround song={song} />
       <div className="page party results podium-page" data-skipped={skipped || undefined} onPointerDown={() => setSkipped(true)}>
-        {s.error && (
-          <p className="party-error" role="alert">
-            {s.error}
-            <button type="button" className="btn small" onClick={() => online.clearError()}>
-              OK
-            </button>
-          </p>
-        )}
         {children}
       </div>
     </>
@@ -299,7 +277,6 @@ function Connect({
   onBack(): void;
   onPartyInvite(server: string, code: string): void;
 }) {
-  useActions([{ ...backAction(onBack), bar: false }]);
   const me = useSyncExternalStore(identity.subscribe, identity.snapshot);
   const [address, setAddress] = useState(s.server?.replace(/^https?:\/\//, '') ?? '');
   // What the Online tab was told already comes along, and joining goes on with it by itself.
@@ -328,6 +305,9 @@ function Connect({
   /** This browser cannot sign with Ed25519 (from before 2023): no signing in at all. */
   const [unsupported, setUnsupported] = useState(false);
   const info = changing ? null : s.info;
+  // Typing another address is a step of its own: back from it is the server known before.
+  const toKnown = changing && !!s.info;
+  useActions([{ ...backAction(toKnown ? () => setChanging(false) : onBack), id: toKnown ? 'keep-server' : 'back', bar: false }]);
 
   const run = async (what: 'connect' | 'account', task: () => Promise<unknown>) => {
     setBusy(what);
@@ -1076,6 +1056,10 @@ function ModeLobby({
   const toggleOnePart = () => setShowdown({ part: sd?.part ? null : me.part });
   const toggleRotation = () => setShowdown({ rotation: !sd?.rotation });
   const changeMode = () => online.setMode(null);
+  // The way back goes one step at a time: the host came here from choosing the mode, so that is what
+  // it goes back to (and from there to the Online tab). Not while a song of the party is played.
+  const toModes = host && !watching;
+  const back = toModes ? changeMode : onBack;
 
   const everyoneReady = party.members.every((m) => m.ready || !m.connected);
   const nextSong = party.set[nextIndex];
@@ -1103,7 +1087,7 @@ function ModeLobby({
   }, [counting, left, canStart, nextIndex, onStartSong]);
 
   useActions([
-    { ...backAction(onBack), bar: false },
+    { ...backAction(back), bar: false },
     copyAction(s.server!, party.code),
     {
       id: 'party-ready',
@@ -1335,7 +1319,7 @@ function ModeLobby({
     return (
       <>
         <header className="page-head sub-head">
-          <PageBack hints={hints} onBack={onBack} />
+          <PageBack hints={hints} onBack={back} label={toModes ? 'Other mode' : 'Back'} />
           <div className="head-end">{head}</div>
         </header>
         <div className="sd-lobby">
@@ -1404,7 +1388,7 @@ function ModeLobby({
 
   return (
     <>
-      <PageHead title={MODES[mode].label} hints={hints} onBack={onBack}>
+      <PageHead title={MODES[mode].label} hints={hints} onBack={back} backLabel={toModes ? 'Other mode' : undefined}>
         {head}
       </PageHead>
       <div className="panes party-versus">
@@ -2199,7 +2183,8 @@ function PartyResults({ party, s, settings, onBack, onStartSong, library }: Part
   const lobby = () => online.backToLobby();
 
   useActions([
-    backAction(onBack),
+    // The host's way back from a result is the lobby; the others follow the host, and can only go to the menu.
+    host ? { ...backAction(lobby), label: 'Back to the lobby' } : backAction(onBack),
     ...(host && !last ? [{ id: 'party-next', label: 'Next song', icon: SkipForward, ...keysOf('party.next'), bar: false, run: next }] : []),
     ...(host ? [{ id: 'party-lobby', label: 'Back to the lobby', icon: Undo2, ...keysOf('party.lobby'), bar: false, run: lobby }] : []),
     ...leaveAction(host),

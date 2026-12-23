@@ -8,7 +8,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, Share2, Trash2, Trop
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { analysisManager } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
-import { DIFFICULTIES, PARTS } from '../chart/types';
+import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
 import type { Settings } from '../game/settings';
 import { partAmong, songParts, type Pick, type ThinParts } from '../game/setlist';
 import { keysOf } from '../input/bindings';
@@ -23,9 +23,10 @@ import { EscHint, Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import { EmptyPoster, Grooves, tintStyle, useTint } from './MatchArt';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL } from './icons';
+import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
 import { PageHead } from './PageHead';
 import { Seg } from './Seg';
+import { notify } from './notify';
 import { FitTitle } from './FitTitle';
 import { posterTitle } from './posterTitle';
 
@@ -42,25 +43,35 @@ interface Props {
   onBack(): void;
 }
 
+/** What was on the boards when a run was opened from them: coming back from it opens them there again. */
+let watchedFrom: { songId: string; part: Part; difficulty: Difficulty; week: boolean; view: 'songs' | 'shared' } | null = null;
+
 type Shared = Awaited<ReturnType<typeof online.sharedRuns>>[number];
 
 export function BoardsScreen({ library, playable, setlist, pick, thin, settings, onWatch, onBack }: Props) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   const mod = s.account?.role === 'owner' || s.account?.role === 'moderator';
-  const [problem, setProblem] = useState<string | null>(null);
   const songs = useMemo(() => library.filter((x) => playable(x.id)), [library, playable]);
-  const [songId, setSongId] = useState<string>(() => setlist[0]?.id ?? songs[0]?.id ?? '');
+  const [from] = useState(() => watchedFrom);
+  useEffect(() => void (watchedFrom = null), []);
+  const [songId, setSongId] = useState<string>(() => from?.songId ?? setlist[0]?.id ?? songs[0]?.id ?? '');
   const at = Math.max(
     0,
     songs.findIndex((x) => x.id === songId),
   );
   const song = songs[at];
   // The board of the part and difficulty the player plays, or of whichever they choose to look at.
-  const [part, setPart] = useState(pick.part);
-  const [difficulty, setDifficulty] = useState(pick.difficulty);
-  const [week, setWeek] = useState(false);
-  const [view, setView] = useState<'songs' | 'shared'>('songs');
+  const [part, setPart] = useState(from?.part ?? pick.part);
+  const [difficulty, setDifficulty] = useState(from?.difficulty ?? pick.difficulty);
+  const [week, setWeek] = useState(from?.week ?? false);
+  const [view, setView] = useState<'songs' | 'shared'>(from?.view ?? 'songs');
+  // The shared replays are a step into the boards, so back from them is the boards.
+  const back = view === 'shared' ? () => setView('songs') : onBack;
+  const watch = (scoreId: string) => {
+    watchedFrom = { songId, part, difficulty, week, view };
+    onWatch(scoreId);
+  };
   const [find, setFind] = useState('');
   // The list narrowed by what is typed, in title or artist.
   const listed = useMemo(() => {
@@ -105,7 +116,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
   }, []);
 
   useActions([
-    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack },
+    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: back },
     {
       id: 'boards-search',
       label: 'Find a song',
@@ -154,7 +165,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
   const keys = hints.mode === 'keyboard' || hints.mode === 'mouse';
   return (
     <div className="page boards">
-      <PageHead title={view === 'songs' ? 'Leaderboards' : 'Shared replays'} hints={hints} onBack={onBack}>
+      <PageHead title={view === 'songs' ? 'Leaderboards' : 'Shared replays'} hints={hints} onBack={back}>
         {view === 'songs' && songs.length > 0 && (
           <label className="find white" data-ring-box>
             {keys ? <Hint kbd={keysOf('boards.search').kbd} {...hints} /> : <Search strokeWidth={ICON_STROKE} aria-hidden />}
@@ -175,18 +186,10 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
           <Hint {...keysOf('boards.replays')} {...hints} />
         </button>
       </PageHead>
-      {problem && (
-        <p className="party-error" role="alert">
-          {problem}
-          <button type="button" className="btn small" onClick={() => setProblem(null)}>
-            OK
-          </button>
-        </p>
-      )}
       {view === 'shared' ? (
         <main className="pane lb-shared">
           <p className="pane-note">Runs players chose to share, newest first. Watch any of them.</p>
-          <SharedRuns library={library} onWatch={onWatch} onProblem={setProblem} />
+          <SharedRuns library={library} onWatch={watch} onProblem={notify.error} />
         </main>
       ) : !song ? (
         <EmptyPoster who="lead" title="No boards yet">
@@ -247,7 +250,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
                 onPick={setDifficulty}
               />
             </div>
-            <SongBoard song={song} pick={shown} week={week} mod={mod} onWatch={onWatch} onProblem={setProblem} />
+            <SongBoard song={song} pick={shown} week={week} mod={mod} onWatch={watch} onProblem={notify.error} />
           </main>
         </div>
       )}
@@ -256,21 +259,49 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
 }
 
 /** A run's line: place, name, score and accuracy, and Watch. */
-function Row({ l, me, onWatch, onRemove }: { l: RankLine; me: boolean; onWatch(): void; onRemove?: () => void }) {
+function Row({
+  l,
+  me,
+  mod,
+  onWatch,
+  onRemove,
+  onShare,
+}: {
+  l: RankLine;
+  me: boolean;
+  /** A moderator's board: every row keeps room for Remove, so the columns stay in line. */
+  mod: boolean;
+  onWatch(): void;
+  onRemove?: () => void;
+  onShare?: () => void;
+}) {
   return (
     <li className={me ? 'me' : ''} style={{ ['--i' as string]: Math.min(l.rank, 12) }}>
       <span className="lb-rank">{l.rank}</span>
       <span className="lb-name">
-        {l.name}
-        {me && ', you'}
+        <span className="lb-who">{l.name}</span>
+        {me && <span className="lb-tag you">You</span>}
         {l.fullCombo && <span className="lb-tag">Full combo</span>}
       </span>
-      <span className="lb-score">{l.score.toLocaleString()}</span>
+      {onShare && (
+        <button
+          type="button"
+          className={`btn small lb-share ${l.shared ? 'on' : ''}`}
+          aria-pressed={l.shared}
+          title={l.shared ? 'Everyone finds it under Shared replays. Press to stop sharing it.' : 'Puts your run under Shared replays'}
+          onClick={onShare}
+        >
+          {l.shared ? 'Shared' : 'Share'}
+        </button>
+      )}
+      <Stars n={l.stars} />
       <span className="lb-acc">{Math.round(l.accuracy * 100)}%</span>
+      <span className="lb-score">{l.score.toLocaleString()}</span>
       <span className="lb-acts">
         <button type="button" className="icon-btn" aria-label={`Watch ${l.name}’s run`} title="Watch" onClick={onWatch}>
           <Eye strokeWidth={ICON_STROKE} aria-hidden />
         </button>
+        {mod && !onRemove && <span className="icon-btn" aria-hidden />}
         {onRemove && (
           <button type="button" className="icon-btn" aria-label={`Remove ${l.name}’s run`} title="Remove" onClick={onRemove}>
             <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
@@ -299,6 +330,8 @@ function SongBoard({
 }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [none, setNone] = useState(false);
+  /** The board did not come (said in a notification): nothing is loading any more. */
+  const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   /** The run a moderator asked to remove, waiting for them to say yes. */
   const [removing, setRemoving] = useState<RankLine | null>(null);
@@ -315,6 +348,7 @@ function SongBoard({
       shownKey.current = key;
       setBoard(null);
       setNone(false);
+      setFailed(false);
     }
     void (async () => {
       const chart = await analysisManager.chart(song.id, pick.part, pick.difficulty).catch(() => undefined);
@@ -322,8 +356,12 @@ function SongBoard({
       if (!chart || !chart.notes.length) return setNone(true);
       try {
         const b = await online.rankings(song.id, await chartId(chart), pick.part, pick.difficulty, week);
-        if (live) setBoard(b);
+        if (!live) return;
+        setBoard(b);
+        setFailed(false);
       } catch (e) {
+        if (!live) return;
+        setFailed(true);
         problemRef.current((e as Error).message);
       }
     })();
@@ -333,10 +371,17 @@ function SongBoard({
   }, [song.id, pick.part, pick.difficulty, week, version]);
 
   if (none) return <p className="lb-none">This song has no {PART_LABEL[pick.part].toLowerCase()} notes at this difficulty.</p>;
-  if (!board) return <p className="lb-none">Loading the board…</p>;
+  if (!board)
+    return <p className="lb-none">{failed ? 'The board did not load. Pick the song again to try once more.' : 'Loading the board…'}</p>;
   const mine = board.me;
   const remove = (l: RankLine) =>
     void online.removeScore(l.scoreId, 'Removed from the leaderboard by a moderator').then(
+      () => setVersion((v) => v + 1),
+      (e) => onProblem((e as Error).message),
+    );
+  const share = () =>
+    mine &&
+    void online.share(mine.scoreId, !mine.shared).then(
       () => setVersion((v) => v + 1),
       (e) => onProblem((e as Error).message),
     );
@@ -345,6 +390,8 @@ function SongBoard({
       key={l.scoreId}
       l={l}
       me={l.scoreId === mine?.scoreId}
+      mod={mod}
+      onShare={l.scoreId === mine?.scoreId ? share : undefined}
       onWatch={() => onWatch(l.scoreId)}
       onRemove={mod && l.scoreId !== mine?.scoreId ? () => setRemoving(l) : undefined}
     />
@@ -362,22 +409,6 @@ function SongBoard({
         </ol>
       )}
       {mine && mine.rank > board.lines.length && <ol className="lb-rows pinned">{row(mine)}</ol>}
-      {mine && (
-        <div className="lb-foot">
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              void online.share(mine.scoreId, !mine.shared).then(
-                () => setVersion((v) => v + 1),
-                (e) => onProblem((e as Error).message),
-              )
-            }
-          >
-            {mine.shared ? 'Stop sharing your run' : 'Share your run'}
-          </button>
-        </div>
-      )}
       {removing && (
         <Dialog title="Remove the run" variant="card" closeLabel="Keep it" onClose={() => setRemoving(null)}>
           {(close) => (

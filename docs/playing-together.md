@@ -21,7 +21,7 @@ Songs are matched by their audio. A song a player lacks reaches them by itself t
 
 A party's song is played live with everyone, so it never pauses: the pause menu opens over it while it plays on. A dropped connection is tried again in the background: your place in the party is kept for 30 seconds, and a score you finish meanwhile is sent once you are back.
 
-While you are signed in, every song you finish goes to the server's leaderboards with its run, and the server judges the run again before it takes the score (Settings → Online can switch this off). **Leaderboards** shows each song's board for any part and difficulty, with **Watch** on every run; your own run can be shared to the server's list of replays.
+While you are signed in, every song you finish goes to the server's leaderboards with its run, and the server judges the run again before it takes the score (Settings → Online can switch this off). **Leaderboards** shows each song's board for any part and difficulty, with **Watch** on every run. Your best run on each chart is shared to the server's list of replays by itself, in place of the one before it (Settings → Online → **Share my runs** switches this off); any other run of yours can be shared, or taken back, from its board.
 
 In the desktop app, Discord friends can join your party from your status, from an invite you post in a chat, or by asking to join (see [Discord status and Join from Discord](#discord-status-and-join-from-discord)).
 
