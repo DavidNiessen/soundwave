@@ -138,6 +138,24 @@ export class AudioEngine {
     this.stopSource();
   }
 
+  /**
+   * Stands at song time `at` at once, while the sound runs down like a record whose motor is cut:
+   * slower and lower over `seconds`, then silence. Whatever plays next cuts it off.
+   */
+  windDown(at: number, seconds: number) {
+    const src = this.source;
+    if (!this.playing || !src) return;
+    this.pausedAt = at;
+    this.playing = false;
+    this.source = null;
+    src.onended = null;
+    const now = this.ctx.currentTime;
+    src.playbackRate.setValueAtTime(this.rate, now);
+    src.playbackRate.exponentialRampToValueAtTime(0.02, now + seconds);
+    src.stop(now + seconds);
+    this.windingDown = src;
+  }
+
   stop() {
     this.playing = false;
     this.pausedAt = 0;
@@ -207,7 +225,15 @@ export class AudioEngine {
     return this.startSong + (this.heardContextTime(perfNow) - this.startCtxTime) * this.rate - this.offset;
   }
 
+  /** The sound of a run that ended (see `windDown`), until it is silent or something else plays. */
+  private windingDown: AudioBufferSourceNode | null = null;
+
   private stopSource() {
+    if (this.windingDown) {
+      this.windingDown.stop();
+      this.windingDown.disconnect();
+      this.windingDown = null;
+    }
     if (this.source) {
       this.source.onended = null;
       try {

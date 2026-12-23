@@ -13311,6 +13311,269 @@ button.color-own {
   }
 }
 
+/* The game mode, beside the difficulty: it opens the drawer, and is white while the rules are not the standard ones. */
+.lobby .start-line:has(.mode-button) {
+  grid-template-columns: minmax(0, 2.4fr) minmax(12.5rem, 0.8fr) minmax(16rem, 1fr);
+}
+.mode-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0.6rem 1.1rem;
+  border-radius: 1.12rem;
+  background: #1a1822;
+  color: var(--ink-2);
+  text-align: left;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s var(--ease-out);
+}
+.mode-button:active {
+  transform: scale(0.98);
+}
+:root[data-input='mouse'] .mode-button:not(.on):hover {
+  background: var(--row-hi);
+  color: var(--ink);
+}
+.mode-button.on {
+  background: var(--lit);
+  color: var(--lit-ink);
+}
+.mode-button-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.mode-button-name {
+  font-size: 1.37rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.mode-button-cap {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.mode-button.on .keycap-hint {
+  background: var(--lit-ink);
+  color: #fff;
+}
+@media (max-width: 900px) {
+  .lobby .start-line:has(.mode-button) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 560px) and (min-width: 641px) {
+  .lobby .start-line:has(.mode-button) {
+    grid-template-columns: minmax(0, 1.8fr) minmax(9rem, 0.8fr) minmax(12rem, 1fr);
+  }
+  .mode-button {
+    padding: 0.4rem 0.8rem;
+  }
+  .mode-button-name {
+    font-size: 1rem;
+  }
+}
+
+/* The game modes: a drawer over the foot of Ready up, each mode a poster with its rule as a picture. */
+.overlay.mode-drawer {
+  align-items: end;
+  justify-items: stretch;
+  padding: 0;
+}
+.overlay.mode-drawer .dialog {
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  padding: 1.6rem max(var(--gutter), calc((100% - var(--page-w)) / 2)) calc(var(--bar-h) + var(--safe-b) + 0.4rem);
+  border-radius: 1.6rem 1.6rem 0 0;
+  animation: drawer-up 0.3s var(--ease);
+}
+.overlay.mode-drawer.leaving .dialog {
+  animation: drawer-down 0.18s var(--ease-in) forwards;
+}
+.mode-drawer .dialog-close {
+  display: none;
+}
+@keyframes drawer-up {
+  from {
+    transform: translateY(4rem);
+    opacity: 0;
+  }
+}
+@keyframes drawer-down {
+  to {
+    transform: translateY(4rem);
+    opacity: 0;
+  }
+}
+.mode-title {
+  margin: 0 0 1rem;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.mode-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.mode-poster {
+  height: clamp(11rem, 38vh, 24rem);
+  border-radius: 1.12rem;
+}
+.mode-poster .tile-text {
+  max-width: 62%;
+  padding: 1.4rem 0 0 1.4rem;
+}
+.mode-poster .tile-title {
+  font-size: clamp(1.6rem, 3.05vw, 3.4rem);
+}
+.mode-record {
+  position: absolute;
+  left: 1.4rem;
+  bottom: 1.2rem;
+  font-weight: 700;
+}
+.mode-art {
+  position: absolute;
+  right: 1.4rem;
+  top: 50%;
+  width: auto;
+  height: 82%;
+  max-width: 40%;
+  transform: translateY(-50%);
+  stroke: var(--lit-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.mode-art .gone {
+  fill: none;
+  stroke: currentColor;
+  stroke-dasharray: 7 6;
+}
+@media (max-width: 640px) {
+  .mode-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mode-poster {
+    height: 10.5rem;
+  }
+}
+@media (max-height: 560px) {
+  .overlay.mode-drawer .dialog {
+    padding-top: 0.9rem;
+  }
+  .mode-title {
+    margin-bottom: 0.6rem;
+    font-size: 1.4rem;
+  }
+}
+
+/* The furthest No Miss run, marked on the song's timeline. */
+.hud-timeline-best {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 0.3rem;
+  margin-left: -0.15rem;
+  background: var(--ink-hud);
+}
+/* A No Miss run ended: the show goes dark at the miss, and a moment later the screen says how far it came. */
+.play :is(.stage-host, .highway, .hud) {
+  transition: opacity 0.35s var(--ease-out);
+}
+.play.is-out .stage-host {
+  opacity: 0.12;
+}
+.play.is-out .highway {
+  opacity: 0.4;
+}
+.play.is-out .hud {
+  opacity: 0;
+}
+.play .overlay.out {
+  place-items: center;
+  padding: 1rem;
+}
+.out-body {
+  width: min(46rem, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 0.5rem;
+  animation: card-in 0.3s var(--ease);
+}
+.out-song {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 1.12rem;
+  font-weight: 600;
+}
+.out-title {
+  margin: 0.5rem 0 1.4rem;
+  font-size: clamp(2.8rem, 9.5vw, 6.4rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.out-title b {
+  color: var(--act-text);
+  font-variant-numeric: tabular-nums;
+}
+.out-line {
+  position: relative;
+  height: 0.9rem;
+  border-radius: 0.45rem;
+  background: var(--raised-hi);
+}
+.out-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  clip-path: inset(0 calc((1 - var(--at)) * 100%) 0 0);
+  background: var(--act-hi);
+  animation: out-fill 0.6s var(--ease-out) backwards;
+}
+@keyframes out-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+.out-best {
+  position: absolute;
+  top: -0.35rem;
+  bottom: -0.35rem;
+  width: 0.3rem;
+  margin-left: -0.15rem;
+  border-radius: 0.15rem;
+  background: #fff;
+}
+.out-note {
+  margin: 0.9rem 0 1.6rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.out-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.out-buttons .btn.big {
+  flex: 1 1 13rem;
+}
+
 /* A party's screens. */
 .party-code-word {
   color: #c9c4d6;

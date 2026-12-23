@@ -1,9 +1,10 @@
-import { ArrowLeft, Gauge, Settings as SettingsIcon } from 'lucide-react';
+import { ArrowLeft, Gauge, ListChecks, Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { analysisManager } from '../analysis/manager';
 import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { partAmong, partFor, songParts, type Pick, type ThinParts } from '../game/setlist';
+import { noMissKey, noMissRecord, percentThrough, type GameMode } from '../game/noMiss';
 import { PadGlyph } from '../input/glyphs';
 import { TAB_EVENT } from '../input/menuNav';
 import { confirmInput } from '../input/pads';
@@ -14,6 +15,7 @@ import { Hint, useActions, useHints } from './actions';
 import { HoldButton } from './HoldButton';
 import { DIFFICULTY_LABEL, PART_ICON, PART_LABEL } from './icons';
 import { Figure, Grooves, Hex } from './MatchArt';
+import { MODE_LABEL, ModeDrawer } from './ModeDrawer';
 import { PageHead } from './PageHead';
 import { useLean } from './useLean';
 import { useStageCovered } from './useStageCovered';
@@ -29,6 +31,8 @@ interface Props {
   scores: BestScore[];
   settings: Settings;
   onPick(pick: Pick): void;
+  mode: GameMode;
+  onMode(mode: GameMode): void;
   onStart(): void;
   onBack(): void;
   onSettings(): void;
@@ -41,9 +45,10 @@ type Counts = Record<string, Partial<Record<Part, number>> | undefined>;
 const PART_STUFF: Record<Part, string> = { vocals: 'vocals', lead: 'lead instrument', bass: 'bass', drums: 'drums' };
 
 /** Ready up: who to play, how hard, and the button that starts the set. */
-export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onStart, onBack, onSettings }: Props) {
+export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode, onMode, onStart, onBack, onSettings }: Props) {
   const hints = useHints(settings);
   const [counts, setCounts] = useState<Counts>({});
+  const [modeOpen, setModeOpen] = useState(false);
   // The parts each song has: those it does not hardly have, less any without a note at this
   // difficulty (once counted).
   const own = (s: SongMeta) => songParts(s.id, thin).filter((p) => (counts[s.id]?.[p] ?? 1) > 0);
@@ -79,6 +84,8 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
   // Shoulder buttons (Q and E) step through the difficulties.
   useEffect(() => {
     const onTab = (e: Event) => {
+      // The drawer lies over the difficulties.
+      if (modeOpen) return;
       const d = (e as CustomEvent<number>).detail;
       const i = DIFFICULTIES.indexOf(pick.difficulty) + d;
       if (i < 0 || i >= DIFFICULTIES.length) return;
@@ -88,7 +95,7 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
     };
     window.addEventListener(TAB_EVENT, onTab);
     return () => window.removeEventListener(TAB_EVENT, onTab);
-  }, [pick, onPick]);
+  }, [pick, onPick, modeOpen]);
 
   // The top face button (Triangle, Y, X on a Switch pad) steps to the next part the set has, round and round.
   const nextPart = () => {
@@ -105,6 +112,17 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
     onPick({ ...pick, difficulty: DIFFICULTIES[(DIFFICULTIES.indexOf(pick.difficulty) + 1) % DIFFICULTIES.length] });
   };
 
+  const noMiss = mode === 'no-miss';
+  // How far the song was played without a miss, for a set of one (each song of a longer set has its own).
+  const furthest = songs.length === 1 ? noMissRecord(noMissKey(songs[0].id, part, pick.difficulty)).best : undefined;
+  const modeCaption = !noMiss
+    ? 'Change the rules'
+    : !furthest
+      ? 'One miss ends the song'
+      : furthest >= 1
+        ? 'Played to the end'
+        : `Best run ${percentThrough(furthest)}%`;
+
   useActions([
     { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack },
     { id: 'part-next', label: 'Next part', icon: PART_ICON[part], ...keysOf('lobby.part'), bar: false, run: nextPart },
@@ -117,6 +135,7 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
       bar: false,
       run: () => open.includes(p) && onPick({ ...pick, part: p }),
     })),
+    { id: 'mode', label: 'Game mode', icon: ListChecks, ...keysOf('lobby.mode'), bar: false, run: () => setModeOpen(true) },
     { id: 'settings', label: 'Settings', icon: SettingsIcon, ...keysOf('lobby.settings'), run: onSettings },
   ]);
 
@@ -241,6 +260,21 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
               </div>
             </div>
 
+            <button
+              type="button"
+              className={`mode-button ${noMiss ? 'on' : ''}`}
+              aria-haspopup="dialog"
+              aria-label={`Game mode: ${MODE_LABEL[mode]}`}
+              data-action="mode"
+              onClick={() => setModeOpen(true)}
+            >
+              <span className="mode-button-text">
+                <span className="mode-button-name">{MODE_LABEL[mode]}</span>
+                <span className="mode-button-cap">{modeCaption}</span>
+              </span>
+              <Hint {...keysOf('lobby.mode')} {...hints} />
+            </button>
+
             <HoldButton
               label={`${PART_LABEL[part]}, ${DIFFICULTY_LABEL[pick.difficulty]}`}
               hint={!known ? 'Getting the charts ready…' : playable === 0 ? 'No notes on this part. Pick another one.' : 'Hold to start'}
@@ -252,6 +286,9 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
           </div>
         </section>
       </div>
+      {modeOpen && (
+        <ModeDrawer mode={mode} accuracy={bestOn(part)} furthest={furthest} onMode={onMode} onClose={() => setModeOpen(false)} />
+      )}
     </div>
   );
 }

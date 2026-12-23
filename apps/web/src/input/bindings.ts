@@ -125,6 +125,7 @@ export const COMMANDS: Command[] = [
     { id: 'lobby.part2', label: 'Lead', key: 'Digit2' },
     { id: 'lobby.part3', label: 'Bass', key: 'Digit3' },
     { id: 'lobby.part4', label: 'Drums', key: 'Digit4' },
+    { id: 'lobby.mode', label: 'Game mode', key: 'KeyM', pad: 'b7' },
     { id: 'lobby.settings', label: 'Settings', key: 'KeyS', pad: 'b8' },
   ]),
   ...cmd('results', [

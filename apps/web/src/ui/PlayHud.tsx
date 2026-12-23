@@ -27,6 +27,8 @@ interface Props {
   replay?: boolean;
   /** A Showdown's song: the player's place, and whom the overdrive button strikes. */
   showdown?: ShowdownHudProps;
+  /** A No Miss run: the furthest one so far (0..1) is marked on the timeline. */
+  noMiss?: { best: number };
 }
 
 /**
@@ -35,7 +37,7 @@ interface Props {
  * deck's foot, where the eyes already are, the tag for each note and the break countdown. The controller fills it in (see
  * `hudRefs`); React only lays it out.
  */
-export function PlayHud({ title, cover, coverUrl, position, total, chart, settings, onPause, replay = false, showdown }: Props) {
+export function PlayHud({ title, cover, coverUrl, position, total, chart, settings, onPause, replay = false, showdown, noMiss }: Props) {
   const mode = useInputMode();
   const style = useGlyphStyle(settings.glyphs);
   const keys = chart.lanes === 5 ? settings.keys5 : settings.keys4;
@@ -61,6 +63,7 @@ export function PlayHud({ title, cover, coverUrl, position, total, chart, settin
             <span className="hud-part">
               {PART_LABEL[chart.part]}, {DIFFICULTY_LABEL[chart.difficulty]}
               {total > 1 && ` (${position} of ${total})`}
+              {noMiss && ', No Miss'}
             </span>
           </span>
           <span className="hud-score" data-hud="score">
@@ -70,6 +73,7 @@ export function PlayHud({ title, cover, coverUrl, position, total, chart, settin
         </div>
         <div className="hud-timeline" data-hud="timeline" aria-hidden>
           <div className="hud-timeline-fill" />
+          {noMiss && noMiss.best > 0 && noMiss.best < 1 && <span className="hud-timeline-best" style={{ left: `${noMiss.best * 100}%` }} />}
         </div>
       </div>
 

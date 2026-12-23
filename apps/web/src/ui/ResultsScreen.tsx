@@ -57,6 +57,8 @@ interface Props {
   /** "Lead, Expert". */
   subtitle: string;
   results: Results;
+  /** Played through as a No Miss run. */
+  noMiss?: boolean;
   /** The part it was played on: that band member stands beside the score. */
   part: Part;
   best?: number;
@@ -82,6 +84,7 @@ export function ResultsScreen({
   song,
   subtitle,
   results: r,
+  noMiss,
   part,
   best,
   position,
@@ -186,6 +189,7 @@ export function ResultsScreen({
             <p className="run-tag">
               {subtitle}
               {newBest && <b>New best</b>}
+              {noMiss && <b className="gold">No Miss</b>}
               {isGold(r.stars) && <b className="gold">Gold stars</b>}
               {r.fullCombo && <b className="gold">Full combo</b>}
             </p>
