@@ -471,7 +471,7 @@ def drums(b, rig):
     return {'hips': Vector((0, 0.07 * s, g['seat'] - R['hips'].z - 0.012 * s * on(b))), 'spine': lean(6 + 3 * on(b)),
             'head': lean(2 + 8 * on(b), yaw=6 * math.sin(TAU * b / 4)),
             'hand_l': tip_l + back_l + Z * 0.45 * tick * s, 'hand_r': tip_r + back_r + Z * 0.45 * blow * s,
-            'aim_l': (-Y, tip_l), 'aim_r': (-Y, tip_r), 'elbow_l': Vector((0.8, 0.5, -0.5)), 'elbow_r': Vector((-0.8, 0.5, -0.5)),
+            'aim_l': (g['stick_l'], tip_l), 'aim_r': (g['stick_r'], tip_r), 'elbow_l': Vector((0.8, 0.5, -0.5)), 'elbow_r': Vector((-0.8, 0.5, -0.5)),
             'curl_l': 1.45, 'curl_r': 1.45,
             'foot_l': g['foot_l'] + Z * (R['foot_l'].z + 0.03 * s), 'foot_r': g['foot_r'] + Z * (R['foot_r'].z + 0.03 * s + kick),
             'knee_l': Vector((0.55, -1, 0.5)), 'knee_r': Vector((-0.3, -1, 0.5))}
@@ -787,6 +787,9 @@ def microphone(rig, key):
     return props(key + '_mic', parts, 'hand_r')
 
 
+STICK_LEAN = math.radians(50)
+
+
 def drum_kit(rig, key):
     """A kit round the seated drummer, and a stick in each hand."""
     s = rig.s
@@ -797,7 +800,12 @@ def drum_kit(rig, key):
                 **{k: o + Vector((g[k][0], g[k][1], 0)) * s for k in ('foot_l', 'foot_r')}}
     out = props(key + '_kit', parts, None)
     for side in ('l', 'r'):
+        # the stick leans from square to the fist toward the forearm's line: square, the wrist
+        # has to bend a right angle to point it at a drum
         at, d = grip(rig, side)
+        arm = Vector((1 if rig.rest['hand_' + side].x > 0 else -1, 0, 0))
+        d = (d * math.cos(STICK_LEAN) + arm * math.sin(STICK_LEAN)).normalized()
+        rig.gear['stick_' + side] = (at + d * 0.336 * s - rig.rest['hand_' + side]).normalized()
         held = instruments.Parts(instruments.frame(at - d * 0.075 * s, d) @ Matrix.Scale(s, 4))
         instruments.stick(held)
         out += props('%s_stick_%s' % (key, side), held, 'hand_' + side)
