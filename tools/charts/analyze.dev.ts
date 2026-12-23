@@ -4,7 +4,7 @@
  *   SONG=my-song pnpm dev:analyze
  *
  * Expects `local-audio/<SONG>.f32`: mono float32 at 22050 Hz. One way to make it:
- *   ml-service/.venv/Scripts/python -c "import librosa,numpy as np; y,_=librosa.load('in.flac',sr=22050,mono=True); y.astype(np.float32).tofile('local-audio/x.f32')"
+ *   python -c "import librosa,numpy as np; y,_=librosa.load('in.flac',sr=22050,mono=True); y.astype(np.float32).tofile('local-audio/x.f32')"
  *
  * The Basic Pitch transcription is cached in `local-audio/<SONG>.notes.json`, so later runs only
  * redo the DSP analysis and chart generation. `local-audio/` is gitignored.
@@ -42,11 +42,12 @@ function modelHandler() {
 }
 
 it(`analyze ${song}`, async () => {
-  // ANALYSIS=ml reports on a result saved from the ML service (local-audio/<song>.ml.json).
+  // ANALYSIS=ml reports on a result saved by the Python service the analysis started in, which is
+  // gone from the repository (local-audio/<song>.ml.json).
   if (process.env.ANALYSIS === 'ml') return report(JSON.parse(readFileSync(join(dir, `${song}.ml.json`), 'utf8')), `${song}.ml`);
   const raw = readFileSync(join(dir, `${song}.f32`));
   const signal = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
-  // ANALYSIS=hybrid mirrors the app with the ML service: lines from <song>.ml.json, drums from
+  // ANALYSIS=hybrid mirrors the app, with stems that service saved: lines from <song>.ml.json, drums from
   // <song>.ml.drums.wav, beat grid and structure from the in-app pipeline.
   if (process.env.ANALYSIS === 'hybrid') {
     const ml = JSON.parse(readFileSync(join(dir, `${song}.ml.json`), 'utf8')) as AnalysisResult;
@@ -80,7 +81,7 @@ it(`analyze ${song}`, async () => {
   report(a, song);
 });
 
-/** Mono 16-bit PCM WAV (as written by the ML service), padded or cut to `length` samples. */
+/** Mono 16-bit PCM WAV (as the Python service wrote its stems), padded or cut to `length` samples. */
 function readWav16(path: string, length: number): Float32Array {
   const buf = readFileSync(path);
   let off = 12;

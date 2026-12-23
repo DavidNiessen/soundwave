@@ -42,7 +42,3 @@ Charts follow common five-lane authoring practice (`packages/analysis/src/chart/
 - **Overdrive phrases** cover the same musical passages on every difficulty.
 
 To tune analysis or charts on your own files without the UI, see `tools/charts/analyze.dev.ts` (`pnpm dev:analyze`).
-
-## The Python reference (`ml-service/`)
-
-`ml-service/` is the Python service the stem analysis started in (Demucs and Basic Pitch behind a small HTTP API). The game no longer talks to it. It stays as the reference the in-app separation is checked against and as the environment `tools/analysis/export_stem_model.py` and the offline tooling in `tools/charts/` run in. See [ml-service/README.md](../ml-service/README.md).

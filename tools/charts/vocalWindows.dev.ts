@@ -2,7 +2,7 @@
  * Where does the vocal line put notes? Per window: vocal stem loudness, how much pitched singing
  * the transcriber found, and our vocal notes (dev tooling for spotting notes without singing).
  *
- *   SONG=my-song pnpm vitest run --config vitest.dev.config.ts vocalWindows
+ *   SONG=my-song pnpm dev:analyze vocalWindows
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

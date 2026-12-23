@@ -7,7 +7,6 @@ gen/
 Cargo.lock
 public/
 models/
-ml-service/
 local-audio/
 .impeccable/
 *.min.js

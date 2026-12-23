@@ -2,7 +2,7 @@
  * Writes every part's expert note times for some songs, so two runs (e.g. with different rhythm
  * settings) can be diffed (dev tooling).
  *
- *   SONGS=song-a,song-b OUT=a.json pnpm vitest run --config vitest.dev.config.ts snapDiff
+ *   SONGS=song-a,song-b OUT=a.json pnpm dev:analyze snapDiff
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

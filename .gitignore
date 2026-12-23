@@ -6,8 +6,9 @@ coverage/
 .vite/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
-ml-service/.venv/
-ml-service/venv/
+/ml-service/
+.venv/
+venv/
 __pycache__/
 *.pyc
 test-results/
@@ -41,3 +42,4 @@ data/
 /scripts/dev/
 /src-tauri/target/
 /src-tauri/gen/
+/ml-service/

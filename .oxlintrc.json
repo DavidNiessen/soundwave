@@ -30,7 +30,6 @@
     "**/src-tauri/gen/**",
     "**/public/**",
     "models/**",
-    "ml-service/**",
     "local-audio/**"
   ]
 }
