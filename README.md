@@ -5,26 +5,125 @@
   Agent guide: https://readme.niessen.dev/llms.txt
 -->
 
+<h1 align="center"><img src="docs/images/icon.png" alt="" width="96"><br>Soundwave</h1>
+
+<p align="center"><b>Drop in a song you love. Then get on stage and play it.</b><br>
+A free, open-source rhythm game that turns your own music into something you can play.</p>
+
 <p align="center">
 <a href="https://github.com/DavidNiessen/soundwave/releases/tag/v2.0.0"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-version-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-version-light.svg"><img alt="version: v2.0.0" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-version-dark.svg" height="28"></picture></a>
-<a href="https://github.com/DavidNiessen/soundwave/actions/runs/51423971038"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-ci-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-ci-light.svg"><img alt="pre-release: running" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-ci-dark.svg" height="28"></picture></a>
+<a href="https://github.com/DavidNiessen/soundwave/actions/runs/51430584595"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-ci-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-ci-light.svg"><img alt="pre-release: running" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-ci-dark.svg" height="28"></picture></a>
 <a href="https://github.com/DavidNiessen/soundwave/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-license-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-license-light.svg"><img alt="license: Apache-2.0" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-license-dark.svg" height="28"></picture></a>
 <a href="https://github.com/DavidNiessen/soundwave/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-stars-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-stars-light.svg"><img alt="stars: 3" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-stars-dark.svg" height="28"></picture></a>
 <a href="https://github.com/DavidNiessen/soundwave/commits/main"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-commit-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-commit-light.svg"><img alt="last commit: just now" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/shields-commit-dark.svg" height="28"></picture></a>
 </p>
 
-**[Play in your browser](https://soundwave.niessen.dev)** · **[Download the app](https://github.com/DavidNiessen/soundwave/releases/latest)** for Windows, macOS and Linux
+<p align="center">
+<a href="https://soundwave.niessen.dev"><b>▶ Play in your browser</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/DavidNiessen/soundwave/releases/latest"><b>Download for Windows, macOS and Linux</b></a> &nbsp;·&nbsp;
+<a href="docs/README.md">Guides</a>
+</p>
 
-![Soundwave in play: the note highway in front of the band on the night-time stage, with the song, the score and overdrive](docs/screenshot.webp)
+<p align="center">
+<img src="docs/images/gameplay.webp" alt="Playing the lead of a song on Expert: notes run down the five-lane highway in front of the band, overdrive starts, and the multiplier goes to 12" width="100%">
+</p>
 
-A rhythm game for your own music. Drop in a song (MP3, WAV, FLAC, OGG, M4A). The game analyzes its percussive, melodic and harmonic content and generates **Lead**, **Bass**, **Drums** and **Vocals** charts at four difficulties:
+There is no fixed song list, because the songs are yours. Give Soundwave an MP3, WAV, FLAC, OGG or M4A. It pulls the vocals, bass, drums and instruments apart, listens to each of them, and writes a chart for every part. Then the lights go up, and the band on stage plays your song with you.
 
-| Difficulty | Lanes | Feel                                     |
-| ---------- | ----- | ---------------------------------------- |
-| Easy       | 4     | quarter notes, chord roots, no chords    |
-| Medium     | 4     | eighth notes, close two-note chords      |
-| Hard       | 4     | sixteenths, two-note chords              |
-| Expert     | 5     | literal transcription, three-note chords |
+- **Every song you own is a level.** Four parts, each at four difficulties, from a relaxed four lanes to every single note on five.
+- **Your music stays with you.** Songs are analyzed on your own device. There is no account to make and nothing is uploaded, unless you choose to play or share online.
+- **Play it your way.** Keyboard, controller or touchscreen, at a desk, on the couch or on a phone.
+
+## Your first song
+
+1. **[Open the game](https://soundwave.niessen.dev)** or [install the app](#get-the-game), and drop a song on it.
+2. **Wait a moment.** A four-minute song takes about 15 seconds on a fast graphics card, and a few minutes on a processor alone. The first time, the game also downloads its listening model (93 MB).
+3. **Pick a part and a difficulty, and play.** Your keys are `D` `F` `J` `K`, plus `L` on Expert. Hit `Space` for overdrive when the meter is ready: it doubles your points.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/menu.webp" alt="The main menu, with your setlist and sets dealt from your library" width="100%"></td>
+<td width="50%"><img src="docs/images/library.webp" alt="The music library: every song as a card with its best score, and the setlist beside it" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><b>Pick a set</b>, or let the game deal you one</td>
+<td align="center"><b>Your library</b>, with your best score on every song</td>
+</tr>
+</table>
+
+## Take any place in the band
+
+<img src="docs/images/parts.webp" alt="Choosing between vocals, lead, bass and drums, and between Easy, Medium, Hard and Expert" width="100%">
+
+| Difficulty | Lanes | What you play                                                 |
+| ---------- | ----- | ------------------------------------------------------------- |
+| **Easy**   | 4     | The beat: quarter notes, one at a time                        |
+| **Medium** | 4     | Eighth notes, and the first two-note chords                   |
+| **Hard**   | 4     | Sixteenths, with chords spread wider                          |
+| **Expert** | 5     | Everything that was played, with three-note chords            |
+
+Each part is charted from its own sound, so the drums feel like the drums and the vocals follow the singer. [How it listens to a song](docs/analysis.md) explains what happens in between.
+
+## Bring your friends
+
+<img src="docs/images/showdown.webp" alt="A Showdown about to start: six players, each with their own character, part and difficulty, and three songs" width="100%">
+
+Start a party, send the invite, and everyone plays the same song at the same moment, each on the part and difficulty they like.
+
+- **Versus** puts a live board beside the highway and keeps score over the whole set.
+- **Showdown** knocks the lowest players out song by song. Your overdrive becomes a Strike that fogs the highway of the player above you, until one is left standing.
+- **24 characters** to go on stage as, in your own colours. Yes, one is a garden gnome.
+
+Friends who don't have the song get it by itself. Parties need a small server that one of you runs, and [setting one up](docs/server-setup.md) takes about ten minutes.
+
+## Make it yours
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/editor.webp" alt="The track editor: the lanes from above, with the song’s waveform beside them" width="100%"></td>
+<td width="50%"><img src="docs/images/replays.webp" alt="The list of saved replays, with one run’s score, accuracy and longest streak" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><b>Track editor.</b> Change any chart, or write your own from nothing. <a href="docs/track-editor.md">Guide</a></td>
+<td align="center"><b>Replays.</b> Watch any run again, and save the best 30 seconds as a video. <a href="docs/playing.md#replays">Guide</a></td>
+</tr>
+</table>
+
+You can also change the stage's colours, sky and lights, or put your own picture or video behind the highway.
+
+## Get the game
+
+|                                                   | Good to know                                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **[In the browser](https://soundwave.niessen.dev)** | Nothing to install. A computer with a recent graphics card is quickest; a phone may run out of memory on a new song.  |
+| **[Windows, macOS, Linux](https://github.com/DavidNiessen/soundwave/releases/latest)** | Keeps itself up to date, opens song files with a double-click, and adds DualSense haptics and Discord status.            |
+
+The installers are not signed with a developer certificate yet. On Windows, choose **More info**, then **Run anyway** the first time. On macOS, right-click the app and choose **Open**.
+
+Something not working, or an idea for the game? [Open an issue](https://github.com/DavidNiessen/soundwave/issues/new/choose). If you like Soundwave, a star helps other people find it.
+
+## Build it, or build on it
+
+Soundwave is TypeScript, React and three.js, with Tauri around the desktop app. Everything runs on the player's device: [Demucs](https://github.com/adefossez/demucs) separates the stems, [Basic Pitch](https://github.com/spotify/basic-pitch) and [Beat This](https://github.com/CPJKU/beat_this) find the notes and the beat.
+
+You need [Node.js](https://nodejs.org/) 24.7 or newer and [pnpm](https://pnpm.io/) 12.
+
+```bash
+git clone https://github.com/DavidNiessen/soundwave.git
+cd soundwave
+pnpm install
+pnpm dev            # the game, at http://localhost:5173
+pnpm check          # types, lint, formatting and tests
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) shows where to start and how to send a change. The guides go deeper:
+
+| Playing                                             | How it works                                              |
+| --------------------------------------------------- | --------------------------------------------------------- |
+| [Playing the game](docs/playing.md)                 | [How a song is analyzed](docs/analysis.md)                |
+| [The track editor](docs/track-editor.md)            | [The 3D stage](docs/stage.md)                             |
+| [Playing together](docs/playing-together.md)        | [Song files](docs/song-files.md)                          |
+| [Running a server](docs/server-setup.md)            | [Development](docs/development.md) and [releases](docs/releases.md) |
 
 <p align="center">
 <a href="https://github.com/DavidNiessen/soundwave/graphs/contributors"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/contributors-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/contributors-light.svg"><img alt="6 contributors to DavidNiessen/soundwave" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/contributors-dark.svg" width="100%"></picture></a>
@@ -34,73 +133,6 @@ A rhythm game for your own music. Drop in a song (MP3, WAV, FLAC, OGG, M4A). The
 <a href="https://github.com/DavidNiessen/soundwave/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/changelog-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/changelog-light.svg"><img alt="soundwave changelog: v2.0.0, v1.5.1, v1.5.0, v1.4.0" src="https://raw.githubusercontent.com/DavidNiessen/soundwave/readme-studio/changelog-dark.svg" width="100%"></picture></a>
 </p>
 
-## Playing
-
-Default keys are `D F J K` (plus `L` on Expert), `Space` for overdrive and `Esc` (or `P`) to pause. All of them can be changed in Settings → Controls. The pause menu also opens Settings (volume, audio offset and note speed take effect in the paused song; the rest from the next one) and asks before a song is restarted, skipped or left.
-
-Menus, controllers, audio output and replays are covered in the [playing guide](docs/playing.md).
-
-## Documentation
-
-- [Playing](docs/playing.md): the game, menus, keyboard, controller and touch, audio output, replays and video export
-- [Track editor](docs/track-editor.md): changing any chart or writing one from nothing
-- [Playing together](docs/playing-together.md): parties, Showdown, leaderboards and Join from Discord on a self-hosted server
-- [Running a server](docs/server-setup.md): setting one up step by step ([apps/server/README.md](apps/server/README.md) is its reference)
-- [How analysis works](docs/analysis.md): stem separation, transcription, beats and bars, charting
-- [The 3D stage](docs/stage.md): how the stage, the players and the crowd are built and drawn
-- [Song files](docs/song-files.md): the `.soundwave` format and library backups
-- [Development](docs/development.md): the desktop app, the production web build and the tests
-- [The app icon](docs/app-icon.md): how the icon is rendered and cut
-- [Music and sound](docs/music-and-sound.md): the menu theme and interface sounds, and how to regenerate them
-
-## Development
-
-You need [Node.js](https://nodejs.org/) 22 or newer and [pnpm](https://pnpm.io/) 10 or newer (CI uses pnpm 12).
-
-```bash
-pnpm install
-pnpm dev            # the game in the browser
-pnpm check          # types, lint (oxlint), formatting (Prettier) and tests
-```
-
-Open http://localhost:5173 and add your own songs. [CONTRIBUTING.md](CONTRIBUTING.md) explains the checks, the code style and how to send a change.
-
-Building the desktop app, the production web build and the tests are in [docs/development.md](docs/development.md).
-
-## Releases
-
-Every push to `main` is checked, and the desktop app is built for Windows, macOS and Linux and published as a **pre-release** (version: the next patch with the run number, such as `0.1.1-42`, or a version raised ahead of its release, such as `1.0.0-42`) for trying the newest work. Only the newest three are kept. Installed apps never update to a pre-release.
-
-A **full release** is started by hand: Actions › **Release** › Run workflow, choosing which part of the version to raise (or an exact version). It checks `main`, commits the version and tags it, builds and signs the app for all three systems, publishes the release with the updater's `latest.json`, and deploys the website to GitHub Pages. The website is only ever deployed from a full release.
-
-The desktop app looks for a new full release when it starts (Settings → Library and updates; it can be switched off) and shows an **Update** button on the main menu when there is one. Installing downloads the release, checks its signature against the public key in `apps/desktop/src-tauri/tauri.conf.json`, installs it and starts again. The matching private key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`; without it a release cannot be built, and if it is lost, installed apps can no longer update themselves, so keep a copy somewhere safe.
-
-The workflows are in `.github/workflows`: `ci.yml` (checks, also on pull requests), `prerelease.yml` and `release.yml`.
-
-## Contributing
-
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Security problems go through [private reporting](SECURITY.md).
-
 ## Licence
 
-Copyright 2026 DavidNiessen. The source code and the project's own art and audio (stage model, scenery, instruments, animation loops, app icon, menu theme, interface sounds) are licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE).
-
-Third-party parts keep their own licences:
-
-| Part                                                                                                                                              | Licence                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| three.js, React, fft.js, music-metadata, ONNX Runtime Web                                                                                         | MIT                                                                              |
-| idb, lucide-react                                                                                                                                 | ISC                                                                              |
-| mediabunny (the replay videos' MP4 writer)                                                                                                        | MPL 2.0                                                                          |
-| Basic Pitch (code and model), Tauri                                                                                                               | Apache-2.0 (Tauri also MIT)                                                      |
-| Bai Jamjuree typeface (`packages/brand/fonts/bai-jamjuree`)                                                                                                    | SIL Open Font License 1.1                                                        |
-| Crowd characters and their dance loop: Ultimate Modular Men, Ultimate Modular Women and Universal Animation Library by Quaternius | CC0 1.0 (public domain)                                                          |
-| Controller button symbols (`apps/web/src/input/padArt.ts`): Input Prompts by Kenney (kenney.nl) | CC0 1.0 (public domain) |
-| The crowd in the finale sound: "Crowd cheering" by voicebosch, from Pixabay                                                                       | Pixabay Content License (free to use, not to be passed on as a standalone sound) |
-| The applause under it: recordings by thore (public domain) and by Sandermotions (CC0), from Wikimedia Commons                                     | Public domain / CC0 1.0                                                          |
-| Demucs (the code the stem model was exported from)                                                                                                | MIT                                                                              |
-| Beat This (code and model)                                                                                                                        | MIT                                                                              |
-
-The Demucs stem model (`models/htdemucs/`, and the copy the game downloads) is the published `htdemucs` weights in another file format. Its authors released the code under the MIT licence but state that the licence of the weights is not clear, because part of the music they were trained on was only cleared for research; the Apache licence of this repository does not cover them. Songs you import stay on your machine.
-
-The beat model (`apps/web/public/models/beat-this/`) is Beat This's published `small0` weights in another file format. Its authors released code and weights under the MIT licence, and note that some of the recordings it was trained on are copyrighted or under limited Creative Commons licences.
+The code and the project's own art and audio are free to use under the [Apache License 2.0](LICENSE). Models, fonts and other third-party parts keep [their own licences](docs/third-party.md). The songs in the pictures are made up.

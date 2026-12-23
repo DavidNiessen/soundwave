@@ -1,5 +1,5 @@
 name: Bug report
-description: Something does not work as it should.
+description: Something does not work as it should, or a chart does not fit its song.
 labels: [bug]
 body:
   - type: textarea
@@ -34,7 +34,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Settings › Advanced › Updates shows it.
+      description: Settings › Library and updates shows it.
   - type: dropdown
     id: input
     attributes:

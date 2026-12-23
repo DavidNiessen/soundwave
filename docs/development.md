@@ -1,6 +1,6 @@
 # Development
 
-Setup and checks are in the [README](../README.md#development) and [CONTRIBUTING.md](../CONTRIBUTING.md).
+Setup and checks are in the [README](../README.md#build-it-or-build-on-it) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Layout
 
@@ -9,7 +9,7 @@ The repository is one pnpm workspace. An app may use packages, a package may use
 | Folder              | What it is                                                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`          | The game (`@soundwave/web`): everything on screen, played in the browser and inside the desktop app                              |
-| `apps/desktop`      | The desktop app (`@soundwave/desktop`): the Tauri shell in `src-tauri/`, with native sound, haptics and analysis                 |
+| `apps/desktop`      | The desktop app (`@soundwave/desktop`): the Tauri shell in `apps/desktop/src-tauri/`, with native sound, haptics and analysis    |
 | `apps/server`       | The Soundwave server (`@soundwave/server`), run by Node as it is                                                                 |
 | `packages/core`     | What the game and the server share: charts, judging and scoring, replays, their messages, the `.soundwave` file                  |
 | `packages/analysis` | From sound to charts: beats, drums, pitch lines, harmony, and the charts made from them. No browser needed                       |

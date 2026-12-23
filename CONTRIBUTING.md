@@ -1,6 +1,6 @@
 # Contributing to Soundwave
 
-Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome.
+Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome, and you do not need to write code: playing your own songs and telling us which chart feels wrong, and where, is some of the most useful help there is.
 
 ## Before you start
 
@@ -9,9 +9,21 @@ Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome
 - **Security problems:** do not open an issue; see [SECURITY.md](SECURITY.md).
 - **Music:** never add songs, charts or recordings you do not own to the repository, issues or pull requests, not even as test data. Tests use generated audio.
 
+## Where to start
+
+| You would like to…                        | Look at                                                                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Make charts follow the music better       | [How analysis works](docs/analysis.md), `packages/analysis/` and `apps/web/src/analysis/`                        |
+| Work on menus and screens                 | [DESIGN.md](DESIGN.md) and `apps/web/src/ui/`                                                                    |
+| Change how a song plays or looks          | `apps/web/src/game/` and `apps/web/src/render/`, and [The 3D stage](docs/stage.md)                               |
+| Work on parties, Showdown or leaderboards | [apps/server/README.md](apps/server/README.md), `apps/server/`, `packages/core/src/net/` and `apps/web/src/net/` |
+| Add a character                           | [The players](docs/stage.md#the-players)                                                                         |
+
+No good test song at hand? Any audio file on your computer works, and it never leaves it.
+
 ## Setting up
 
-You need [Node.js](https://nodejs.org/) 22 or newer and [pnpm](https://pnpm.io/) (`corepack enable` gives you the version the project pins). For the desktop app you also need the [Tauri prerequisites](https://tauri.app/start/prerequisites/) (Rust, and on Windows the MSVC build tools and WebView2).
+You need [Node.js](https://nodejs.org/) 24.7 or newer and [pnpm](https://pnpm.io/) 12, the versions CI uses (older pnpm versions cannot read the lockfile). For the desktop app you also need the [Tauri prerequisites](https://tauri.app/start/prerequisites/) (Rust, and on Windows the MSVC build tools and WebView2).
 
 ```bash
 pnpm install
@@ -53,7 +65,7 @@ New behaviour comes with tests (the `tests/` folder of each app and package, run
 3. Fill in the template: what changes, why, and how you checked it (with a screenshot for anything visible).
 4. Make sure the checks pass.
 
-Every push to `main` builds a pre-release for Windows, macOS and Linux; full releases are made by hand (see [Releases](README.md#releases)).
+Every push to `main` builds a pre-release for Windows, macOS and Linux; full releases are made by hand (see [Releases](docs/releases.md)).
 
 ## Licence
 
