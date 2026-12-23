@@ -147,7 +147,7 @@ describe('detectFeel', () => {
   });
 });
 
-describe('sung lane walk', () => {
+describe('sung lanes', () => {
   // A rap verse on one pitch (sixteenths) followed by a rising, then falling, sung phrase.
   const base = fakeAnalysis();
   const spb = 0.5;
@@ -174,6 +174,39 @@ describe('sung lane walk', () => {
     const want = melody.slice(1).map((m, i) => Math.sign(m - melody[i]));
     const agree = moves.filter((d, i) => d === want[i]).length;
     expect(agree / moves.length).toBeGreaterThanOrEqual(0.75);
+  });
+
+  /** Lanes of a tune in quarter notes (or as `step` beats says) from 10 s on. */
+  const lanesOf = (tune: number[], step = 1, d: 'expert' | 'medium' = 'expert') => {
+    const line = tune.map((midi, i) => ({ t: 10 + i * spb * step, dur: spb * step * 0.8, midi, strength: 0.8 }));
+    return generateChart({ ...base, vocals: line }, 'vocals', d, 'song').notes.map((n) => n.lane);
+  };
+
+  it('keeps a pitch in its lane, higher ones to the right of it', () => {
+    const tune = [60, 60, 62, 64, 64, 62, 60, 67, 64, 60, 60, 69, 67, 60];
+    const lanes = lanesOf(tune);
+    expect(lanes).toHaveLength(tune.length);
+    const lane = new Map(tune.map((m, i) => [m, lanes[i]]));
+    tune.forEach((m, i) => expect(lanes[i]).toBe(lane.get(m)));
+    const byPitch = [...lane].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
+    byPitch.slice(1).forEach((l, i) => expect(l).toBeGreaterThan(byPitch[i]));
+  });
+
+  it('shows which way a melody with more pitches than lanes goes', () => {
+    const tune = [57, 59, 60, 62, 64, 65, 67, 69, 67, 65, 64, 62, 60, 59, 57];
+    const lanes = lanesOf(tune);
+    lanes.slice(1).forEach((l, i) => expect((l - lanes[i]) * (tune[i + 1] - tune[i])).toBeGreaterThanOrEqual(0));
+    expect(Math.min(...lanes)).toBe(0);
+    expect(Math.max(...lanes)).toBe(4);
+  });
+
+  it('steps aside and back for fast syllables on one pitch', () => {
+    const lanes = lanesOf([60, 60, 60, 64, 64, 64, 60, 60, 60, 64, 64, 64], 0.25);
+    lanes.slice(1).forEach((l, i) => expect(l).not.toBe(lanes[i]));
+    // Every other syllable is on the pitch's own lane.
+    expect(new Set([lanes[0], lanes[2], lanes[6], lanes[8]]).size).toBe(1);
+    expect(new Set([lanes[3], lanes[5], lanes[9], lanes[11]]).size).toBe(1);
+    expect(lanes[3]).toBeGreaterThan(lanes[0]);
   });
 });
 

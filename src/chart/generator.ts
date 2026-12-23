@@ -599,58 +599,109 @@ export function generateAll(a: AnalysisResult, part: Part, seedKey = ''): Record
   return out;
 }
 
-/** Lane move for a sung interval: singers' steps are small, so leaps of a third already move two. */
-const sungStep = (interval: number) => (interval <= 2 ? 1 : interval <= 5 ? 2 : 3);
-
-/** Rests at least this long (beats) start a new sung phrase, placed afresh from its register. */
+/** Rests at least this long (beats) start a new sung phrase, with lanes of its own. */
 const PHRASE_GAP_BEATS = 2;
 /** Notes closer than this (seconds) never share a lane: one finger per lane can't hammer them. */
-const FAST_REPEAT = 0.25;
+const FAST_REPEAT = 0.2;
+/** This many fast syllables in a row on one pitch are a rap, which rolls over the lanes. */
+const ROLL_NOTES = 6;
+/** What a melody move that the lanes do not show costs, next to a note one lane from its place in the singer's range. */
+const LOST_MOVE = 8;
 
 /**
- * Sung lines walk the lanes, as human vocal charts for one-finger-per-lane play do. A phrase starts
- * where its pitch sits in the singer's range; then the lane follows the melody (up = right, wider
- * intervals further), and a syllable on the same pitch still moves on, rolling in the current
- * direction and turning at the edges: two lanes on the beat and on sixteenths, one on the eighth
- * between, so the pattern carries the rhythm and a repeated phrase charts the same. Fast notes
- * never repeat a lane.
+ * Lanes for the pitches of one sung phrase: higher never lies left of lower, each pitch has one lane,
+ * and each lies near its place in the singer's whole range, so a note is found in the same place all
+ * song long. With more pitches than lanes some must share; those are the ones the melody least often
+ * moves between. The best such map is found exactly, lane by lane.
  */
-function walkLanes(evs: Ev[], ctx: PhraseCtx, spb: number): number[] {
+function sungMap(pitches: number[], home: (midi: number) => number, lanes: number): Map<number, number> {
+  const distinct = [...new Set(pitches)].sort((a, b) => a - b);
+  const n = distinct.length;
+  const at = new Map(distinct.map((m, i) => [m, i]));
+  const count = new Array<number>(n).fill(0);
+  for (const m of pitches) count[at.get(m)!]++;
+  // moves[i][j]: how often the melody goes between pitches i < j.
+  const moves = distinct.map(() => new Array<number>(n).fill(0));
+  for (let k = 1; k < pitches.length; k++) {
+    const [i, j] = [at.get(pitches[k - 1])!, at.get(pitches[k])!].sort((a, b) => a - b);
+    if (i !== j) moves[i][j]++;
+  }
+  // best[l][i]: the least the first i pitches cost on the first l lanes; the last lane has pitches from[l][i] to i.
+  const best = Array.from({ length: lanes + 1 }, () => new Array<number>(n + 1).fill(Infinity));
+  const from = Array.from({ length: lanes + 1 }, () => new Array<number>(n + 1).fill(0));
+  best[0][0] = 0;
+  for (let l = 1; l <= lanes; l++) {
+    for (let i = 0; i <= n; i++) {
+      let shared = 0;
+      for (let j = i; j >= 0; j--) {
+        if (j < i) {
+          shared += count[j] * Math.abs(home(distinct[j]) - (l - 1));
+          for (let k = j + 1; k < i; k++) shared += LOST_MOVE * moves[j][k];
+        }
+        if (best[l - 1][j] + shared < best[l][i]) {
+          best[l][i] = best[l - 1][j] + shared;
+          from[l][i] = j;
+        }
+      }
+    }
+  }
+  const map = new Map<number, number>();
+  for (let l = lanes, i = n; l > 0; i = from[l][i], l--) for (let j = from[l][i]; j < i; j++) map.set(distinct[j], l - 1);
+  return map;
+}
+
+/**
+ * Lanes for a sung line, phrase by phrase, that read as its melody: up is right, down is left, and a
+ * syllable on the same pitch stays where it is (see sungMap). Fast syllables are the exception, as no
+ * lane is played twice that quickly: on one pitch they step to the lane beside it and back, on the
+ * side the melody is not about to go, and a long run of them rolls across all the lanes.
+ */
+function sungLanes(evs: Ev[], ctx: PhraseCtx, spb: number): number[] {
   const n = ctx.lanes;
   const lanes: number[] = [];
   const home = (midi: number) => {
-    const reg = ctx.partHi > ctx.partLo ? (midi - ctx.partLo) / (ctx.partHi - ctx.partLo) : 0.5;
-    return Math.round(Math.max(0, Math.min(1, reg)) * (n - 1));
+    const place = ctx.partHi > ctx.partLo ? (midi - ctx.partLo) / (ctx.partHi - ctx.partLo) : 0.5;
+    return Math.max(0, Math.min(1, place)) * (n - 1);
   };
-  let dir = 1;
-  evs.forEach((e, i) => {
-    const prev = evs[i - 1];
-    if (!prev || e.pos - prev.pos >= PHRASE_GAP_BEATS - EPS) {
-      lanes.push(home(e.midi));
-      dir = lanes[i] >= (n - 1) / 2 ? -1 : 1;
-      return;
+  const fast = (i: number) => (evs[i].pos - evs[i - 1].pos) * spb < FAST_REPEAT;
+  let start = 0;
+  while (start < evs.length) {
+    let end = start + 1;
+    while (end < evs.length && evs[end].pos - evs[end - 1].pos < PHRASE_GAP_BEATS - EPS) end++;
+    const map = sungMap(
+      evs.slice(start, end).map((e) => e.midi),
+      home,
+      n,
+    );
+    for (let i = start; i < end;) {
+      const own = map.get(evs[i].midi)!;
+      // The fast syllables on this pitch from here on.
+      let stop = i + 1;
+      while (stop < end && evs[stop].midi === evs[i].midi && fast(stop)) stop++;
+      const step = i > start ? Math.sign(evs[i].midi - evs[i - 1].midi) : 0;
+      let lane = own;
+      // Two pitches that share a lane: the move between them still shows, as far as there is room. (The
+      // note before may itself have moved on for that, so it can also be past this one's lane.)
+      if (step && (lane - lanes[i - 1]) * step <= 0) lane = Math.max(0, Math.min(n - 1, lanes[i - 1] + step));
+      if (i > start && lane === lanes[i - 1] && fast(i)) lane += lane === 0 ? 1 : lane === n - 1 ? -1 : step || 1;
+      lanes.push(lane);
+      const next = stop < end ? Math.sign(evs[stop].midi - evs[i].midi) : 0;
+      let dir = next || (lane >= (n - 1) / 2 ? 1 : -1);
+      const roll = stop - i >= ROLL_NOTES;
+      for (let k = i + 1; k < stop; k++) {
+        const last = lanes[k - 1];
+        if (roll) {
+          // Two lanes on the beat and on sixteenths, one on the eighth between: the pattern carries the rhythm.
+          const far = isMultiple(evs[k].pos, 0.5) && !isMultiple(evs[k].pos, 1) ? 1 : 2;
+          if (last + dir * far < 0 || last + dir * far > n - 1) dir = -dir;
+          lanes.push(Math.max(0, Math.min(n - 1, last + dir * far)));
+        } else if (last !== lane) lanes.push(lane);
+        else lanes.push(lane - dir < 0 || lane - dir > n - 1 ? lane + dir : lane - dir);
+      }
+      i = stop;
     }
-    const last = lanes[i - 1];
-    const gap = (e.pos - prev.pos) * spb;
-    const interval = e.midi - prev.midi;
-    let lane: number;
-    if (interval !== 0) {
-      dir = Math.sign(interval);
-      lane = last + dir * sungStep(Math.abs(interval));
-    } else {
-      lane = last + dir * (isMultiple(e.pos, 1) ? 2 : isMultiple(e.pos, 0.5) ? 1 : 2);
-    }
-    if (lane < 0 || lane > n - 1) {
-      // Out of room: a repeated pitch turns around; a melody step goes as far as it can.
-      lane = interval === 0 ? last - dir : Math.max(0, Math.min(n - 1, lane));
-      if (interval === 0) dir = -dir;
-    }
-    if (lane === last && gap < FAST_REPEAT) {
-      // Pinned at the edge by a rising or falling run: step back rather than hammer one lane.
-      lane = last + (last === 0 ? 1 : last === n - 1 ? -1 : dir);
-    }
-    lanes.push(Math.max(0, Math.min(n - 1, lane)));
-  });
+    start = end;
+  }
   return lanes;
 }
 
@@ -676,9 +727,9 @@ function pitchedNotes(
   sectionStarts: number[],
   ctx: PhraseCtx,
   spb: number,
-  walk: boolean,
+  sung: boolean,
 ): Note[] {
-  const lanes = walk ? walkLanes(evs, ctx, spb) : assignPitchedLanes(evs, downbeats, sectionStarts, ctx);
+  const lanes = sung ? sungLanes(evs, ctx, spb) : assignPitchedLanes(evs, downbeats, sectionStarts, ctx);
   // Chord budget: the most important stabs (beat position, then length) up to the profile's rate.
   // A score threshold instead of a count keeps repeated stabs consistent.
   const chordScore = (e: Ev) => metricWeight(e.pos, downbeats) + 0.5 * Math.min(1, e.len / 2);
