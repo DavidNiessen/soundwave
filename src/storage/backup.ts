@@ -134,6 +134,8 @@ export interface BackupProgress {
   /** Songs packed (export) or added (import) so far, of `total` (the replays are not counted: they are small). */
   done: number;
   total: number;
+  /** The song being packed. */
+  title?: string;
 }
 
 /** What goes into a backup. */
@@ -202,11 +204,11 @@ export async function packBackup(b: BackupInput, onSong?: (done: number) => void
   return new Blob(parts, { type: BACKUP_MIME });
 }
 
-/** Packs this library into one backup file. */
+/** Packs this library into one backup file. An error thrown by `onProgress` stops it (that is how it is cancelled). */
 export async function writeBackup(onProgress?: (p: BackupProgress) => void): Promise<{ file: Blob; songs: number }> {
   const list = await listSongs();
   const total = list.length;
-  onProgress?.({ done: 0, total });
+  onProgress?.({ done: 0, total, title: list[0]?.title });
   // Each song's own file, brought up to date with its analysis and edits as it is packed.
   const songs = list.map((s) => () => songFile(s.id));
   const replays = (await listReplays().catch(() => [])).map((r) => async () => {
@@ -222,7 +224,7 @@ export async function writeBackup(onProgress?: (p: BackupProgress) => void): Pro
       replays,
       media: await listMedia(),
     },
-    (done) => onProgress?.({ done, total }),
+    (done) => onProgress?.({ done, total, title: list[done]?.title }),
   );
   return { file, songs: total };
 }

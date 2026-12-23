@@ -4,44 +4,26 @@
  * songs, the player's look, who is online and their account. The party itself (its lobby and
  * songs) and making an account are on the Play together screen, which this opens.
  */
-import {
-  ExternalLink,
-  LoaderCircle,
-  Music,
-  Swords,
-  Download,
-  Gavel,
-  LogIn,
-  LogOut,
-  PartyPopper,
-  Pencil,
-  Send,
-  Shirt,
-  Trophy,
-  UserPlus,
-  UserRound,
-  WifiOff,
-  type LucideIcon,
-} from 'lucide-react';
+import { Download, Gavel, KeyRound, LogIn, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { dropServer, knownServers, online, parsePartyInvite } from '../net/client';
 import { REPOSITORY_URL } from '../app/release';
-import { PARTY_MAX, type Role } from '../net/protocol';
-import { Hint, keyName, useActions, useHints, type Action } from './actions';
+import { type Role } from '../net/protocol';
+import { EscHint, Hint, keyName, useActions, useHints, type Action } from './actions';
 import type { Part } from '../chart/types';
-import { AvatarStand } from './AvatarPortrait';
-import { LookEditor, type LookPreview } from './AvatarScreen';
+import { LookEditor } from './AvatarScreen';
 import { Dialog } from './Dialog';
+import { IdentityDialog } from './IdentityDialog';
+import { identity } from '../net/identity';
 import { HoldButton } from './HoldButton';
 import { notify } from './notify';
-import { ICON_STROKE } from './icons';
-import { Figure, Grooves } from './MatchArt';
+import { Figure, Grooves, type Who } from './MatchArt';
 import { OnlineSidebar } from './OnlineSidebar';
 import { MODES } from './PartyScreen';
-import { download, InvitePanel } from './ServerAdmin';
-import { KnownServers, takeWayIn, WayInField, WayPoster, WaySteps } from './WayIn';
+import { download, InviteCard } from './ServerAdmin';
+import { KnownServers, leaveDraft, takeWayIn, WayFields, WayInField, WayScene, type WayDraft } from './WayIn';
 
 /** A role as players read it: the server's owner is its admin. */
 const ROLE_LABEL: Record<Role, string> = { owner: 'Admin', moderator: 'Moderator', player: 'Player' };
@@ -59,6 +41,8 @@ export interface OnlinePanelProps {
   part: Part;
   /** The main menu's own actions (settings, exit…), kept while this tab declares its own. */
   base: Action[];
+  /** Counts the presses of the player's name in the menu's head, which opens their account. */
+  accountSignal: number;
 }
 
 export function OnlinePanel(props: OnlinePanelProps) {
@@ -81,17 +65,9 @@ function openExternal(url: string) {
   else window.open(url, '_blank', 'noopener');
 }
 
-const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: PartyPopper, title: 'Parties', text: `Up to ${PARTY_MAX} friends, one set, each on their own part.` },
-  { icon: Swords, title: 'Showdown', text: 'Strike the players above you and be the last one standing.' },
-  { icon: Trophy, title: 'Leaderboards', text: 'The best runs of every song. Watch any of them.' },
-  { icon: Music, title: 'Shared songs', text: 'A song you do not have reaches you by itself.' },
-];
-
 /**
- * Signed out: the Online tab as a page of its own. The way in first (a server's address or an
- * invite, typed right here, or the server the player was on), the steps from here to playing
- * together beside it, what else a server brings, and how to run one.
+ * Signed out: the Online tab is one bright scene with the way in on it: a server's address or an
+ * invite and the name to play under, or the server the player was on.
  */
 function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
@@ -101,6 +77,13 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
   const [problem, setProblem] = useState<string | null>(null);
   /** A server is known (the player was on it): the way back in, unless they chose to type another. */
   const [other, setOther] = useState(false);
+  const [draft, setDraft] = useState<WayDraft>({ name: '', password: '', code: '' });
+  const [bringing, setBringing] = useState(false);
+  const me = useSyncExternalStore(identity.subscribe, identity.snapshot);
+  useEffect(() => void identity.load().catch(() => {}), []);
+  useEffect(() => {
+    if (me?.name) setDraft((d) => (d.name ? d : { ...d, name: me.name! }));
+  }, [me?.name]);
   const field = useRef<HTMLInputElement>(null);
   const known = !other && s.server ? s.server.replace(/^https?:\/\//, '') : null;
   /** The player has an account there, as far as this device knows: else they only chose the server. */
@@ -122,6 +105,7 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
     setProblem(null);
     try {
       await takeWayIn(to, onPartyInvite);
+      leaveDraft(draft);
       onParty();
     } catch (e) {
       setProblem((e as Error).message);
@@ -139,42 +123,26 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
       bar: false,
       run: () => (known ? signIn() : void connect()),
     },
+    {
+      id: 'online-identity',
+      label: 'Bring back an identity',
+      icon: KeyRound,
+      ...keysOf('party.backup'),
+      bar: false,
+      run: () => setBringing(true),
+    },
   ]);
 
   return (
     <div className="online-panel signed-out">
-      <WayPoster
-        who="duo"
+      <WayScene
         title="Play together"
         lead={
           known
             ? been
               ? 'You have been here before. Sign in and pick up where you left off.'
               : 'You found the server. Next you pick the name the others see.'
-            : 'Join the server your friends are on. They send you its address or an invite.'
-        }
-        side={
-          <>
-            <WaySteps at={known ? 2 : 1} />
-            <ul className="way-features" aria-label="What playing online brings">
-              {FEATURES.map(({ icon: Icon, title, text }) => (
-                <li key={title}>
-                  <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                  <span>
-                    <span className="way-step-title">{title}</span>
-                    <span className="way-step-text">{text}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="way-own" onClick={() => openExternal(SERVER_GUIDE_URL)}>
-              <span>
-                <span className="way-step-title">Nobody has a server yet?</span>
-                <span className="way-step-text">Run your own: one small program on a PC or any host.</span>
-              </span>
-              <ExternalLink strokeWidth={ICON_STROKE} aria-label="Opens in your browser" />
-            </button>
-          </>
+            : 'Parties, leaderboards and shared songs live on a server that you or a friend runs.'
         }
       >
         {known ? (
@@ -184,12 +152,11 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
               {(waiting || name !== known) && <span>{waiting ? 'Connecting…' : known}</span>}
             </div>
             <div className="way-buttons">
-              <button type="button" className="btn way-go" data-action="online-connect" data-autofocus onClick={signIn}>
-                <LogIn strokeWidth={ICON_STROKE} aria-hidden />
+              <button type="button" className="btn primary way-go" data-action="online-connect" data-autofocus onClick={signIn}>
                 {been ? 'Sign in' : 'Go on'}
                 <Hint {...keysOf('party.create')} {...hints} />
               </button>
-              <button type="button" className="btn" onClick={() => setOther(true)}>
+              <button type="button" className="btn dark" onClick={() => setOther(true)}>
                 Use another server
               </button>
             </div>
@@ -207,20 +174,21 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
               value={address}
               onChange={(v) => (setAddress(v), setProblem(null), s.error && online.clearError())}
               inputRef={field}
-            >
-              <button type="submit" className="btn way-go" data-action="online-connect" disabled={busy}>
-                {busy ? (
-                  <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-                ) : (
-                  <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-                )}
+            />
+            <WayFields value={draft} onChange={setDraft} />
+            <div className="way-buttons">
+              <button type="submit" className="btn primary way-go" data-action="online-connect" disabled={busy}>
                 {busy ? 'Connecting…' : 'Connect'}
                 {!busy && <Hint {...keysOf('party.create')} {...hints} />}
               </button>
-            </WayInField>
+              <button type="button" className="btn dark" data-action="online-identity" onClick={() => setBringing(true)}>
+                Bring back an identity
+                <Hint {...keysOf('party.backup')} {...hints} />
+              </button>
+            </div>
             <KnownServers busy={busy} onPick={(server) => (setAddress(server), void connect(server))} />
             {other && (
-              <button type="button" className="btn way-back" onClick={() => setOther(false)}>
+              <button type="button" className="btn dark" onClick={() => setOther(false)}>
                 Back to {s.info?.name ?? s.server?.replace(/^https?:\/\//, '')}
               </button>
             )}
@@ -231,22 +199,34 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
             {problem ?? s.error}
           </p>
         )}
-      </WayPoster>
+        {!known && !knownServers().length && (
+          <button type="button" className="text-link" onClick={() => openExternal(SERVER_GUIDE_URL)}>
+            Nobody has a server yet? Run your own
+          </button>
+        )}
+      </WayScene>
+      {bringing && <IdentityDialog kind="import" onClose={() => setBringing(false)} onDone={(m) => notify.success(m)} />}
     </div>
   );
 }
 
 /** Signed in: the party, the server's boards and songs, who is online, and the account. */
-function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, part }: OnlinePanelProps) {
+function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, part, accountSignal }: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   /** The window open over the tab: the account, an invite, or the server's tools. */
-  const [modal, setModal] = useState<'account' | 'forget' | 'invite' | null>(null);
+  const [modal, setModal] = useState<'account' | 'backup' | 'forget' | 'invite' | null>(null);
+  const presses = useRef(accountSignal);
+  useEffect(() => {
+    if (presses.current === accountSignal) return;
+    presses.current = accountSignal;
+    setModal('account');
+  }, [accountSignal]);
   const [newName, setNewName] = useState(s.account?.name ?? '');
   const [renameNote, setRenameNote] = useState<string | null>(null);
-  /** Editing the look in place (the tiles give way to the editor): what the character wears meanwhile. */
-  const [look, setLook] = useState<LookPreview | null>(null);
-  const onAvatar = () => setLook({ part, look: s.avatar });
+  /** The page for the player's look is open. */
+  const [look, setLook] = useState(false);
+  const onAvatar = () => setLook(true);
   const mod = s.account!.role !== 'player';
   const party = s.party;
   /** The connection is gone and being tried again: a party cannot be started or joined until it is back. */
@@ -296,7 +276,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
         label: party ? 'Your party' : 'Start a party',
         icon: PartyPopper,
         ...keysOf('party.create'),
-        bar: false,
         disabled: !party && away,
         run: start,
       },
@@ -305,7 +284,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
         label: 'Join a party',
         icon: UserPlus,
         ...keysOf('party.join'),
-        bar: false,
         disabled: away,
         run: () => (code.trim() ? join() : codeInput.current?.focus()),
       },
@@ -317,27 +295,40 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
         bar: false,
         run: () => setModal('account'),
       },
-      // Invite and the server's tools stand in the action bar, each with a key and a controller button.
-      { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), run: () => setModal('invite') },
+      { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), bar: false, run: () => setModal('invite') },
       { id: 'party-boards', label: 'Leaderboards', icon: Trophy, ...keysOf('party.boards'), bar: false, run: onBoards },
       { id: 'party-avatar', label: 'Your look', icon: Shirt, ...keysOf('party.avatar'), bar: false, run: onAvatar },
-      ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), run: onAdmin }] : []),
+      ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), bar: false, run: onAdmin }] : []),
     ],
-    { passive: !!look },
+    { passive: look },
   );
 
-  // Each is a tile as well as a shortcut, so a controller and a finger reach it too.
-  const more: [string, string, LucideIcon, string, string, () => void][] = [
-    ['party-boards', 'party.boards', Trophy, 'Leaderboards', 'The best runs of every song here.', onBoards],
-    ['party-avatar', 'party.avatar', Shirt, 'Your look', 'Your colours, on stage for everyone.', onAvatar],
+  // Each is a poster as well as a shortcut, so a controller and a finger reach it too.
+  const more: [string, string, Who, string, () => void][] = [
+    ['party-boards', 'party.boards', 'lead', 'Leaderboards', onBoards],
+    ['party-avatar', 'party.avatar', 'vocals', 'Your look', onAvatar],
+    ['party-invite', 'party.invite', 'bass', 'Invite friends', () => setModal('invite')],
   ];
+  if (mod) more.push(['party-admin', 'party.admin', 'drums', 'Run the server', onAdmin]);
   const players = party ? party.members.length : 0;
+  const poster = ([id, binding, who, label, run]: (typeof more)[number]) => (
+    <button key={id} type="button" className="tile poster online-poster" data-action={id} onClick={run}>
+      <Grooves />
+      <Figure who={who} />
+      <span className="tile-text">
+        {/* A long word may break where it is spelled apart. */}
+        <span className="tile-title">{label === 'Leaderboards' ? 'Leader\u00adboards' : label}</span>
+      </span>
+      <span className="corner-hint">
+        <Hint {...keysOf(binding)} {...hints} />
+      </span>
+    </button>
+  );
 
   return (
     <>
-      {/* The look editor has a title of its own, and needs the room. */}
-      {!look && <h2 className="page-title">Play online</h2>}
-      <div className={`online-panel ${look ? 'editing' : ''}`}>
+      <h2 className="sr-only">Play online</h2>
+      <div className="online-panel">
         {s.error && (
           <p className="party-error" role="alert">
             {s.error}
@@ -346,169 +337,119 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
             </button>
           </p>
         )}
-        <div className="online-stage">
-          {/* Left: the bento, playing together and the server's boards, with the week's best under it;
-            or, while the look is edited, the editor. */}
-          {look && <LookEditor part={part} settings={settings} onPreview={setLook} onClose={() => setLook(null)} />}
-          <div className="online-bento" hidden={!!look}>
-            <div className="tiles party-tiles" data-nav-group="tiles">
+        <div className="panes">
+          <div className="online-posters" data-nav-group="tiles">
+            <div className="online-row">
               <button
                 type="button"
-                className={`tile hero ${party ? 'in-party' : ''}`}
+                className="tile poster lit online-poster main"
                 data-action="party-create"
                 data-autofocus
                 disabled={!party && away}
                 onClick={start}
               >
-                <span className="mosaic blank" aria-hidden>
-                  <Grooves />
-                  <Figure who="vocals" />
-                </span>
+                <Grooves />
+                <Figure who="band" />
                 <span className="tile-text">
-                  <span className="tile-title">
-                    {party ? 'Your' : 'Start a'}{' '}
-                    <span className="nowrap">
-                      party
-                      <Hint {...keysOf('party.create')} {...hints} />
-                    </span>
-                  </span>
+                  <span className="tile-title">{party ? 'Your party' : 'Start a party'}</span>
                   {party ? (
                     <>
                       <span className="display party-code-text">{party.code}</span>
                       <span className="tile-cap">
                         {players} {players === 1 ? 'player' : 'players'}
-                        {party.mode ? ` · ${MODES[party.mode].label}` : ' · picking what to play'}
-                      </span>
-                      <span className="tile-meta">Open the lobby</span>
-                    </>
-                  ) : away ? (
-                    <>
-                      <span className="tile-cap">
-                        The connection to the server is lost. Starting or joining a party waits until it is back.
-                      </span>
-                      <span className="tile-meta">
-                        <WifiOff strokeWidth={ICON_STROKE} aria-hidden /> Trying again…
+                        {party.mode ? `, ${MODES[party.mode].label}` : ', picking what to play'}. Open the lobby.
                       </span>
                     </>
                   ) : (
-                    <>
-                      <span className="tile-cap">Friends join with its code. Then you pick what to play together.</span>
-                      <span className="tile-meta">Versus or Showdown · up to {PARTY_MAX} players</span>
-                    </>
+                    <span className="tile-cap">
+                      {away
+                        ? 'The connection is lost. This waits until it is back.'
+                        : 'Friends join with its code. Then you pick what to play together.'}
+                    </span>
                   )}
                 </span>
+                <span className="corner-hint">
+                  <Hint {...keysOf('party.create')} {...hints} />
+                </span>
               </button>
-              <div className="tile-stack">
-                {!party && (
-                  <form
-                    className="tile party-join"
-                    style={{ ['--i' as string]: 1 }}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      join();
-                    }}
+              {!party && (
+                <form
+                  className="pane light online-join"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    join();
+                  }}
+                >
+                  <span className="corner-hint">
+                    <Hint {...keysOf('party.join')} {...hints} />
+                  </span>
+                  <h3 className="pane-title">Join a party</h3>
+                  <label className="field">
+                    The party’s code, from its host
+                    <input
+                      ref={codeInput}
+                      value={code}
+                      disabled={away}
+                      // A whole invite pasted here goes straight to its party, on whichever server that is.
+                      onPaste={(e) => {
+                        const invite = parsePartyInvite(e.clipboardData.getData('text'));
+                        if (!invite) return;
+                        e.preventDefault();
+                        if (invite.server === s.server) {
+                          setCode(invite.code);
+                          asked.current = true;
+                          online.joinParty(invite.code);
+                        } else onPartyInvite(invite.server, invite.code);
+                      }}
+                      onChange={(e) =>
+                        setCode(
+                          e.target.value
+                            .toUpperCase()
+                            .replace(/[^A-Z0-9]/g, '')
+                            .slice(0, 5),
+                        )
+                      }
+                      placeholder="B7KQX"
+                      maxLength={12}
+                      spellCheck={false}
+                      autoCapitalize="characters"
+                    />
+                  </label>
+                  {/* Its shortcut presses it only with a code typed; without one, the shortcut goes to the field. */}
+                  <button
+                    type="submit"
+                    className="btn primary wide"
+                    data-action={code.trim() ? 'party-join' : undefined}
+                    disabled={!code.trim() || away}
                   >
-                    <span className="tile-text">
-                      <span className="tile-title">
-                        Join a party
-                        <Hint {...keysOf('party.join')} {...hints} />
-                      </span>
-                      <span className="party-join-row">
-                        <input
-                          ref={codeInput}
-                          value={code}
-                          disabled={away}
-                          // A whole invite pasted here goes straight to its party, on whichever server that is.
-                          onPaste={(e) => {
-                            const invite = parsePartyInvite(e.clipboardData.getData('text'));
-                            if (!invite) return;
-                            e.preventDefault();
-                            if (invite.server === s.server) {
-                              setCode(invite.code);
-                              asked.current = true;
-                              online.joinParty(invite.code);
-                            } else onPartyInvite(invite.server, invite.code);
-                          }}
-                          onChange={(e) =>
-                            setCode(
-                              e.target.value
-                                .toUpperCase()
-                                .replace(/[^A-Z0-9]/g, '')
-                                .slice(0, 5),
-                            )
-                          }
-                          placeholder="B7KQX"
-                          aria-label="The party’s code, from its host"
-                          maxLength={12}
-                          spellCheck={false}
-                          autoCapitalize="characters"
-                        />
-                        {/* Its shortcut presses it only with a code typed; without one, the shortcut goes to the field. */}
-                        <button
-                          type="submit"
-                          className="btn primary"
-                          data-action={code.trim() ? 'party-join' : undefined}
-                          disabled={!code.trim() || away}
-                        >
-                          <UserPlus strokeWidth={ICON_STROKE} aria-hidden />
-                          Join
-                        </button>
-                      </span>
-                    </span>
-                  </form>
-                )}
-                {more.map(([id, binding, Icon, label, cap, run], i) => (
-                  <button key={id} type="button" className="tile small" data-action={id} style={{ ['--i' as string]: i + 2 }} onClick={run}>
-                    <span className="tile-icon" aria-hidden>
-                      <Icon strokeWidth={ICON_STROKE} />
-                    </span>
-                    <span className="tile-text">
-                      <span className="tile-title">
-                        {label}
-                        <Hint {...keysOf(binding)} {...hints} />
-                      </span>
-                      <span className="tile-cap">{cap}</span>
-                    </span>
+                    Join
+                    {hints.mode === 'keyboard' && <Hint kbd="Enter" {...hints} />}
                   </button>
-                ))}
-              </div>
+                </form>
+              )}
+              {poster(more[0])}
             </div>
-            <OnlineSidebar onBoards={onBoards} />
+            <div className="online-row">{more.slice(1).map(poster)}</div>
           </div>
-
-          {/* Right: the player themselves, their band member on stage in their look, the nametag over them. */}
-          <div className="online-me">
-            {/* The player's character, standing over the menu as in a lobby: a light on them, their
-              shadow on the floor, and their nametag floating over their head. */}
-            {/* While the look is edited they stand on a poster of their own. */}
-            {look && (
-              <span className="look-poster" aria-hidden>
-                <Grooves />
-              </span>
-            )}
-            <span className="lobby-light" aria-hidden />
-            <span className="lobby-shadow" aria-hidden />
-            <AvatarStand part={look?.part ?? part} avatar={look ? look.look : s.avatar} spin={look?.spin} />
-            <button type="button" className="nametag" data-action="party-account" onClick={() => setModal('account')}>
-              <span className="nametag-name">
-                <span className={`online-dot ${s.status === 'online' ? 'on' : ''}`} aria-hidden />
-                <span className="nametag-text">{s.account!.name}</span>
-                <Hint {...keysOf('party.signOut')} {...hints} />
-              </span>
-              <span className="nametag-sub">
-                {mod ? `${ROLE_LABEL[s.account!.role].toLowerCase()} · ` : ''}
-                {(s.status === 'online' ? (s.info?.name ?? 'soundwave server') : 'reconnecting…').toLowerCase()}
-              </span>
-            </button>
-          </div>
+          <OnlineSidebar onBoards={onBoards} />
         </div>
-
+        {look && <LookEditor part={part} settings={settings} onClose={() => setLook(false)} />}
         {modal === 'account' && (
           <Dialog
             title="Your account"
-            variant="card"
+            variant="page"
+            hints={hints}
+            closeLabel="Back"
             onClose={() => setModal(null)}
             actions={[
+              {
+                id: 'party-backup',
+                label: 'Back up',
+                icon: Download,
+                ...keysOf('party.backup'),
+                bar: false,
+                run: () => setModal('backup'),
+              },
               {
                 id: 'party-export',
                 label: 'Save my data',
@@ -517,18 +458,36 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                 bar: false,
                 run: () => void saveData(),
               },
+              {
+                id: 'account-look',
+                label: 'Change your look',
+                icon: Shirt,
+                ...keysOf('party.avatar'),
+                bar: false,
+                run: () => (setModal(null), onAvatar()),
+              },
             ]}
           >
-            {(close) => (
-              <div className="pause-card account-card">
-                <span className="online-dot on" aria-hidden />
-                <h2 className="display">{s.account!.name}</h2>
-                <p className="hint">
-                  {mod ? `${ROLE_LABEL[s.account!.role]} · ` : ''}
-                  {s.status === 'online' ? `Signed in to ${s.info?.name ?? s.server}` : 'Connection lost, trying again…'}
-                </p>
+            <div className="panes">
+              <section className="tile poster lit account-poster">
+                <Grooves />
+                <Figure who={part} />
+                <div className="tile-text">
+                  <h2 className="tile-title">{s.account!.name}</h2>
+                  <p className="tile-cap">
+                    {s.status === 'online'
+                      ? `${mod ? `${ROLE_LABEL[s.account!.role]} of` : 'Signed in to'} ${s.info?.name ?? s.server}`
+                      : 'The connection is lost. Trying again…'}
+                  </p>
+                </div>
+                <button type="button" className="btn white" data-action="account-look" onClick={() => (setModal(null), onAvatar())}>
+                  Change your look
+                  <Hint {...keysOf('party.avatar')} {...hints} />
+                </button>
+              </section>
+              <section className="pane option-list" data-nav-group="account">
                 <form
-                  className="rename-row"
+                  className="option"
                   onSubmit={(e) => {
                     e.preventDefault();
                     setRenameNote(null);
@@ -538,46 +497,75 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                     );
                   }}
                 >
-                  <label className="meta-field">
-                    <span className="dim">Your name on {s.info?.name ?? 'this server'}</span>
+                  <label className="option-text">
+                    <span className="option-name">Your name here</span>
+                    <span role="status">{renameNote ?? 'What the others on this server see.'}</span>
                     <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={24} spellCheck={false} />
                   </label>
-                  <button type="submit" className="btn small" disabled={newName.trim().length < 2 || newName.trim() === s.account!.name}>
-                    <Pencil strokeWidth={ICON_STROKE} aria-hidden />
+                  <button type="submit" className="btn" disabled={newName.trim().length < 2 || newName.trim() === s.account!.name}>
                     Rename
                   </button>
                 </form>
-                {renameNote && <p className="hint">{renameNote}</p>}
-                <button type="button" className="btn wide" data-action="party-export" data-autofocus onClick={() => void saveData()}>
-                  <Download strokeWidth={ICON_STROKE} aria-hidden />
-                  Save my data
-                  <Hint {...keysOf('party.export')} {...hints} />
-                </button>
-                <button type="button" className="btn wide" data-sfx="back" onClick={() => online.signOut()}>
-                  <LogOut strokeWidth={ICON_STROKE} aria-hidden />
-                  Sign out
-                </button>
-                <button type="button" className="btn wide quiet" data-sfx="back" onClick={() => setModal('forget')}>
-                  Forget this server
-                </button>
+                <div className="option">
+                  <span className="option-text">
+                    <span className="option-name">Back up your identity</span>
+                    <span>A file, locked with a passphrase, that signs you in on another device.</span>
+                  </span>
+                  <button type="button" className="btn" data-action="party-backup" data-autofocus onClick={() => setModal('backup')}>
+                    Back up
+                    <Hint {...keysOf('party.backup')} {...hints} />
+                  </button>
+                </div>
+                <div className="option">
+                  <span className="option-text">
+                    <span className="option-name">Save my data</span>
+                    <span>Everything this server keeps about you, as one file.</span>
+                  </span>
+                  <button type="button" className="btn" data-action="party-export" onClick={() => void saveData()}>
+                    Save
+                    <Hint {...keysOf('party.export')} {...hints} />
+                  </button>
+                </div>
+                <div className="option">
+                  <span className="option-text">
+                    <span className="option-name">Sign out</span>
+                    <span>Your scores stay here. This device keeps your identity.</span>
+                  </span>
+                  <button type="button" className="btn" data-sfx="back" onClick={() => online.signOut()}>
+                    Sign out
+                  </button>
+                </div>
+                <div className="option">
+                  <span className="option-text">
+                    <span className="option-name">Forget this server</span>
+                    <span>Takes it off this device’s list. Your account stays.</span>
+                  </span>
+                  <button type="button" className="btn" data-sfx="back" onClick={() => setModal('forget')}>
+                    Forget
+                  </button>
+                </div>
                 {/* Held, not pressed: a second press of the button above it can never delete the account. */}
                 {s.account!.role !== 'owner' && (
-                  <HoldButton
-                    label="Delete my account"
-                    hint={hints.mode === 'keyboard' ? `Hold ${keyName('Enter')} · with all my scores` : 'Hold · with all my scores'}
-                    tone="danger"
-                    autoFocus={false}
-                    glyphStyle={hints.style}
-                    onComplete={deleteAccount}
-                  />
+                  <div className="option">
+                    <span className="option-text">
+                      <span className="option-name">Delete my account</span>
+                      <span>Your scores, look and shared songs leave this server for good.</span>
+                    </span>
+                    <HoldButton
+                      label="Delete"
+                      hint={hints.mode === 'keyboard' ? `Hold ${keyName('Enter')}` : 'Hold'}
+                      tone="danger"
+                      autoFocus={false}
+                      glyphStyle={hints.style}
+                      onComplete={deleteAccount}
+                    />
+                  </div>
                 )}
-                <button type="button" className="btn primary wide" onClick={close}>
-                  Done
-                </button>
-              </div>
-            )}
+              </section>
+            </div>
           </Dialog>
         )}
+        {modal === 'backup' && <IdentityDialog kind="export" onClose={() => setModal('account')} onDone={(m) => notify.success(m)} />}
         {modal === 'forget' && (
           <Dialog title="Forget this server" variant="card" closeLabel="Keep it" onClose={() => setModal('account')}>
             {(close) => (
@@ -587,32 +575,18 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                   You are signed out and the game no longer knows {s.info?.name ?? s.server}. Your account and scores stay on it; to come
                   back you need its address or an invite again.
                 </p>
-                <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+                <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                   Keep it
+                  <EscHint />
                 </button>
-                <button
-                  type="button"
-                  className="btn primary wide danger"
-                  onClick={() => (s.server && dropServer(s.server), online.forget())}
-                >
+                <button type="button" className="btn danger wide" onClick={() => (s.server && dropServer(s.server), online.forget())}>
                   Forget it
                 </button>
               </div>
             )}
           </Dialog>
         )}
-        {modal === 'invite' && (
-          <Dialog title="Invite friends" variant="card" className="wide-card" onClose={() => setModal(null)}>
-            {(close) => (
-              <div className="window-body">
-                <InvitePanel mod={mod} />
-                <button type="button" className="btn primary wide" onClick={close}>
-                  Done
-                </button>
-              </div>
-            )}
-          </Dialog>
-        )}
+        {modal === 'invite' && <InviteCard server={s.info?.name ?? 'this server'} mod={mod} hints={hints} onClose={() => setModal(null)} />}
       </div>
     </>
   );

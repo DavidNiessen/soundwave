@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Check,
   CopyCheck,
-  ChevronRight,
   Copy,
   Flag,
   Gavel,
@@ -33,10 +32,11 @@ import { keysOf } from '../input/bindings';
 import { online } from '../net/client';
 import type { DuplicatePair, Invite, Role, SetSong, SharedSong, Topic, UserEntry } from '../net/protocol';
 import type { SongMeta } from '../storage/db';
-import { Hint, useActions, useHints, type Action } from './actions';
+import { EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import { notify } from './notify';
+import { PageHead } from './PageHead';
 import { ServerCover, ServerLibrary } from './ServerLibrary';
 import { ICON_STROKE } from './icons';
 import { Grooves } from './MatchArt';
@@ -67,62 +67,72 @@ export function copyLink(link: string, what = 'The link', done = `${what} is cop
 }
 
 /**
- * An invite to this server: a link that opens the game (the server's own join page). A player on an
- * invite-only server makes single-use invites for a week; the owner and moderators choose how many
- * uses and how long, or no limit (a link to post for a whole community).
+ * An invite to this server: a link that opens the game (the server's own join page), good for one
+ * account and a week. The owner and moderators can also make one for a whole group; every other
+ * kind is on the admin page, under Invites.
  */
-export function InvitePanel({ mod }: { mod: boolean }) {
+export function InviteCard({
+  server,
+  mod,
+  hints,
+  onClose,
+}: {
+  server: string;
+  mod: boolean;
+  hints: ReturnType<typeof useHints>;
+  onClose(): void;
+}) {
   const [invite, setInvite] = useState<Invite | null>(null);
-  const [uses, setUses] = useState('1');
-  const [days, setDays] = useState('7');
   const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const make = () => {
-    const n = uses.trim() ? Number(uses) : null;
-    const d = days.trim() ? Number(days) : null;
-    void online.makeInvite(mod ? n : 1, mod ? (d === null ? null : d * 24) : 24 * 7).then(
-      (i) => (setInvite(i), setCopied(false)),
+  const make = (uses: number | null) =>
+    void online.makeInvite(uses, 24 * 7).then(
+      async (i) => {
+        setInvite(i);
+        setProblem(null);
+        setCopied(await copyLink(i.link, 'The invite link'));
+      },
       (e) => setProblem((e as Error).message),
     );
-  };
-  const copy = () => void copyLink(invite!.link, 'The invite link').then(setCopied);
+  const group = invite?.uses === null;
   return (
-    <section className="ready-panel">
-      <h2 className="label">
-        <UserPlus strokeWidth={ICON_STROKE} aria-hidden /> Invite friends
-      </h2>
-      {mod && (
-        <div className="party-row">
-          <label className="meta-field">
-            <span className="dim">Uses (empty: no limit)</span>
-            <input value={uses} onChange={(e) => setUses(e.target.value.replace(/\D/g, ''))} inputMode="numeric" />
-          </label>
-          <label className="meta-field">
-            <span className="dim">Days it works (empty: always)</span>
-            <input value={days} onChange={(e) => setDays(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" />
-          </label>
+    <Dialog title="Invite friends" variant="card" onClose={onClose}>
+      {(close) => (
+        <div className="pause-card">
+          <h2 className="display">Invite friends</h2>
+          <p className="hint">
+            {group
+              ? `Everyone who opens the link can make an account on ${server}. It works for a week.`
+              : `Whoever opens the link can make one account on ${server}. It works for a week.`}
+          </p>
+          {invite && <code className="invite-link">{invite.link.replace(/^https?:\/\//, '')}</code>}
+          {problem && <p className="party-error">{problem}</p>}
+          <button
+            type="button"
+            className="btn primary big"
+            data-autofocus
+            onClick={() => (invite ? void copyLink(invite.link, 'The invite link').then(setCopied) : make(1))}
+          >
+            {!invite ? 'Copy a new link' : copied ? 'Copied' : 'Copy the link'}
+            <Hint kbd="Enter" {...hints} />
+          </button>
+          {invite && !group && (
+            <button type="button" className="btn" onClick={() => make(1)}>
+              Make another one
+            </button>
+          )}
+          {mod && !group && (
+            <button type="button" className="btn" onClick={() => make(null)}>
+              Make one for a group
+            </button>
+          )}
+          <button type="button" className="btn" data-sfx="back" onClick={close}>
+            Done
+            <Hint kbd="Escape" {...hints} />
+          </button>
         </div>
       )}
-      {invite && (
-        <>
-          <p className="hint">
-            Send this link. It opens Soundwave on this server, ready to make an account
-            {invite.uses === null ? '' : invite.uses === 1 ? ', once' : `, ${invite.uses} times`}
-            {invite.expires === null ? '' : `, until ${new Date(invite.expires).toLocaleDateString()}`}.
-          </p>
-          <code className="party-invite">{invite.link}</code>
-          <button type="button" className="btn small" onClick={copy}>
-            <Copy strokeWidth={ICON_STROKE} aria-hidden />
-            {copied ? 'Copied' : 'Copy the link'}
-          </button>
-        </>
-      )}
-      <button type="button" className="btn wide" data-action="party-invite" onClick={make}>
-        <UserPlus strokeWidth={ICON_STROKE} aria-hidden />
-        {invite ? 'Make another invite' : 'Make an invite link'}
-      </button>
-      {problem && <p className="party-error">{problem}</p>}
-    </section>
+    </Dialog>
   );
 }
 
@@ -266,7 +276,18 @@ export function AdminScreen({
   }));
   const back = () => (section === 'overview' ? onBack() : go('overview'));
   useActions(
-    [{ id: 'back', label: section === 'overview' ? 'Back' : 'Overview', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: back }, ...nav],
+    [
+      {
+        id: 'back',
+        label: section === 'overview' ? 'Back' : 'Overview',
+        icon: ArrowLeft,
+        kbd: 'Escape',
+        sfx: 'back',
+        bar: false,
+        run: back,
+      },
+      ...nav,
+    ],
     {
       passive: section === 'library',
     },
@@ -275,9 +296,7 @@ export function AdminScreen({
   if (!mod)
     return (
       <div className="page admin-page">
-        <header className="page-head">
-          <h1 className="page-title">Admin</h1>
-        </header>
+        <PageHead title="Run the server" hints={hints} onBack={onBack} />
         <p className="hint">Only the server’s admin and its moderators run the server.</p>
       </div>
     );
@@ -296,15 +315,20 @@ export function AdminScreen({
 
   return (
     <div className="page admin-page">
-      <header className="page-head">
-        <h1 className="page-title">Admin</h1>
-        <p className="head-count">
-          {s.info?.name ?? 'Soundwave server'} · {owner ? 'Admin' : 'Moderator'}
-        </p>
-      </header>
+      <PageHead
+        title={s.info?.name ?? 'Soundwave server'}
+        hints={hints}
+        onBack={back}
+        backLabel={section === 'overview' ? 'Back' : 'Overview'}
+      >
+        <span className="party-tag">
+          <span className="num-tag">{owner ? 'Admin' : 'Moderator'}</span>
+          {owner ? 'You run this server' : 'You help run this server'}
+        </span>
+      </PageHead>
       <div className="admin-shell">
         <nav className="admin-nav" aria-label="Admin" data-nav-group="admin-nav">
-          {SECTIONS.map(({ id, binding, label, icon: Icon }) => (
+          {SECTIONS.map(({ id, binding, label }) => (
             <button
               key={id}
               type="button"
@@ -314,7 +338,6 @@ export function AdminScreen({
               data-autofocus={section === id ? '' : undefined}
               onClick={() => go(id)}
             >
-              <Icon strokeWidth={ICON_STROKE} aria-hidden />
               <span className="admin-nav-label">{label}</span>
               {!!count[id] && <span className="admin-count">{count[id]}</span>}
               <Hint {...keysOf(binding)} {...hints} />
@@ -323,44 +346,47 @@ export function AdminScreen({
         </nav>
 
         <main className="admin-main" key={section}>
-          <header className="admin-main-head">
-            <h2 className="admin-main-title">{current.label}</h2>
-            <p className="hint">{current.about}</p>
-          </header>
-          {section === 'overview' && (
-            <Overview songs={songs} users={users} rotation={rotation} log={log} reports={reports} duplicates={duplicates} onGo={go} />
-          )}
-          {section === 'library' &&
-            (failed(songs) ? (
-              <Failed reason={songs.failed} />
-            ) : (
-              <ServerLibrary
-                library={library}
-                list={songList ?? []}
-                settings={settings}
-                onChange={load}
-                onBack={() => go('overview')}
-                extra={nav}
-              />
-            ))}
-          {section === 'players' &&
-            (failed(users) ? (
-              <Failed reason={users.failed} />
-            ) : (
-              <Players users={userList} owner={owner} me={s.account!.name} onChange={load} />
-            ))}
-          {section === 'invites' && <AdminInvites />}
-          {section === 'rotation' &&
-            (failed(rotation) ? (
-              <Failed reason={rotation.failed} />
-            ) : (
-              <Rotation rotation={ready(rotation)} setlist={setlist} onChange={setRotation} />
-            ))}
-          {section === 'log' && (failed(log) ? <Failed reason={log.failed} /> : <ModLog log={ready(log)} />)}
-          {section === 'reports' &&
-            (failed(reports) ? <Failed reason={reports.failed} /> : <ReportedSongs reports={reportList} onChange={load} />)}
-          {section === 'duplicates' &&
-            (failed(duplicates) ? <Failed reason={duplicates.failed} /> : <Duplicates pairs={ready(duplicates)} onChange={load} />)}
+          {section === 'overview' && <Numbers songs={songList} users={userList} onGo={go} />}
+          <div className="pane admin-pane">
+            <header className="admin-main-head">
+              <h2 className="pane-title">{current.label}</h2>
+              <p className="pane-note">{current.about}</p>
+            </header>
+            {section === 'overview' && (
+              <Overview songs={songs} users={users} rotation={rotation} log={log} reports={reports} duplicates={duplicates} onGo={go} />
+            )}
+            {section === 'library' &&
+              (failed(songs) ? (
+                <Failed reason={songs.failed} />
+              ) : (
+                <ServerLibrary
+                  library={library}
+                  list={songList ?? []}
+                  settings={settings}
+                  onChange={load}
+                  onBack={() => go('overview')}
+                  extra={nav}
+                />
+              ))}
+            {section === 'players' &&
+              (failed(users) ? (
+                <Failed reason={users.failed} />
+              ) : (
+                <Players users={userList} owner={owner} me={s.account!.name} onChange={load} />
+              ))}
+            {section === 'invites' && <AdminInvites />}
+            {section === 'rotation' &&
+              (failed(rotation) ? (
+                <Failed reason={rotation.failed} />
+              ) : (
+                <Rotation rotation={ready(rotation)} setlist={setlist} onChange={setRotation} />
+              ))}
+            {section === 'log' && (failed(log) ? <Failed reason={log.failed} /> : <ModLog log={ready(log)} />)}
+            {section === 'reports' &&
+              (failed(reports) ? <Failed reason={reports.failed} /> : <ReportedSongs reports={reportList} onChange={load} />)}
+            {section === 'duplicates' &&
+              (failed(duplicates) ? <Failed reason={duplicates.failed} /> : <Duplicates pairs={ready(duplicates)} onChange={load} />)}
+          </div>
         </main>
       </div>
     </div>
@@ -377,7 +403,27 @@ function Failed({ reason }: { reason: string }) {
   );
 }
 
-/** The server at a glance: its numbers, the newest songs, who is online and what was done lately. */
+/** The server in three numbers, large on the violet; each leads to where it comes from. */
+function Numbers({ songs, users, onGo }: { songs: SharedSong[] | null; users: UserEntry[] | null; onGo(s: Section): void }) {
+  const list: [string, number | undefined, Section][] = [
+    ['Players', users?.length, 'players'],
+    ['Songs', songs?.length, 'library'],
+    ['Online now', users?.filter((u) => u.online).length, 'players'],
+  ];
+  return (
+    <div className="admin-numbers">
+      <Grooves />
+      {list.map(([label, n, to]) => (
+        <button key={label} type="button" onClick={() => onGo(to)}>
+          <span className="admin-number">{n?.toLocaleString() ?? '–'}</span>
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What there is to know and to do on the server, a line each, with the way to it. */
 function Overview({
   songs,
   users,
@@ -395,160 +441,56 @@ function Overview({
   duplicates: Loaded<DuplicatePair[]>;
   onGo(s: Section): void;
 }) {
+  const say = <T,>(x: Loaded<T[]>, none: string, some: (list: T[]) => string) =>
+    failed(x) ? x.failed : x === null ? 'Loading…' : x.length ? some(x) : none;
+  const names = (list: UserEntry[]) => {
+    const on = list.filter((u) => u.online).map((u) => u.name);
+    return !on.length ? 'Nobody right now' : on.length > 3 ? `${on.slice(0, 3).join(', ')} and ${on.length - 3} more` : on.join(', ');
+  };
+  const newest = (list: SharedSong[]) => {
+    const x = [...list].sort((a, b) => b.created - a.created)[0];
+    return `${x.title}, from ${x.by ?? 'a removed account'}, ${timeAgo(x.created)}`;
+  };
   const twins = ready(duplicates)?.length ?? 0;
-  const songList = ready(songs);
-  const userList = ready(users);
-  const reportList = ready(reports);
-  const rot = ready(rotation);
-  const onlineNow = userList?.filter((u) => u.online) ?? [];
-  const banned = userList?.filter((u) => u.bannedUntil !== null).length ?? 0;
-  const value = <T,>(x: Loaded<T>, v: (t: T) => string) => (failed(x) ? '–' : x === null ? '…' : v(x));
-  const stats: { id: Section; icon: LucideIcon; label: string; value: string; sub: string; alert?: boolean }[] = [
-    {
-      // With songs that may be there twice, the tile leads to them.
-      id: twins ? 'duplicates' : 'library',
-      icon: Library,
-      label: 'Songs',
-      value: value(songs, (l) => String(l.length)),
-      sub: twins
-        ? `${twins} possible duplicate${twins === 1 ? '' : 's'}`
-        : songList
-          ? minutes(songList.reduce((n, x) => n + x.duration, 0)) + ' of music'
-          : '',
-      alert: twins > 0,
-    },
-    {
-      id: 'players',
-      icon: Users,
-      label: 'Players',
-      value: value(users, (l) => String(l.length)),
-      sub: userList ? `${onlineNow.length} online${banned ? ` · ${banned} banned` : ''}` : failed(users) ? 'Update the server' : '',
-    },
-    {
-      id: 'reports',
-      icon: Flag,
-      label: 'Reports',
-      value: value(reports, (l) => String(l.length)),
-      sub: reportList ? (reportList.length ? 'To look at' : 'All clear') : '',
-      alert: !!reportList?.length,
-    },
-    {
-      id: 'rotation',
-      icon: Swords,
-      label: 'Rotation',
-      value: value(rotation, (l) => String(l.length)),
-      sub: rot ? (rot.length ? 'Showdown songs' : 'Not set yet') : '',
-    },
+  const asked = ready(reports)?.length ?? 0;
+  const rows: [string, string, string, Section][] = [
+    ['Online now', say(users, 'Nobody right now', names), 'See them', 'players'],
+    ['Newest song', say(songs, 'No songs yet. Add some to the server library.', newest), 'Open', 'library'],
+    [
+      'Last thing done',
+      say(log, 'Nothing yet', (l) => `${l[0].actor}: ${l[0].action}, ${l[0].target}, ${timeAgo(l[0].at)}`),
+      'See the log',
+      'log',
+    ],
+    ['Showdown rotation', say(rotation, 'Not set yet', (l) => l.map((x) => x.title).join(', ')), 'Change it', 'rotation'],
+    [
+      'Waiting for you',
+      asked || twins
+        ? [
+            asked && `${asked} reported ${asked === 1 ? 'song' : 'songs'}`,
+            twins && `${twins} possible ${twins === 1 ? 'duplicate' : 'duplicates'}`,
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : say(reports, 'Nothing', () => ''),
+      'Look at it',
+      asked || !twins ? 'reports' : 'duplicates',
+    ],
   ];
   return (
-    <div className="admin-overview">
-      <div className="admin-stats" data-nav-group="admin-stats">
-        <Grooves />
-        {stats.map(({ id, icon: Icon, label, value: v, sub, alert }) => (
-          <button key={id} type="button" className={`admin-stat ${alert ? 'alert' : ''}`} onClick={() => onGo(id)}>
-            <span className="admin-stat-top">
-              <Icon strokeWidth={ICON_STROKE} aria-hidden />
-              {label}
-            </span>
-            <span className="admin-stat-value">{v}</span>
-            <span className="admin-stat-sub">{sub}</span>
+    <ul className="admin-lines" data-nav-group="admin-lines">
+      {rows.map(([name, text, action, to]) => (
+        <li key={name}>
+          <span className="two">
+            <span className="admin-line-name">{name}</span>
+            <span className="two-sub">{text}</span>
+          </span>
+          <button type="button" className="btn" onClick={() => onGo(to)}>
+            {action}
           </button>
-        ))}
-      </div>
-
-      <div className="admin-panels">
-        <section className="admin-panel">
-          <header className="admin-panel-head">
-            <h3>Newest songs</h3>
-            <button type="button" className="admin-link" onClick={() => onGo('library')}>
-              All songs <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
-          </header>
-          {failed(songs) ? (
-            <p className="hint">{songs.failed}</p>
-          ) : !songList ? (
-            <p className="hint">Loading…</p>
-          ) : !songList.length ? (
-            <p className="hint">No songs yet. Add some under Server library.</p>
-          ) : (
-            <ol className="admin-rows">
-              {[...songList]
-                .sort((a, b) => b.created - a.created)
-                .slice(0, 5)
-                .map((x) => (
-                  <li key={x.id} className="admin-row">
-                    <ServerCover song={x} className="admin-row-cover" />
-                    <span className="admin-row-text">
-                      <span className="admin-row-title">{x.title}</span>
-                      <span className="admin-row-sub">
-                        {x.artist || 'Unknown artist'} · added by {x.by ?? 'a removed account'}
-                      </span>
-                    </span>
-                    <span className="admin-row-meta">{timeAgo(x.created)}</span>
-                  </li>
-                ))}
-            </ol>
-          )}
-        </section>
-
-        <div className="admin-panel-stack">
-          <section className="admin-panel">
-            <header className="admin-panel-head">
-              <h3>Online now</h3>
-              <button type="button" className="admin-link" onClick={() => onGo('players')}>
-                Players <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
-              </button>
-            </header>
-            {failed(users) ? (
-              <p className="hint">{users.failed}</p>
-            ) : !userList ? (
-              <p className="hint">Loading…</p>
-            ) : !onlineNow.length ? (
-              <p className="hint">Nobody right now.</p>
-            ) : (
-              <div className="admin-chips">
-                {onlineNow.map((u) => (
-                  <span key={u.name} className="admin-chip">
-                    <span className="online-dot on" aria-hidden />
-                    {u.name}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-          <section className="admin-panel">
-            <header className="admin-panel-head">
-              <h3>Recent moderation</h3>
-              <button type="button" className="admin-link" onClick={() => onGo('log')}>
-                The log <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
-              </button>
-            </header>
-            {failed(log) ? (
-              <p className="hint">{log.failed}</p>
-            ) : !ready(log) ? (
-              <p className="hint">Loading…</p>
-            ) : !ready(log)!.length ? (
-              <p className="hint">Nothing yet.</p>
-            ) : (
-              <ol className="admin-rows compact">
-                {ready(log)!
-                  .slice(0, 4)
-                  .map((a, i) => (
-                    <li key={i} className="admin-row">
-                      <span className="admin-pill">{a.action}</span>
-                      <span className="admin-row-text">
-                        <span className="admin-row-title">{a.target}</span>
-                        <span className="admin-row-sub">by {a.actor}</span>
-                      </span>
-                      <span className="admin-row-meta">{timeAgo(a.at)}</span>
-                    </li>
-                  ))}
-              </ol>
-            )}
-          </section>
-        </div>
-      </div>
-    </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -822,12 +764,13 @@ function Players({ users, owner, me, onChange }: { users: UserEntry[] | null; ow
             <div className="pause-card">
               <h2 className="display">{asking.title}</h2>
               <p className="hint">{asking.hint}</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Go back
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger wide"
                 onClick={() => {
                   asking.run();
                   close();
@@ -985,12 +928,13 @@ function ReportedSongs({ reports, onChange }: { reports: Report[] | null; onChan
             <div className="pause-card">
               <h2 className="display">Remove “{removing.title}”?</h2>
               <p className="hint">It leaves the server’s library, for everyone on the server.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Keep it
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger wide"
                 onClick={() => {
                   const r = removing;
                   close();
@@ -1086,12 +1030,13 @@ function Duplicates({ pairs, onChange }: { pairs: DuplicatePair[] | null; onChan
                 The other copy, “{removing.song.title}” ({(removing.song.size / 1048576).toFixed(1)} MB
                 {removing.song.by ? `, shared by ${removing.song.by}` : ''}), leaves the server for everyone.
               </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Go back
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger wide"
                 onClick={() => {
                   const r = removing;
                   close();

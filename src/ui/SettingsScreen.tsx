@@ -24,10 +24,11 @@ import { backInput, confirmInput, PAUSE_INPUT, pads, resolveStyle, styleFor, SYS
 import { lightPads, type LightPad } from '../input/lightbar';
 import { dualSenseHaptics, menuPulse, Rumbler } from '../input/rumble';
 import { usePads } from '../input/usePads';
-import { Hint, keyName, useActions, useHints } from './actions';
+import { EscHint, Hint, keyName, useActions, useHints } from './actions';
 import { online } from '../net/client';
 import { Calibration } from './Calibration';
 import { Dialog } from './Dialog';
+import { PageBack } from './PageHead';
 import { IdentityDialog } from './IdentityDialog';
 import { identity as identityStore, type IdentityState } from '../net/identity';
 import { findSettings } from './findSettings';
@@ -111,6 +112,7 @@ const TAB_FIGURE: Record<Tab, Who> = {
   online: 'duo',
   advanced: 'drums',
 };
+const FIGURES = [...new Set(Object.values(TAB_FIGURE))];
 const TAB_KEY = 'soundwave.settings-tab';
 
 type KeyGroup = 'keys4' | 'keys5' | 'overdriveKey';
@@ -528,7 +530,16 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
     // Found settings come from several tabs: there is no one tab to put back.
     ...(searching
       ? []
-      : [{ id: 'reset', label: 'Restore defaults', icon: RotateCcw, ...keysOf('settings.reset'), run: () => setAskReset(true) }]),
+      : [
+          {
+            id: 'reset',
+            label: 'Restore defaults',
+            icon: RotateCcw,
+            ...keysOf('settings.reset'),
+            bar: false,
+            run: () => setAskReset(true),
+          },
+        ]),
   ]);
   /** Back from the settings found to the tab that was open. */
   const leaveSearch = () => {
@@ -542,27 +553,39 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
   return (
     <div className="page settings">
       <header className="page-head settings-head">
+        <PageBack hints={hints} onBack={() => (searching ? leaveSearch() : onBack())} />
         <h1 className="page-title">Settings</h1>
-        <label className="search set-search" data-ring-box>
-          <Search strokeWidth={ICON_STROKE} aria-hidden />
-          <input
-            ref={searchField}
-            type="search"
-            value={query}
-            placeholder="Search all settings"
-            aria-label="Search all settings"
-            spellCheck={false}
-            enterKeyHint="search"
-            onChange={(e) => (setQuery(e.target.value), setActiveId(null))}
-          />
-          {query ? (
-            <button type="button" className="icon-btn small" aria-label="Clear search" onClick={leaveSearch}>
-              <X strokeWidth={ICON_STROKE} />
+        <div className="head-end">
+          <label className="find white set-search" data-ring-box>
+            {hints.mode === 'keyboard' || hints.mode === 'mouse' ? (
+              <Hint {...keysOf('settings.search')} {...hints} />
+            ) : (
+              <Search strokeWidth={ICON_STROKE} aria-hidden />
+            )}
+            <input
+              ref={searchField}
+              type="search"
+              value={query}
+              placeholder="Search all settings"
+              aria-label="Search all settings"
+              spellCheck={false}
+              enterKeyHint="search"
+              onChange={(e) => (setQuery(e.target.value), setActiveId(null))}
+            />
+            {query && (
+              <button type="button" className="icon-btn small" aria-label="Clear search" onClick={leaveSearch}>
+                <X strokeWidth={ICON_STROKE} />
+              </button>
+            )}
+          </label>
+          {/* Found settings come from several tabs: there is no one tab to put back. */}
+          {!searching && (
+            <button type="button" className="btn" data-action="reset" data-nav-skip onClick={() => setAskReset(true)}>
+              Restore defaults
+              <Hint {...keysOf('settings.reset')} {...hints} />
             </button>
-          ) : (
-            <Hint {...keysOf('settings.search')} {...hints} />
           )}
-        </label>
+        </div>
       </header>
 
       <div className="tabs set-tabs">
@@ -629,8 +652,12 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
           <div className="set-detail-text" aria-live="polite">
             {active && <Detail row={active} from={activeDefault} key={active.id} />}
           </div>
-          <div className="set-detail-art" key={tab} aria-hidden>
-            <Figure who={TAB_FIGURE[tab]} />
+          {/* Every tab's figure stays in place and only the one in view changes: a picture put there
+              anew on each switch would be blank for a moment, which flickers. */}
+          <div className="set-detail-art" aria-hidden>
+            {FIGURES.map((who) => (
+              <Figure key={who} who={who} className={who === TAB_FIGURE[tab] ? 'on' : ''} />
+            ))}
           </div>
         </aside>
       </div>
@@ -641,12 +668,13 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
             <div className="pause-card">
               <h2 className="display">Restore the {tabName} defaults?</h2>
               <p className="hint">Every setting on this tab goes back to how the game came. The other tabs stay as they are.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Keep my settings
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide"
+                className="btn wide"
                 onClick={() => {
                   resetTab();
                   setAskReset(false);
@@ -663,9 +691,10 @@ export function SettingsScreen({ settings, model, device, onChange, onBack, inSo
           {(close) => (
             <div className="pause-card">
               <h2 className="display">Delete all replays?</h2>
-              <p className="hint">Every saved replay goes, the ones you kept too. Your songs, charts and best scores stay.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <p className="hint">Every saved replay goes, the ones you kept too. Your best scores stay.</p>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Keep them
+                <EscHint />
               </button>
               <button
                 type="button"

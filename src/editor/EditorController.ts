@@ -4,6 +4,7 @@
  * controller, a mouse, fingers). It lives outside React, like the play controller: the screen draws
  * a small snapshot of it and calls its methods, and the frame loop never re-renders anything.
  */
+import { formatTime } from '../game/setlist';
 import { commandFor, mouseCommandFor, padCommandFor } from '../input/bindings';
 import { analysisManager } from '../analysis/manager';
 import type { AnalysisResult, StemName } from '../analysis/types';
@@ -178,6 +179,8 @@ export interface EditorElements {
   /** Readouts written every frame: the bar and beat, and the time. */
   bar: HTMLElement;
   time: HTMLElement;
+  /** The time in whole seconds, beside the song along the foot. */
+  clock: HTMLElement;
   /** Says where the cursor is, for a screen reader. */
   status: HTMLElement;
 }
@@ -723,10 +726,13 @@ export class EditorController {
     if (!els) return;
     const pos = this.playing ? this.viewPos : (this.target ?? this.viewPos);
     const bb = this.grid.barBeat(pos);
-    const bar = bb.bar ? `${bb.bar}.${bb.beat}` : `0.${bb.beat}`;
+    const bar = `Bar ${bb.bar || 0}`;
     if (bar !== this.shownBar) els.bar.textContent = this.shownBar = bar;
-    const time = fmtTime(this.grid.time(pos));
-    if (time !== this.shownTime) els.time.textContent = this.shownTime = time;
+    const t = this.grid.time(pos);
+    const time = `Beat ${bb.beat}, ${fmtTime(t)}`;
+    if (time === this.shownTime) return;
+    els.time.textContent = this.shownTime = time;
+    els.clock.textContent = formatTime(Math.max(0, t));
   }
 
   /** The right stick's push up or down on the controller in use, -1..1. */

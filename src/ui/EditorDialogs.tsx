@@ -12,33 +12,24 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Circle,
   ClipboardPaste,
   Copy,
   CopyPlus,
-  Eraser,
   FastForward,
   FlipHorizontal2,
-  Gamepad2,
   Grid3x3,
   Hand,
-  ListChecks,
   ListMusic,
   Magnet,
   MoveVertical,
   Pause,
   Play,
-  Redo2,
   Rewind,
-  RotateCcw,
   Scissors,
-  SquareDashedMousePointer,
-  Timer,
   Trash2,
-  TrendingDown,
-  Undo2,
   Waves,
   Wrench,
+  X,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -47,9 +38,12 @@ import { playSfx } from '../audio/sfx';
 import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '../chart/types';
 import { chartKey, type ChartKey } from '../editor/edits';
 import { RATES, SOURCE_LABEL, type EditorController, type EditorSnapshot, type Issue, type SnapMode } from '../editor/EditorController';
-import { MAX_BPM, MIN_BPM, SNAP_NAME, SNAPS, type Snap } from '../editor/grid';
+import { MAX_BPM, MIN_BPM, SNAP_NAME, SNAPS } from '../editor/grid';
 import type { InputMode } from '../input/inputMode';
 import { NAV_EVENT, type Dir } from '../input/menuNav';
+import { keysOf } from '../input/bindings';
+import { backInput } from '../input/pads';
+import { EscHint, Hint, type Action, type useHints } from './actions';
 import { Dialog } from './Dialog';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL } from './icons';
 
@@ -266,7 +260,7 @@ export type MenuAsk = 'tempo' | 'copy-from' | 'clear' | 'revert' | 'tools' | 'ch
 interface MenuProps {
   ctrl: EditorController;
   snap: EditorSnapshot;
-  mode: InputMode;
+  hints: ReturnType<typeof useHints>;
   /** The key legend for the input in use, shown at the foot on screens too narrow for it elsewhere. */
   legend: ReactNode;
   onTest(fromStart: boolean): void;
@@ -275,326 +269,370 @@ interface MenuProps {
   onClose(): void;
 }
 
-/** Everything the editor can do, in one place a controller can reach. */
-export function EditorMenu({ ctrl, snap, mode, legend, onTest, onRecord, onAsk, onClose }: MenuProps) {
-  const touch = mode === 'touch';
+interface MenuItem {
+  id: string;
+  label: string;
+  /** What it does, said at the foot of the card while it is the one pointed at or focused. */
+  help?: string;
+  /** The command it stands for (see input/bindings): its key shows here, and works here too. */
+  cmd?: string;
+  /** The card stays open: it changes a setting, or can be pressed again. */
+  stay?: boolean;
+  disabled?: boolean;
+  kind?: 'primary' | 'danger';
+  sfx?: string;
+  run(): void;
+}
+
+/** The next of a few values, round again after the last. */
+const after = <T,>(all: readonly T[], now: T) => all[(all.indexOf(now) + 1) % all.length];
+const onOff = (on: boolean) => (on ? 'on' : 'off');
+
+/** Everything the editor can do, on one card a controller can reach. */
+export function EditorMenu({ ctrl, snap, hints, legend, onTest, onRecord, onAsk, onClose }: MenuProps) {
   const snapModes = (['grid', 'sounds', 'off'] as SnapMode[]).filter((m) => m !== 'sounds' || snap.hasSounds);
   // With nothing selected, the note the cursor is on can be changed from here (a selection has its own card).
   const here = snap.selected ? null : ctrl.cursorNote();
+  const none = snap.stats.notes === 0;
+  const [help, setHelp] = useState('Play the chart in the game from the bar the cursor is in, then come back here.');
+
+  const groups: { title: string; items: MenuItem[] }[] = [
+    {
+      title: 'Play it',
+      items: [
+        {
+          id: 'test',
+          label: 'Test play from here',
+          help: 'Play the chart in the game from the bar the cursor is in, then come back here.',
+          cmd: 'editor.test',
+          kind: 'primary',
+          sfx: 'launch',
+          disabled: none,
+          run: () => onTest(false),
+        },
+        {
+          id: 'test-start',
+          label: 'Test play from the start',
+          help: 'Play the whole chart in the game, from the top.',
+          sfx: 'launch',
+          disabled: none,
+          run: () => onTest(true),
+        },
+        {
+          id: 'record',
+          label: 'Record',
+          help: 'The song plays from a bar before the cursor. Play the lanes as you would in a song: every press becomes a note.',
+          cmd: 'editor.record',
+          sfx: 'none',
+          run: onRecord,
+        },
+      ],
+    },
+    ...(here
+      ? [
+          {
+            title: 'The note under the cursor',
+            items: [
+              {
+                id: 'release',
+                label: `Let go on time: ${onOff(here.release)}`,
+                help: here.long
+                  ? 'A hold-and-release note must also be let go on time, when it ends.'
+                  : 'Only a long note can be let go on time. Stretch it first: hold confirm on it and move up.',
+                cmd: 'editor.release',
+                stay: true,
+                disabled: !here.long,
+                run: () => ctrl.toggleRelease(),
+              },
+              {
+                id: 'phrase',
+                label: here.phrase ? 'Take out of overdrive' : 'Make it an overdrive note',
+                help: 'Mark a stretch first to make a whole phrase.',
+                cmd: 'editor.phrase',
+                stay: true,
+                run: () => ctrl.togglePhrase(),
+              },
+              { id: 'delete', label: 'Delete', cmd: 'editor.delete', sfx: 'back', run: () => ctrl.remove() },
+            ],
+          },
+        ]
+      : []),
+    {
+      title: 'Edit',
+      items: [
+        { id: 'undo', label: 'Undo', cmd: 'editor.undo', stay: true, sfx: 'none', disabled: !snap.canUndo, run: () => ctrl.undo() },
+        { id: 'redo', label: 'Redo', cmd: 'editor.redo', stay: true, sfx: 'none', disabled: !snap.canRedo, run: () => ctrl.redo() },
+        {
+          id: 'paste',
+          label: `Paste${snap.clipboard ? ` ${snap.clipboard}` : ''}`,
+          help: 'Sets the copied notes down at the cursor.',
+          cmd: 'editor.paste',
+          sfx: 'none',
+          disabled: !snap.clipboard,
+          run: () => ctrl.paste(),
+        },
+        { id: 'select-all', label: 'Select all', cmd: 'editor.selectAll', disabled: none, run: () => ctrl.selectAll() },
+        {
+          id: 'tools',
+          label: 'Tools',
+          help: snap.selected
+            ? `Snap, move, reverse, thin out or stretch the ${snap.selected} selected notes.`
+            : 'Snap every note to the grid or to the sounds of the song. Select notes first for more.',
+          disabled: none && !snap.ranged,
+          run: () => onAsk('tools'),
+        },
+      ],
+    },
+    {
+      title: 'Which chart',
+      items: [
+        {
+          id: 'part',
+          label: `Part: ${PART_LABEL[snap.part]}`,
+          help: 'Each part has its own four charts.',
+          stay: true,
+          run: () => void ctrl.setChart(after(PARTS, snap.part), snap.difficulty),
+        },
+        {
+          id: 'difficulty',
+          label: `Difficulty: ${DIFFICULTY_LABEL[snap.difficulty]}`,
+          help: `Easy, Medium and Hard have four lanes, Expert five. This one has ${lanesFor(snap.difficulty)}.`,
+          stay: true,
+          run: () => void ctrl.setChart(snap.part, after(DIFFICULTIES, snap.difficulty)),
+        },
+      ],
+    },
+    {
+      title: 'Writing',
+      items: [
+        {
+          id: 'snap',
+          label: `Notes snap to: ${{ grid: 'the grid', sounds: 'sounds', off: 'nothing' }[snap.snapMode]}`,
+          help: 'The grid: every note lands on a grid line. Sounds: on the nearest sound heard in the song, and the cursor steps from sound to sound. Nothing: exactly where you put it.',
+          cmd: 'editor.snapMode',
+          stay: true,
+          run: () => ctrl.setSnapMode(after(snapModes, snap.snapMode)),
+        },
+        {
+          id: 'grid',
+          label: `Grid: ${SNAP_NAME[snap.snap].toLowerCase()}`,
+          help: 'How finely a beat is divided: the lines notes snap to and the size of a cursor step.',
+          stay: true,
+          run: () => ctrl.setSnap(after(SNAPS, snap.snap)),
+        },
+        {
+          id: 'advance',
+          label: `After a note: ${snap.advance ? 'move on a step' : 'stay'}`,
+          help: 'Moving on takes the cursor to the next grid line after each note you set down, for writing a run quickly.',
+          stay: true,
+          run: () => ctrl.setAdvance(!snap.advance),
+        },
+        {
+          id: 'replace',
+          label: `A recording: ${snap.replace ? 'replaces notes' : 'adds notes'}`,
+          help: 'Adds its notes to what is there, or replaces the notes it plays past.',
+          stay: true,
+          run: () => ctrl.setReplace(!snap.replace),
+        },
+        {
+          id: 'quantize',
+          label: 'Snap all notes to the grid',
+          help: `Puts every note of this chart on the nearest grid line (${SNAP_NAME[snap.snap].toLowerCase()}).`,
+          disabled: none,
+          run: () => void ctrl.quantizeAll(),
+        },
+      ],
+    },
+    {
+      title: 'Listening',
+      items: [
+        {
+          id: 'speed',
+          label: `Speed: ${snap.rate}x`,
+          help: 'Slower playback for fast passages. Recording works at every speed.',
+          stay: true,
+          run: () => ctrl.setRate(after(RATES as readonly number[], snap.rate)),
+        },
+        ...(snap.sources.length > 1
+          ? [
+              {
+                id: 'source',
+                label: `Hear: ${SOURCE_LABEL[snap.source].toLowerCase()}`,
+                help: 'The whole song, or one of its separated instruments on its own.',
+                stay: true,
+                run: () => void ctrl.setSource(after(snap.sources, snap.source)),
+              },
+            ]
+          : []),
+        {
+          id: 'loop',
+          label: `Loop: ${onOff(snap.loop)}`,
+          help: 'Playback goes round the marked stretch until you stop it.',
+          cmd: 'editor.loop',
+          stay: true,
+          run: () => ctrl.setLoop(!snap.loop),
+        },
+        {
+          id: 'clicks',
+          label: `Click on every note: ${onOff(snap.clicks)}`,
+          help: 'A tick as each note passes the line, to hear whether it sits on the music.',
+          stay: true,
+          run: () => ctrl.setClicks(!snap.clicks),
+        },
+        {
+          id: 'metronome',
+          label: `Metronome: ${onOff(snap.metronome)}`,
+          help: 'A click on every beat, higher on the first beat of a bar.',
+          stay: true,
+          run: () => ctrl.setMetronome(!snap.metronome),
+        },
+      ],
+    },
+    {
+      title: 'View and tempo',
+      items: [
+        {
+          id: 'zoom-in',
+          label: 'Zoom in',
+          cmd: 'editor.zoomIn',
+          stay: true,
+          disabled: snap.zoom >= snap.zoomSteps - 1,
+          run: () => ctrl.zoomBy(1),
+        },
+        { id: 'zoom-out', label: 'Zoom out', cmd: 'editor.zoomOut', stay: true, disabled: snap.zoom <= 0, run: () => ctrl.zoomBy(-1) },
+        {
+          id: 'tempo',
+          label: 'Tempo and bars',
+          help: 'Where the beats and bar lines are: follow the song or set a tempo, tap it, move the first beat.',
+          run: () => onAsk('tempo'),
+        },
+      ],
+    },
+    {
+      title: 'This chart',
+      items: [
+        {
+          id: 'check',
+          label: snap.issues ? `Check the chart: ${snap.issues}` : 'Check the chart',
+          help: snap.issues ? 'Places worth a second look. Pick one to go there.' : 'Nothing stands out in this chart.',
+          disabled: !snap.issues,
+          run: () => onAsk('check'),
+        },
+        ...(snap.easier.length
+          ? [
+              {
+                id: 'easier',
+                label: 'Write the easier charts from this one',
+                help: `Writes ${snap.easier.map((d) => DIFFICULTY_LABEL[d]).join(', ')} as simpler versions of this chart.`,
+                disabled: none,
+                run: () => onAsk('easier'),
+              },
+            ]
+          : []),
+        ...(snap.harder
+          ? [
+              {
+                id: 'simplify',
+                label: `Simplify from ${DIFFICULTY_LABEL[snap.harder]}`,
+                help: `Replaces this chart with a simpler version of ${DIFFICULTY_LABEL[snap.harder]}.`,
+                run: () => onAsk('simplify'),
+              },
+            ]
+          : []),
+        {
+          id: 'copy-from',
+          label: 'Copy from another chart',
+          help: 'Replaces this chart with a copy of another part or difficulty.',
+          run: () => onAsk('copy-from'),
+        },
+        ...(snap.canRevert
+          ? [
+              {
+                id: 'revert',
+                label: 'Put back the game’s chart',
+                help: 'Drops your version for the chart the game wrote from the song. It asks first.',
+                kind: 'danger' as const,
+                run: () => onAsk('revert'),
+              },
+            ]
+          : []),
+        {
+          id: 'clear',
+          label: 'Clear all notes',
+          help: 'Takes every note out of this chart. It asks first.',
+          kind: 'danger',
+          disabled: none,
+          run: () => onAsk('clear'),
+        },
+      ],
+    },
+  ];
+
+  // A key shown here works here, as it does on the lanes (through its button: see actions.tsx).
+  const actions: Action[] = groups
+    .flatMap((g) => g.items)
+    .filter((i) => i.cmd)
+    .map((i) => ({
+      id: `ed-${i.id}`,
+      label: i.label,
+      icon: Wrench,
+      kbd: keysOf(i.cmd!).kbd,
+      bar: false,
+      disabled: i.disabled,
+      run: i.run,
+    }));
+
   return (
-    <Dialog title="Editor menu" onClose={onClose}>
-      {(close) => {
-        const then = (fn: () => void) => () => {
-          close();
-          fn();
-        };
-        return (
-          <div className="sheet-body editor-menu">
-            <div className="sheet-title">
-              <h2 className="display">Editor</h2>
-              <p className="sheet-artist">
-                {PART_LABEL[snap.part]} · {DIFFICULTY_LABEL[snap.difficulty]} · {snap.stats.notes.toLocaleString()}{' '}
-                {snap.stats.notes === 1 ? 'note' : 'notes'}
-              </p>
-            </div>
-            <div className="menu-section">
-              <MenuButton
-                icon={Gamepad2}
-                className="primary"
-                help="Play the chart in the game from the bar the cursor is in, then come back here."
-                data-autofocus
-                data-sfx="launch"
-                disabled={snap.stats.notes === 0}
-                onClick={then(() => onTest(false))}
-              >
-                Test play from here
-              </MenuButton>
-              <MenuButton
-                icon={Circle}
-                help="The song plays from a bar before the cursor. Play the lanes as you would in a song: every press becomes a note."
-                data-sfx="none"
-                onClick={then(onRecord)}
-              >
-                Record
-              </MenuButton>
-            </div>
-
-            {here && (
-              <section className="menu-section" aria-label="The note under the cursor">
-                <h3 className="label">The note under the cursor</h3>
-                <MenuButton
-                  icon={Hand}
-                  help={
-                    !here.long
-                      ? 'Only a long note can be a hold-and-release note. Stretch it first: hold confirm on it and move up.'
-                      : here.release
-                        ? 'It is a hold-and-release note: it must be let go when it ends. Press to make it a plain long note.'
-                        : 'Makes it a hold-and-release note: it must also be let go on time, when it ends.'
-                  }
-                  aria-pressed={here.release}
-                  disabled={!here.long}
-                  onClick={() => ctrl.toggleRelease()}
-                >
-                  {here.release ? 'Let go on time: on' : 'Let go on time: off'}
-                </MenuButton>
-                <MenuButton
-                  icon={Zap}
-                  help={
-                    here.phrase
-                      ? 'It is part of an overdrive phrase. Press to take it out.'
-                      : 'Makes it an overdrive note. Mark a stretch to make a whole phrase.'
-                  }
-                  aria-pressed={here.phrase}
-                  onClick={() => ctrl.togglePhrase()}
-                >
-                  {here.phrase ? 'Overdrive: on' : 'Overdrive: off'}
-                </MenuButton>
+    <Dialog title="Editor menu" variant="card" className="ed-menu" actions={actions} onClose={onClose}>
+      {(close) => (
+        <div className="pause-card">
+          <header className="ed-menu-head">
+            <h2 className="display">Editor menu</h2>
+            <button type="button" className="ed-menu-close" data-sfx="back" data-nav-skip aria-label="Close" onClick={close}>
+              {hints.mode === 'touch' ? (
+                <X strokeWidth={ICON_STROKE} aria-hidden />
+              ) : (
+                <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />
+              )}
+            </button>
+          </header>
+          <div className="ed-menu-groups">
+            {groups.map((g) => (
+              <section key={g.title} aria-label={g.title}>
+                <h3>{g.title}</h3>
+                {g.items.map((i) => (
+                  <button
+                    key={i.id}
+                    type="button"
+                    className={`btn ${i.kind ?? ''}`}
+                    data-action={i.cmd ? `ed-${i.id}` : undefined}
+                    data-sfx={i.sfx}
+                    data-autofocus={i.id === (none ? 'record' : 'test') ? '' : undefined}
+                    disabled={i.disabled}
+                    aria-description={i.help}
+                    onFocus={() => setHelp(i.help ?? '')}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && setHelp(i.help ?? '')}
+                    onClick={() => {
+                      if (!i.stay) close();
+                      i.run();
+                    }}
+                  >
+                    <span>{i.label}</span>
+                    {i.cmd && hints.mode !== 'pad' && <Hint kbd={keysOf(i.cmd).kbd} {...hints} />}
+                  </button>
+                ))}
               </section>
-            )}
-
-            <section className="menu-section set-list" aria-label="Chart">
-              <h3 className="label">Chart</h3>
-              <ChoiceRow
-                label="Part"
-                help="Each part has its own four charts."
-                value={snap.part}
-                options={PARTS.map((p) => ({ value: p, label: PART_LABEL[p] }))}
-                touch={touch}
-                onChange={(p) => void ctrl.setChart(p, snap.difficulty)}
-              />
-              <ChoiceRow
-                label="Difficulty"
-                help="Easy, Medium and Hard have four lanes, Expert five. Each is a chart of its own."
-                value={snap.difficulty}
-                options={DIFFICULTIES.map((d) => ({ value: d, label: `${DIFFICULTY_LABEL[d]} · ${lanesFor(d)} lanes` }))}
-                touch={touch}
-                onChange={(d) => void ctrl.setChart(snap.part, d)}
-              />
-            </section>
-
-            <section className="menu-section set-list" aria-label="Snapping">
-              <h3 className="label">Snapping</h3>
-              <ChoiceRow
-                label="Notes snap to"
-                help="The grid: every note lands on a grid line. Sounds: on the nearest sound heard in the song, and the cursor steps from sound to sound. Nothing: exactly where you put it."
-                value={snap.snapMode}
-                options={snapModes.map((m) => ({ value: m, label: SNAP_MODE_LABEL[m] }))}
-                touch={touch}
-                onChange={(m) => ctrl.setSnapMode(m)}
-              />
-              <ChoiceRow
-                label="Grid"
-                help="How finely a beat is divided: the lines notes snap to and the size of a cursor step."
-                value={snap.snap}
-                options={SNAPS.map((s) => ({ value: s, label: SNAP_NAME[s] }))}
-                touch={touch}
-                onChange={(s: Snap) => ctrl.setSnap(s)}
-              />
-              <MenuButton
-                icon={Timer}
-                help="Where the beats and bar lines are: follow the song or set a tempo, tap it, move the first beat."
-                onClick={then(() => onAsk('tempo'))}
-              >
-                Tempo and bars
-              </MenuButton>
-            </section>
-
-            <section className="menu-section set-list" aria-label="Writing">
-              <h3 className="label">Writing</h3>
-              <ChoiceRow
-                label="After a note"
-                help="Move on a step: the cursor goes to the next grid line after each note you set down, for writing a run quickly."
-                value={snap.advance}
-                options={[
-                  { value: false, label: 'Stay' },
-                  { value: true, label: 'Move on a step' },
-                ]}
-                touch={touch}
-                onChange={(v) => ctrl.setAdvance(v)}
-              />
-              <ChoiceRow
-                label="A recording"
-                help="Adds its notes to what is there, or replaces the notes it plays past."
-                value={snap.replace}
-                options={[
-                  { value: false, label: 'Adds notes' },
-                  { value: true, label: 'Replaces notes' },
-                ]}
-                touch={touch}
-                onChange={(v) => ctrl.setReplace(v)}
-              />
-            </section>
-
-            <section className="menu-section set-list" aria-label="Listening">
-              <h3 className="label">Listening</h3>
-              <ChoiceRow
-                label="Speed"
-                help="Slower playback for fast passages. Recording works at every speed."
-                value={snap.rate}
-                options={RATES.map((r) => ({ value: r as number, label: `${Math.round(r * 100)}%` })).reverse()}
-                touch={touch}
-                onChange={(r) => ctrl.setRate(r)}
-              />
-              {snap.sources.length > 1 && (
-                <ChoiceRow
-                  label="Play"
-                  help="The whole song, or one of its separated instruments on its own."
-                  value={snap.source}
-                  options={snap.sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))}
-                  touch={touch}
-                  onChange={(s) => void ctrl.setSource(s)}
-                />
-              )}
-              <ChoiceRow
-                label="Loop"
-                help="Playback goes round the marked stretch until you stop it."
-                value={snap.loop}
-                options={ON_OFF}
-                touch={touch}
-                onChange={(v) => ctrl.setLoop(v)}
-              />
-              <ChoiceRow
-                label="Click on every note"
-                help="A tick as each note passes the line, to hear whether it sits on the music."
-                value={snap.clicks}
-                options={ON_OFF}
-                touch={touch}
-                onChange={(v) => ctrl.setClicks(v)}
-              />
-              <ChoiceRow
-                label="Metronome"
-                help="A click on every beat, higher on the first beat of a bar."
-                value={snap.metronome}
-                options={ON_OFF}
-                touch={touch}
-                onChange={(v) => ctrl.setMetronome(v)}
-              />
-              <StepRow
-                label="Zoom"
-                help="How much of the song the lanes show."
-                text={`${snap.zoom + 1} of ${snap.zoomSteps}`}
-                index={snap.zoom}
-                count={snap.zoomSteps}
-                atMin={snap.zoom <= 0}
-                atMax={snap.zoom >= snap.zoomSteps - 1}
-                touch={touch}
-                onStep={(d) => ctrl.zoomBy(d)}
-              />
-            </section>
-
-            <section className="menu-section" aria-label="Edit">
-              <h3 className="label">Edit</h3>
-              <div className="menu-grid">
-                <MenuButton icon={Undo2} data-sfx="none" disabled={!snap.canUndo} onClick={() => ctrl.undo()}>
-                  Undo
-                </MenuButton>
-                <MenuButton icon={Redo2} data-sfx="none" disabled={!snap.canRedo} onClick={() => ctrl.redo()}>
-                  Redo
-                </MenuButton>
-                <MenuButton icon={ClipboardPaste} data-sfx="none" disabled={!snap.clipboard} onClick={then(() => ctrl.paste())}>
-                  Paste{snap.clipboard ? ` ${snap.clipboard}` : ''}
-                </MenuButton>
-                <MenuButton icon={SquareDashedMousePointer} disabled={!snap.stats.notes} onClick={then(() => ctrl.selectAll())}>
-                  Select all
-                </MenuButton>
-              </div>
-              <MenuButton
-                icon={Wrench}
-                help={
-                  snap.selected
-                    ? `Snap, move, reverse, thin out or stretch the ${snap.selected} selected notes.`
-                    : 'Snap every note to the grid or to the sounds of the song. Select notes first for more.'
-                }
-                disabled={!snap.stats.notes && !snap.ranged}
-                onClick={then(() => onAsk('tools'))}
-              >
-                Tools
-              </MenuButton>
-            </section>
-
-            <section className="menu-section" aria-label="This chart">
-              <h3 className="label">This chart</h3>
-              <MenuButton
-                icon={ListChecks}
-                help={
-                  snap.issues
-                    ? `${snap.issues} ${snap.issues === 1 ? 'place' : 'places'} worth a second look. Pick one to go there.`
-                    : 'Nothing stands out in this chart.'
-                }
-                disabled={!snap.issues}
-                onClick={then(() => onAsk('check'))}
-              >
-                Check the chart
-              </MenuButton>
-              <MenuButton
-                icon={Play}
-                help="Play the whole chart in the game, from the top."
-                data-sfx="launch"
-                disabled={snap.stats.notes === 0}
-                onClick={then(() => onTest(true))}
-              >
-                Test play from the start
-              </MenuButton>
-              {snap.easier.length > 0 && (
-                <MenuButton
-                  icon={TrendingDown}
-                  help={`Writes ${snap.easier.map((d) => DIFFICULTY_LABEL[d]).join(', ')} as simpler versions of this chart.`}
-                  disabled={snap.stats.notes === 0}
-                  onClick={then(() => onAsk('easier'))}
-                >
-                  Write the easier charts from this one
-                </MenuButton>
-              )}
-              {snap.harder && (
-                <MenuButton
-                  icon={TrendingDown}
-                  help={`Replaces this chart with a simpler version of ${DIFFICULTY_LABEL[snap.harder]}.`}
-                  onClick={then(() => onAsk('simplify'))}
-                >
-                  Simplify from {DIFFICULTY_LABEL[snap.harder]}
-                </MenuButton>
-              )}
-              <MenuButton
-                icon={CopyPlus}
-                help="Replaces this chart with a copy of another part or difficulty."
-                onClick={then(() => onAsk('copy-from'))}
-              >
-                Copy from another chart
-              </MenuButton>
-              {snap.canRevert && (
-                <MenuButton
-                  icon={RotateCcw}
-                  help="Drops your version for the chart the game wrote from the song."
-                  onClick={then(() => onAsk('revert'))}
-                >
-                  Put back the game’s chart
-                </MenuButton>
-              )}
-              <MenuButton
-                icon={Grid3x3}
-                help={`Puts every note of this chart on the nearest grid line (${SNAP_NAME[snap.snap].toLowerCase()}).`}
-                disabled={snap.stats.notes === 0}
-                onClick={then(() => void ctrl.quantizeAll())}
-              >
-                Quantize all notes
-              </MenuButton>
-              <MenuButton
-                icon={Eraser}
-                help="Takes every note out of this chart. It asks first."
-                disabled={snap.stats.notes === 0}
-                onClick={then(() => onAsk('clear'))}
-              >
-                Clear all notes
-              </MenuButton>
-            </section>
-
-            <section className="menu-section menu-legend" aria-label="Controls">
-              <h3 className="label">Controls</h3>
-              {legend}
-            </section>
+            ))}
           </div>
-        );
-      }}
+          <p className="ed-menu-help" aria-hidden>
+            {help}
+          </p>
+          <section className="menu-legend" aria-label="Controls">
+            <h3>Controls</h3>
+            {legend}
+          </section>
+        </div>
+      )}
     </Dialog>
   );
 }
@@ -879,6 +917,7 @@ export function SelectionCard({
           </button>
           <button type="button" className="btn quiet wide" data-sfx="back" onClick={close}>
             Go back
+            <EscHint />
           </button>
         </div>
       )}
@@ -959,6 +998,7 @@ export function ToolsCard({ ctrl, snap, onClose }: { ctrl: EditorController; sna
           </MenuButton>
           <button type="button" className="btn quiet wide" data-sfx="back" onClick={close}>
             Done
+            <EscHint />
           </button>
         </div>
       )}
@@ -1002,6 +1042,7 @@ export function CheckCard({
           {issues.length > shown.length && <p className="hint">And {issues.length - shown.length} more further on.</p>}
           <button type="button" className="btn quiet wide" data-autofocus={issues.length ? undefined : ''} data-sfx="back" onClick={close}>
             Go back
+            <EscHint />
           </button>
         </div>
       )}
@@ -1080,6 +1121,7 @@ export function CopyFromCard({ ctrl, snap, onClose }: { ctrl: EditorController; 
           </table>
           <button type="button" className="btn quiet wide" data-sfx="back" onClick={close}>
             Go back
+            <EscHint />
           </button>
         </div>
       )}
@@ -1110,6 +1152,7 @@ export function AskCard({
           <p className="hint">{hint}</p>
           <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
             Go back
+            <EscHint />
           </button>
           <button type="button" className="btn primary wide" onClick={() => (close(), onYes())}>
             {yes}

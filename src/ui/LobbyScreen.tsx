@@ -1,9 +1,9 @@
-import { ArrowLeft, Gauge, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Gauge, Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { analysisManager } from '../analysis/manager';
 import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '../chart/types';
 import type { Settings } from '../game/settings';
-import { formatTime, partAmong, partFor, songParts, type Pick, type ThinParts } from '../game/setlist';
+import { partAmong, partFor, songParts, type Pick, type ThinParts } from '../game/setlist';
 import { PadGlyph } from '../input/glyphs';
 import { TAB_EVENT } from '../input/menuNav';
 import { confirmInput } from '../input/pads';
@@ -11,10 +11,10 @@ import { playSfx } from '../audio/sfx';
 import { menuPulse } from '../input/rumble';
 import type { BestScore, SongMeta } from '../storage/db';
 import { Hint, useActions, useHints } from './actions';
-import { Cover } from './Cover';
 import { HoldButton } from './HoldButton';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
+import { DIFFICULTY_LABEL, PART_ICON, PART_LABEL } from './icons';
 import { Figure, Grooves, Hex } from './MatchArt';
+import { PageHead } from './PageHead';
 import { useLean } from './useLean';
 import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
@@ -30,6 +30,7 @@ interface Props {
   onPick(pick: Pick): void;
   onStart(): void;
   onBack(): void;
+  onSettings(): void;
 }
 
 /** Per song, its notes on each part at the chosen difficulty, as they are counted. */
@@ -38,8 +39,8 @@ type Counts = Record<string, Partial<Record<Part, number>> | undefined>;
 /** What a song has almost none of, in a sentence. */
 const PART_STUFF: Record<Part, string> = { vocals: 'vocals', lead: 'lead instrument', bass: 'bass', drums: 'drums' };
 
-/** Ready up: the set in order, the part and difficulty to play it on, and the button that starts it. */
-export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onStart, onBack }: Props) {
+/** Ready up: who to play, how hard, and the button that starts the set. */
+export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onStart, onBack, onSettings }: Props) {
   const hints = useHints(settings);
   const [counts, setCounts] = useState<Counts>({});
   // The parts each song has: those it does not hardly have, less any without a note at this
@@ -104,7 +105,7 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
   };
 
   useActions([
-    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: onBack },
+    { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack },
     { id: 'part-next', label: 'Next part', icon: PART_ICON[part], ...keysOf('lobby.part'), bar: false, run: nextPart },
     { id: 'difficulty-next', label: 'Next difficulty', icon: Gauge, ...keysOf('lobby.difficulty'), bar: false, run: nextDifficulty },
     ...PARTS.map((p, i) => ({
@@ -115,6 +116,7 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
       bar: false,
       run: () => open.includes(p) && onPick({ ...pick, part: p }),
     })),
+    { id: 'settings', label: 'Settings', icon: SettingsIcon, ...keysOf('lobby.settings'), run: onSettings },
   ]);
 
   const pad = hints.mode === 'pad';
@@ -133,63 +135,29 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
     return mine.length ? Math.max(...mine.map((b) => b.accuracy)) : undefined;
   };
   const playable = songs.filter((s) => (notesOf(s) ?? 0) > 0).length;
-  const total = formatTime(songs.reduce((t, s) => t + s.duration, 0));
-  const best = (s: SongMeta) => scores.find((b) => b.songId === s.id && b.part === partOf(s) && b.difficulty === pick.difficulty);
-
   return (
     <div className="page lobby">
-      <header className="page-head">
-        <h1 className="page-title">Ready up</h1>
-        <p className="head-count">
-          {songs.length} {songs.length === 1 ? 'song' : 'songs'}
-          {total && ` · ${total}`}
-        </p>
-      </header>
-      <div className="lobby-body">
-        <ol className="set-cards set-strip" aria-label="Setlist">
+      <PageHead title="Who are you playing?" hints={hints} onBack={onBack}>
+        <ol className="lobby-songs" aria-label="Setlist">
           {songs.map((s, i) => {
-            const n = notesOf(s);
-            const b = best(s);
+            const skipped = notesOf(s) === 0;
             return (
-              <li key={s.id} className={`set-card ${n === 0 ? 'skipped' : ''}`} style={{ ['--i' as string]: i }}>
-                <span className="slot-num" aria-hidden>
+              <li
+                key={s.id}
+                className={skipped ? 'skipped' : ''}
+                title={skipped ? 'No notes found. This song will be skipped.' : undefined}
+              >
+                <span className="num-tag" aria-hidden>
                   {i + 1}
                 </span>
-                <Cover blob={s.cover} title={s.title} />
-                <span className="song-text">
-                  <span className="song-title">{s.title}</span>
-                  <span className="song-artist">
-                    {s.artist}
-                    {s.duration > 0 && ` · ${formatTime(s.duration)}`}
-                  </span>
-                  <span className="set-notes">
-                    {n === undefined ? (
-                      'Counting notes…'
-                    ) : n === 0 ? (
-                      <span className="warn">
-                        <TriangleAlert strokeWidth={ICON_STROKE} aria-hidden />
-                        No notes found. This song will be skipped.
-                      </span>
-                    ) : (
-                      `${n.toLocaleString()} notes`
-                    )}
-                  </span>
-                </span>
-                <span className="set-best">
-                  {b ? (
-                    <>
-                      <Stars n={b.stars} />
-                      <span className="num">{b.score.toLocaleString()}</span>
-                    </>
-                  ) : (
-                    <span className="dim">Not played</span>
-                  )}
-                </span>
+                <span className="lobby-song">{s.title}</span>
+                {skipped && <span className="lobby-skip">skipped, no notes</span>}
               </li>
             );
           })}
         </ol>
-
+      </PageHead>
+      <div className="lobby-body">
         <section className="ready-panel" data-nav-group="ready" aria-label="Part and difficulty">
           <h2 className="sr-only" id="part-label">
             Part
@@ -227,8 +195,11 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
                       <span className="tile-title">{PART_LABEL[p]}</span>
                       <span className="tile-cap">{off ? why : known ? `${notesOn(p).toLocaleString()} notes` : 'Counting notes…'}</span>
                     </span>
-                    {!off && bestOn(p) !== undefined && (
-                      <Hex value={bestOn(p)} label={`Best accuracy ${Math.round(bestOn(p)! * 100)} percent`} />
+                    {!off && (
+                      <Hex
+                        value={bestOn(p)}
+                        label={bestOn(p) === undefined ? 'Not played yet' : `Best accuracy ${Math.round(bestOn(p)! * 100)} percent`}
+                      />
                     )}
                     {!off && <Hint kbd={keysOf(`lobby.part${i + 1}`).kbd} mode={pad ? 'touch' : hints.mode} style={hints.style} />}
                   </button>
@@ -247,7 +218,6 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
                   <PadGlyph input={keysOf('lobby.difficulty').pad ?? 'b2'} style={hints.style} />
                 </span>
               )}
-              {!pad && <Hint kbd={keysOf('menus.tabPrev').kbd} {...hints} />}
               <div className="diff-row slide" ref={diffRow} role="radiogroup" aria-labelledby="diff-label">
                 <span className="sel" aria-hidden />
                 {DIFFICULTIES.map((d: Difficulty) => {
@@ -262,29 +232,19 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, onSta
                       aria-checked={on}
                       onClick={() => onPick({ ...pick, difficulty: d })}
                     >
-                      <Pips difficulty={d} />
                       <span>{DIFFICULTY_LABEL[d]}</span>
                       <span className="diff-lanes">{lanesFor(d)} lanes</span>
                     </button>
                   );
                 })}
               </div>
-              {!pad && <Hint kbd={keysOf('menus.tabNext').kbd} {...hints} />}
             </div>
 
             <HoldButton
-              label={(PART_LABEL[part] as Part | string) + ' · ' + DIFFICULTY_LABEL[pick.difficulty]}
-              hint={
-                !known
-                  ? 'Getting the charts ready…'
-                  : playable === 0
-                    ? 'No notes on this part. Pick another one.'
-                    : hints.mode === 'keyboard'
-                      ? 'Hold Enter to start'
-                      : 'Hold to start'
-              }
+              label={`${PART_LABEL[part]}, ${DIFFICULTY_LABEL[pick.difficulty]}`}
+              hint={!known ? 'Getting the charts ready…' : playable === 0 ? 'No notes on this part. Pick another one.' : 'Hold to start'}
               disabled={!known || playable === 0}
-              glyph={pad ? <PadGlyph input={confirmInput(hints.style)} style={hints.style} /> : undefined}
+              glyph={pad ? <PadGlyph input={confirmInput(hints.style)} style={hints.style} /> : <Hint kbd="Enter" {...hints} />}
               glyphStyle={hints.style}
               onComplete={onStart}
             />

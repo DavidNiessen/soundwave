@@ -42,11 +42,18 @@ export function bootDone() {
       const landed = `translate(${dx}px, ${dy}px) scale(${scale})`;
       word.classList.add('flying');
       // It stays where it lands until the loading screen goes, over the wordmark that has shown under it.
-      word.animate([{ transform: 'none' }, { transform: landed }], {
-        duration: 680,
-        easing: 'cubic-bezier(0.65, 0, 0.25, 1)',
-        fill: 'forwards',
-      });
+      word.animate(
+        [
+          { transform: 'none', color: '#0b0a0f' },
+          // The menu's own is white, on a dark ground.
+          { transform: landed, color: '#fff' },
+        ],
+        {
+          duration: 680,
+          easing: 'cubic-bezier(0.65, 0, 0.25, 1)',
+          fill: 'forwards',
+        },
+      );
       // Once the wordmark under it is in full, it gives way, so the glow of the two is never cut off.
       word.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 720, duration: 150, fill: 'forwards' });
     }

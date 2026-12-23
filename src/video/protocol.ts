@@ -10,7 +10,8 @@ import type { SongSamples, VideoPlan } from '../game/videoRender';
 export interface VideoJob {
   id: string;
   title: string;
-  artist: string;
+  /** The song's artwork, for the HUD. */
+  cover?: Blob;
   chart: Chart;
   inputs: ReplayInputs;
   /** The song's samples (copies, handed over to the worker). */

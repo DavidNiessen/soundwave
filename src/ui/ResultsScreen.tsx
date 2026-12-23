@@ -1,20 +1,20 @@
-import { ArrowRight, Flag, Home, Repeat } from 'lucide-react';
+import { ArrowRight, Film, Flag, Home, ListMusic, Repeat } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { playSfx } from '../audio/sfx';
 import { PARTS, type Part } from '../chart/types';
 import type { Results } from '../game/GameSession';
 import type { Settings } from '../game/settings';
-import { PadGlyph } from '../input/glyphs';
 import { menuPulse } from '../input/rumble';
 import type { SongMeta } from '../storage/db';
 import { Hint, useActions, useHints } from './actions';
-import { Cover } from './Cover';
 import { shownStars, isGold } from '../game/scoring';
 import { Figure, SceneGround, SongCard } from './MatchArt';
-import { ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
+import { formatTime } from '../game/setlist';
+import { confirmInput } from '../input/pads';
+import { PART_ICON, PART_LABEL, Stars } from './icons';
+import { Seg } from './Seg';
 import { keysOf } from '../input/bindings';
 import { useStageCovered } from './useStageCovered';
-import { useSlide } from './useSlide';
 
 /** One song of a set once it has been played (or skipped). */
 export interface SetResult {
@@ -52,6 +52,7 @@ function useCountUp(target: number, ms = 1300, delay = 0) {
 
 interface Props {
   song: SongMeta;
+  /** "Lead, Expert". */
   subtitle: string;
   results: Results;
   /** The part it was played on: that band member stands beside the score. */
@@ -62,6 +63,8 @@ interface Props {
   total: number;
   /** The song that follows, if any. */
   next?: SongMeta;
+  /** Its best accuracy so far (undefined: not played yet). */
+  nextBest?: number;
   /** The part the next song is played on, the parts it has, and changing it (between songs of a set). */
   nextPart?: Part;
   nextParts?: Part[];
@@ -82,6 +85,7 @@ export function ResultsScreen({
   position,
   total,
   next,
+  nextBest,
   nextPart,
   nextParts,
   onNextPart,
@@ -133,11 +137,11 @@ export function ResultsScreen({
     menuPulse('tab-right');
     onNextPart!(nextParts![(nextParts!.indexOf(nextPart!) + 1) % nextParts!.length]);
   };
-  const partRow = useSlide<HTMLDivElement>(nextPart ?? '');
+  const nextLabel = last ? (total > 1 ? 'Set summary' : 'Done') : 'Next song';
   useActions([
     ...(choosing
       ? [
-          { id: 'next-part', label: 'Next part', icon: PART_ICON[nextPart!], ...keysOf('results.part'), bar: false, run: cyclePart },
+          { id: 'next-part', label: 'Next part', icon: PART_ICON[nextPart!], ...keysOf('results.part'), run: cyclePart },
           ...PARTS.map((p, i) => ({
             id: `next-part-${p}`,
             label: PART_LABEL[p],
@@ -149,13 +153,14 @@ export function ResultsScreen({
         ]
       : []),
     ...(last ? [] : [{ id: 'end', label: 'End the set', icon: Flag, kbd: 'Escape', sfx: 'back', run: onEnd }]),
-    { id: 'retry', label: 'Play again', icon: Repeat, ...keysOf('results.retry'), sfx: 'launch', run: onRetry },
+    { id: 'retry', label: 'Play again', icon: Repeat, ...keysOf('results.retry'), sfx: 'launch', bar: false, run: onRetry },
     {
       id: 'next',
-      label: last ? (total > 1 ? 'Set summary' : 'Done') : 'Next song',
+      label: nextLabel,
       icon: last && total === 1 ? Home : ArrowRight,
       kbd: 'Enter',
       primary: true,
+      bar: false,
       sfx: last ? undefined : 'launch',
       run: onNext,
     },
@@ -166,145 +171,123 @@ export function ResultsScreen({
       <SceneGround song={song} />
       <div className="page results" data-skipped={skipped || undefined} onPointerDown={skip}>
         <Figure who={part} className="results-figure" />
+        <header className="results-head">
+          <span className="wordmark">Soundwave</span>
+          {total > 1 && (
+            <span className="dark-tag">
+              Song {position} of {total}
+            </span>
+          )}
+        </header>
         <div className="results-body">
           <section className="results-main" aria-label="Result">
-            <div className="results-song">
-              <Cover blob={song.cover} title={song.title} />
-              <div>
-                <h1 className="display results-title">{song.title}</h1>
-                <p className="results-sub">
-                  {subtitle}
-                  {total > 1 && ` · song ${position} of ${total}`}
-                </p>
-              </div>
-            </div>
-            <Stars n={r.stars} className="results-stars" />
+            <p className="run-tag">
+              {subtitle}
+              {newBest && <b>New best</b>}
+              {isGold(r.stars) && <b className="gold">Gold stars</b>}
+              {r.fullCombo && <b className="gold">Full combo</b>}
+            </p>
+            <h1 className="results-title">{song.title}</h1>
+            <p className="results-artist">{song.artist}</p>
             <div className="results-score num" role="img" aria-label={`Score ${r.score.toLocaleString()}`}>
               {score.value.toLocaleString()}
             </div>
-            <div className="results-tags">
-              {newBest && <span className="tag hot">New best</span>}
-              {isGold(r.stars) && <span className="tag gold">Gold stars</span>}
-              {r.fullCombo && <span className="tag gold">Full combo</span>}
-              {!newBest && best !== undefined && <span className="tag">Best {best.toLocaleString()}</span>}
+            <div className="results-line">
+              <Stars n={r.stars} className="results-stars" />
+              {best !== undefined && (
+                <span>{newBest ? `${(r.score - best).toLocaleString()} more than before` : `Your best is ${best.toLocaleString()}`}</span>
+              )}
             </div>
           </section>
 
-          <section className="results-side" aria-label="Details">
-            <dl className="results-stats">
-              <div>
-                <dt>Accuracy</dt>
-                <dd>{Math.round(r.accuracy * 100)}%</dd>
+          <dl className="results-stats" aria-label="Details">
+            {(
+              [
+                ['Accuracy', `${Math.round(r.accuracy * 100)}%`],
+                ['Longest streak', r.bestStreak],
+                ['Perfect', r.counts.perfect],
+                ['Great', r.counts.great],
+                ['Good', r.counts.good],
+                ['Missed', r.counts.miss],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
               </div>
-              <div>
-                <dt>Best streak</dt>
-                <dd>{r.bestStreak}</dd>
-              </div>
-              <div>
-                <dt>Perfect</dt>
-                <dd>{r.counts.perfect}</dd>
-              </div>
-              <div>
-                <dt>Great</dt>
-                <dd>{r.counts.great}</dd>
-              </div>
-              <div>
-                <dt>Good</dt>
-                <dd>{r.counts.good}</dd>
-              </div>
-              <div className="miss">
-                <dt>Miss</dt>
-                <dd>{r.counts.miss}</dd>
-              </div>
-              <div>
-                <dt>Overdrives</dt>
-                <dd>{r.overdriveActivations}</dd>
-              </div>
-              {r.releases.total > 0 && (
-                <div>
-                  <dt>Releases</dt>
-                  <dd>
-                    {r.releases.hit}/{r.releases.total}
-                  </dd>
+            ))}
+          </dl>
+
+          <div className="results-foot">
+            {next && <SongCard song={next} accuracy={nextBest} />}
+            <div className="results-next">
+              {choosing && (
+                // Out of controller navigation: Square (or P, or 1 to 4) changes it, so the buttons
+                // never hold the focus that confirm and the action bar need.
+                <div data-nav-skip>
+                  <p className="results-ask">Next up: {next.title}. Your part:</p>
+                  <Seg
+                    label="Part for the next song"
+                    value={nextPart!}
+                    options={PARTS.map((p) => ({
+                      value: p,
+                      label: PART_LABEL[p],
+                      disabled: !nextParts!.includes(p),
+                      title: nextParts!.includes(p) ? undefined : `This song has almost no ${PART_LABEL[p].toLowerCase()}`,
+                    }))}
+                    onPick={(p) => onNextPart!(p)}
+                  />
                 </div>
               )}
-              <div>
-                <dt>Notes</dt>
-                <dd>{r.totalNotes}</dd>
-              </div>
-            </dl>
-            {next && (
-              <div className="next-up">
-                <span className="label">Next up</span>
-                <SongCard song={next} accuracy={null} />
-                <span className="song-text">
-                  <span className="song-title">{next.title}</span>
-                  <span className="song-artist">{next.artist}</span>
-                </span>
-                {choosing && (
-                  // Out of controller navigation: Square (or P, or 1 to 4) changes it, so the buttons
-                  // never hold the focus that confirm and the action bar need.
-                  <div className="next-part" data-nav-skip>
-                    <span className="label" id="next-part-label">
-                      Part
-                    </span>
-                    {/* On a controller the button that steps through the row sits to its left. */}
-                    <div className="pick-line">
-                      {hints.mode === 'pad' && (
-                        <span className="pick-hint" aria-hidden>
-                          <PadGlyph input={keysOf('results.part').pad ?? 'b2'} style={hints.style} />
-                        </span>
-                      )}
-                      <div className="part-row slide" ref={partRow} role="radiogroup" aria-labelledby="next-part-label">
-                        <span className="sel" aria-hidden />
-                        {PARTS.map((p, i) => {
-                          const Icon = PART_ICON[p];
-                          const on = nextPart === p;
-                          const off = !nextParts!.includes(p);
-                          return (
-                            <button
-                              key={p}
-                              type="button"
-                              className={`choice part ${on ? 'on' : ''}`}
-                              data-on={on}
-                              data-action={`next-part-${p}`}
-                              tabIndex={-1}
-                              role="radio"
-                              aria-checked={on}
-                              disabled={off}
-                              title={off ? `This song has almost no ${PART_LABEL[p].toLowerCase()}` : undefined}
-                              onClick={() => onNextPart!(p)}
-                            >
-                              <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                              <span>{PART_LABEL[p]}</span>
-                              {!off && hints.mode !== 'pad' && (
-                                <Hint kbd={keysOf(`results.part${i + 1}`).kbd} mode={hints.mode} style={hints.style} />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
+              <BigButtons
+                hints={hints}
+                go={{ id: 'next', label: nextLabel, sfx: last ? undefined : 'launch', run: onNext }}
+                again={{ id: 'retry', label: 'Play again', sfx: 'launch', run: onRetry }}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </>
   );
 }
 
+interface BigButton {
+  id: string;
+  label: string;
+  sfx?: string;
+  run(): void;
+}
+
+/** What comes next, where the focus starts, and doing it again. */
+function BigButtons({ hints, go, again }: { hints: ReturnType<typeof useHints>; go: BigButton; again: BigButton }) {
+  return (
+    <div className="results-buttons">
+      <button type="button" className="btn big primary" data-action={go.id} data-sfx={go.sfx} data-autofocus onClick={go.run}>
+        {go.label}
+        <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />
+      </button>
+      <button type="button" className="btn big dark" data-action={again.id} data-sfx={again.sfx} onClick={again.run}>
+        {again.label}
+        <Hint {...keysOf('results.retry')} {...hints} />
+      </button>
+    </div>
+  );
+}
+
 interface SummaryProps {
   set: SetResult[];
-  subtitle: string;
+  settings: Settings;
   onAgain(): void;
+  /** Picks the songs of the next set. */
+  onLibrary(): void;
+  onReplays(): void;
   onDone(): void;
 }
 
-/** The whole set at the end: every song's stars and score, and the totals. */
-export function SummaryScreen({ set, subtitle, onAgain, onDone }: SummaryProps) {
+/** The whole set at the end: the total, every song's card with how it went, and what to do next. */
+export function SummaryScreen({ set, settings, onAgain, onLibrary, onReplays, onDone }: SummaryProps) {
+  const hints = useHints(settings);
   const played = set.filter((s) => s.results);
   const totalScore = played.reduce((t, s) => t + s.results!.score, 0);
   const stars = played.reduce((t, s) => t + shownStars(s.results!.stars), 0);
@@ -312,9 +295,14 @@ export function SummaryScreen({ set, subtitle, onAgain, onDone }: SummaryProps) 
   useStageCovered();
   const score = useCountUp(totalScore, 1400, 300);
 
+  const seconds = played.reduce((t, s) => t + s.song.duration, 0);
+  const bests = played.filter((s) => s.results!.score > 0 && (s.best === undefined || s.results!.score > s.best)).length;
+
   useActions([
-    { id: 'again', label: 'Play the set again', icon: Repeat, ...keysOf('results.retry'), sfx: 'launch', run: onAgain },
-    { id: 'done', label: 'Done', icon: Home, kbd: 'Enter', primary: true, run: onDone },
+    { id: 'library', label: 'Pick new songs', icon: ListMusic, kbd: 'Enter', primary: true, bar: false, run: onLibrary },
+    { id: 'again', label: 'Play the set again', icon: Repeat, ...keysOf('results.retry'), sfx: 'launch', bar: false, run: onAgain },
+    { id: 'replays', label: 'Watch the replays', icon: Film, ...keysOf('results.replays'), run: onReplays },
+    { id: 'done', label: 'Main menu', icon: Home, kbd: 'Escape', sfx: 'back', run: onDone },
   ]);
 
   return (
@@ -322,34 +310,32 @@ export function SummaryScreen({ set, subtitle, onAgain, onDone }: SummaryProps) 
       <SceneGround />
       <div className="page results summary" data-skipped={score.done || undefined} onPointerDown={score.finish}>
         <Figure who="band" className="results-figure" />
-        <div className="summary-body">
-          <header className="summary-head">
-            <h1 className="display">Set complete</h1>
-            <p className="results-sub">{subtitle}</p>
-          </header>
-          <div className="summary-total">
+        <header className="results-head">
+          <span className="wordmark">Soundwave</span>
+          <span className="dark-tag">
+            {played.length} {played.length === 1 ? 'song' : 'songs'}, {formatTime(seconds)} played
+          </span>
+        </header>
+        <div className="results-body">
+          <section className="results-main" aria-label="The set">
+            <h1 className="results-title">Set complete</h1>
             <div className="results-score num" role="img" aria-label={`Total score ${totalScore.toLocaleString()}`}>
               {score.value.toLocaleString()}
             </div>
-            <p className="summary-stars">
-              <span className="num">{stars}</span> of {set.length * 5} stars
-            </p>
-          </div>
+            <div className="results-line">
+              <Stars n={played.length ? Math.round(stars / set.length) : 0} className="results-stars" />
+              <span>
+                {stars} of {set.length * 5} stars{bests > 0 && `, ${bests} new ${bests === 1 ? 'best' : 'bests'}`}
+              </span>
+            </div>
+          </section>
           <ol className="summary-list">
             {set.map((s, i) => {
               const newBest = s.results && s.results.score > 0 && (s.best === undefined || s.results.score > s.best);
               return (
                 <li key={s.song.id} className={`summary-song ${s.results ? '' : 'skipped'}`} style={{ ['--i' as string]: i }}>
                   <SongCard song={s.song} accuracy={s.results?.accuracy ?? null}>
-                    <span className="song-card-by">{s.song.artist}</span>
-                    {s.results ? (
-                      <>
-                        <Stars n={s.results.stars} />
-                        <span className="num">{s.results.score.toLocaleString()}</span>
-                      </>
-                    ) : (
-                      <span className="summary-skip">Skipped</span>
-                    )}
+                    <span className="song-card-by">{s.results ? s.results.score.toLocaleString() : 'Skipped'}</span>
                   </SongCard>
                   {(newBest || s.results?.fullCombo) && (
                     <span className="summary-tags">
@@ -361,6 +347,11 @@ export function SummaryScreen({ set, subtitle, onAgain, onDone }: SummaryProps) 
               );
             })}
           </ol>
+          <BigButtons
+            hints={hints}
+            go={{ id: 'library', label: 'Pick new songs', run: onLibrary }}
+            again={{ id: 'again', label: 'Play the set again', sfx: 'launch', run: onAgain }}
+          />
         </div>
       </div>
     </>

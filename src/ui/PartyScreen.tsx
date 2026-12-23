@@ -12,39 +12,31 @@
 import {
   ArrowLeft,
   Check,
-  CloudDownload,
-  CloudUpload,
   Copy,
   Crosshair,
   Disc3,
   Pause,
   Scissors,
   Crown,
-  Download,
-  Link as LinkIcon,
   LoaderCircle,
-  ShieldCheck,
-  UserRound,
   Gauge,
   ListMusic,
   Lock,
   LockOpen,
-  LogIn,
   LogOut,
   MessageCircle,
   Megaphone,
-  RefreshCw,
   SkipForward,
   Swords,
   Trophy,
   Undo2,
   UserMinus,
-  UserPlus,
   Users,
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { analysisManager } from '../analysis/manager';
 import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
 import type { Results } from '../game/GameSession';
 import { isCalibrated, type Settings } from '../game/settings';
@@ -70,19 +62,23 @@ import {
   type SongResults,
 } from '../net/protocol';
 import type { SongMeta } from '../storage/db';
-import { Hint, keyName, useActions, useHints, type Action } from './actions';
+import { EnterHint, EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Calibration } from './Calibration';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
+import { IdentityDialog } from './IdentityDialog';
+import { notify } from './notify';
 import { playShowdownSfx } from '../audio/showdownSfx';
 import { HoldButton } from './HoldButton';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Pips, Stars } from './icons';
-import { Figure, Grooves, SceneGround } from './MatchArt';
-import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
+import ringPicture from './band/ring.webp';
+import { Grooves, SceneGround } from './MatchArt';
+import { PageBack, PageHead } from './PageHead';
+import { PartyNews, PlayerFigure, Podium, Seat, useSeats, type Place } from './PartyArt';
+import { Seg } from './Seg';
 import { copyLink } from './ServerAdmin';
-import { useSlide } from './useSlide';
 import { useStageCovered } from './useStageCovered';
-import { KnownServers, takeWayIn, WayInField, WayPoster, WaySteps } from './WayIn';
+import { dropDraft, KnownServers, readDraft, takeWayIn, WayFields, WayInField, WayScene } from './WayIn';
 
 interface Props {
   /** The player's library, by song id. */
@@ -172,12 +168,11 @@ const backAction = (run: () => void): Action => ({ id: 'back', label: 'Back', ic
 export function PartyScreen(props: Props) {
   const s = useOnline();
   const { settings, onBack } = props;
+  const hints = useHints(settings);
   // A stored sign-in connects by itself; until it has, the screen says so.
   useEffect(() => online.resume(), []);
 
   const party = s.account ? s.party : null;
-  let title = 'Play together';
-  let sub: string = s.info?.name ?? 'On a Soundwave server';
   let body: React.ReactNode;
   /** On the way in the poster carries the title. */
   const wayIn = s.status === 'off' || s.status === 'signed-out' || !s.account;
@@ -190,9 +185,6 @@ export function PartyScreen(props: Props) {
       );
   } else if (!party) body = <NoParty onLeft={props.onLeft} />;
   else {
-    title = party.mode ? MODES[party.mode].label : 'Your party';
-    const n = party.members.length;
-    sub = `Party ${party.code} · ${n} ${n === 1 ? 'player' : 'players'}${s.info ? ` · ${s.info.name}` : ''}`;
     body = <InParty {...props} s={s} party={party} />;
   }
 
@@ -215,29 +207,39 @@ export function PartyScreen(props: Props) {
   const podium = party?.phase === 'results' && party.members.some((m) => m.id === s.account?.id);
   if (podium) return <PodiumPage song={props.library.get(party.set[party.songIndex]?.id) ?? party.set[party.songIndex]}>{body}</PodiumPage>;
 
+  const problem = s.error && (
+    <p className="party-error" role="alert">
+      {s.error}
+      <button type="button" className="btn small" onClick={() => online.clearError()}>
+        OK
+      </button>
+    </p>
+  );
+  // In a party each of its screens has a head of its own, with the way back and what the host can change.
+  if (party)
+    return (
+      <div className={`page party in-party ${party.showdown ? 'ringside' : ''}`}>
+        {s.status === 'reconnecting' && (
+          <p className="party-error" role="status">
+            <WifiOff strokeWidth={ICON_STROKE} aria-hidden />
+            Connection lost, trying again…
+          </p>
+        )}
+        {problem}
+        {body}
+      </div>
+    );
   return (
-    <div className={`page party ${wayIn ? 'way-page' : party ? '' : 'centered'}`}>
+    <div className={`page party ${wayIn ? 'way-page' : 'centered'}`}>
+      {wayIn && <SceneGround />}
       <header className="page-head">
-        <h1 className="page-title">{title}</h1>
-        <p className="head-count">
-          {wayIn ? '' : sub}
-          {s.status === 'reconnecting' && s.account && (
-            <span className="warn">
-              {' · '}
-              <WifiOff strokeWidth={ICON_STROKE} aria-hidden />
-              Connection lost, trying again…
-            </span>
-          )}
-        </p>
+        {wayIn ? (
+          <PageBack hints={hints} onBack={onBack} label="Main menu" text="Main menu" />
+        ) : (
+          <h1 className="page-title">Play together</h1>
+        )}
       </header>
-      {s.error && (
-        <p className="party-error" role="alert">
-          {s.error}
-          <button type="button" className="btn small" onClick={() => online.clearError()}>
-            OK
-          </button>
-        </p>
-      )}
+      {problem}
       {body}
     </div>
   );
@@ -267,19 +269,20 @@ function PodiumPage({ song, children }: { song?: { cover?: Blob; title: string }
 }
 
 function Waiting({ s, onBack }: { s: OnlineState; onBack(): void }) {
-  useActions([backAction(onBack)]);
+  // The way back is at the head of the scene.
+  useActions([{ ...backAction(onBack), bar: false }]);
   const host = s.server?.replace(/^https?:\/\//, '');
   return (
-    <WayPoster who="duo" title={s.info?.name ?? host ?? 'Play together'} side={<WaySteps at={2} />}>
+    <WayScene title={s.info?.name ?? host ?? 'Play together'}>
       <p className="connect-wait" role="status">
         <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
         Connecting to {host}…
       </p>
       {/* The server stays among the ones the player has been on, so this can be taken back with a press. */}
-      <button type="button" className="btn way-back" onClick={() => online.forget()}>
+      <button type="button" className="btn dark" onClick={() => online.forget()}>
         Use another server
       </button>
-    </WayPoster>
+    </WayScene>
   );
 }
 
@@ -295,13 +298,18 @@ function Connect({
   onBack(): void;
   onPartyInvite(server: string, code: string): void;
 }) {
-  useActions([backAction(onBack)]);
+  useActions([{ ...backAction(onBack), bar: false }]);
   const me = useSyncExternalStore(identity.subscribe, identity.snapshot);
   const [address, setAddress] = useState(s.server?.replace(/^https?:\/\//, '') ?? '');
-  const [name, setName] = useState(me?.name ?? '');
-  const [serverPassword, setServerPassword] = useState('');
+  // What the Online tab was told already comes along, and joining goes on with it by itself.
+  const [brought] = useState(readDraft);
+  useEffect(dropDraft, []);
+  const goOn = useRef(!!brought);
+  const [bringing, setBringing] = useState(false);
+  const [name, setName] = useState(brought?.name || me?.name || '');
+  const [serverPassword, setServerPassword] = useState(brought?.password ?? '');
   /** The invite field: filled in from an invite link the game was opened with, or typed. */
-  const [code, setCode] = useState(s.invite ?? '');
+  const [code, setCode] = useState(brought?.code || s.invite || '');
   /** The invite field is open: the player has one, on a server that does not ask for it. */
   const [hasCode, setHasCode] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
@@ -371,6 +379,7 @@ function Connect({
   const connect = (to = address) =>
     run('connect', async () => {
       if (!to.trim()) throw new Error('Type or paste the server’s address first.');
+      goOn.current = true;
       await takeWayIn(to, onPartyInvite);
       setChanging(false);
     });
@@ -378,6 +387,7 @@ function Connect({
   const mode = info?.mode;
   /** A code typed or pasted (a whole link works too), else the invite a link brought. */
   const invite = (code.trim() && (parseInvite(code)?.invite ?? code.trim())) || s.invite || undefined;
+  const needsCode = mode === 'invite' && !invite;
   const join = () => {
     // What is missing is said, with the field it goes in, rather than a button that does nothing.
     const [missing, field]: [string, React.RefObject<HTMLInputElement | null>] | [null, null] =
@@ -396,12 +406,19 @@ function Connect({
       online.join({ name: name.trim(), ...(invite ? { invite } : mode === 'password' ? { serverPassword } : {}) }),
     );
   };
+  // Everything was given with the address: nothing is left to ask. What is missing gets its field.
+  useEffect(() => {
+    if (!info || step !== 'join' || !goOn.current) return;
+    goOn.current = false;
+    if (name.trim().length >= 2 && !needsCode && (mode !== 'password' || invite || serverPassword)) void join();
+    // Once, when the server is known: not again as the fields change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info, step]);
   /** Signs in again after signing out; an identity with no account here (deleted, say) goes on to join. */
   const signInAgain = () =>
     run('account', async () => {
       if (!(await online.signInWithIdentity())) setStep('join');
     });
-  const needsCode = mode === 'invite' && !invite;
 
   const problemLine = problem && (
     <p className="way-problem" role="alert">
@@ -417,24 +434,18 @@ function Connect({
 
   if (unsupported)
     return (
-      <WayPoster
+      <WayScene
         who="lead"
         title="Update your browser"
         lead="Playing online signs you in with a key this browser cannot make: it is from before 2023. Update it, or use the Soundwave app."
-        side={<WaySteps at={1} />}
       >
         {null}
-      </WayPoster>
+      </WayScene>
     );
 
   if (!info)
     return (
-      <WayPoster
-        who="duo"
-        title="Join a server"
-        lead="Join the server your friends are on. They send you its address or an invite."
-        side={<WaySteps at={1} />}
-      >
+      <WayScene title="Play together" lead="Parties, leaderboards and shared songs live on a server that you or a friend runs.">
         <form
           className="way-form"
           onSubmit={(e) => {
@@ -442,29 +453,34 @@ function Connect({
             void connect();
           }}
         >
-          <WayInField value={address} onChange={(v) => (setAddress(v), setProblem(null))}>
-            <button type="submit" className="btn way-go" disabled={!!busy}>
-              {busy === 'connect' ? (
-                <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-              ) : (
-                <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-              )}
+          <WayInField value={address} onChange={(v) => (setAddress(v), setProblem(null))} />
+          <WayFields
+            value={{ name, password: serverPassword, code: s.invite ? '' : code }}
+            onChange={(v) => (setName(v.name), setServerPassword(v.password), setCode(v.code || s.invite || ''))}
+          />
+          <div className="way-buttons">
+            <button type="submit" className="btn primary way-go" disabled={!!busy}>
               {busy === 'connect' ? 'Connecting…' : 'Connect'}
+              {!busy && <EnterHint />}
             </button>
-          </WayInField>
+            <button type="button" className="btn dark" onClick={() => setBringing(true)}>
+              Bring back an identity
+            </button>
+          </div>
           <KnownServers busy={!!busy} onPick={(server) => (setAddress(server), void connect(server))} />
           {changing && (
-            <button type="button" className="btn way-back" onClick={() => setChanging(false)}>
+            <button type="button" className="btn dark" onClick={() => setChanging(false)}>
               Back to {s.info?.name ?? 'the server I had'}
             </button>
           )}
         </form>
         {problemLine}
-      </WayPoster>
+        {bringing && <IdentityDialog kind="import" onClose={() => setBringing(false)} onDone={(m) => notify.success(m)} />}
+      </WayScene>
     );
 
   const other = (
-    <button type="button" className="btn" onClick={() => setChanging(true)}>
+    <button type="button" className="btn dark" onClick={() => setChanging(true)}>
       Use another server
     </button>
   );
@@ -474,17 +490,17 @@ function Connect({
 
   if (step === 'checking')
     return (
-      <WayPoster who="vocals" title={info.name} lead={about} side={<WaySteps at={2} />}>
+      <WayScene title={info.name} lead={about}>
         <p className="connect-wait" role="status">
           <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
           Signing you in…
         </p>
-      </WayPoster>
+      </WayScene>
     );
 
   if (step === 'out')
     return (
-      <WayPoster who="vocals" title="Welcome back" lead={`You signed out of ${info.name}. ${about}`} side={<WaySteps at={2} />}>
+      <WayScene title="Welcome back" lead={`You signed out of ${info.name}. ${about}`}>
         <form
           className="way-form"
           onSubmit={(e) => {
@@ -493,38 +509,20 @@ function Connect({
           }}
         >
           <div className="way-buttons">
-            <button type="submit" className="btn way-go" data-autofocus disabled={!!busy}>
-              {busy === 'account' ? (
-                <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-              ) : (
-                <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-              )}
+            <button type="submit" className="btn primary way-go" data-autofocus disabled={!!busy}>
               {busy === 'account' ? 'Signing in…' : 'Sign in'}
+              {!busy && <EnterHint />}
             </button>
             {other}
           </div>
           <p className="way-read">This device signs you in. There is no password to remember.</p>
         </form>
         {problemLine}
-      </WayPoster>
+      </WayScene>
     );
 
   return (
-    <WayPoster
-      who="vocals"
-      title={`Join ${info.name}`}
-      lead={about}
-      side={
-        <>
-          <WaySteps at={2} />
-          <p className="way-note">
-            <b>Played here before on another device?</b> Bring your sign-in over with a backup, under Settings, Online. Lost it? An admin of
-            the server can send you a recovery link.
-          </p>
-          {keeps}
-        </>
-      }
-    >
+    <WayScene title={`Join ${info.name}`} lead={about}>
       <form
         className="way-form"
         noValidate
@@ -536,7 +534,6 @@ function Connect({
         <label className="way-field">
           <span className="way-label">Your name</span>
           <span className="way-input" data-ring-box>
-            <UserRound strokeWidth={ICON_STROKE} aria-hidden />
             <input
               ref={nameField}
               value={name}
@@ -553,7 +550,6 @@ function Connect({
           <label className="way-field">
             <span className="way-label">The server’s password</span>
             <span className="way-input" data-ring-box>
-              <ShieldCheck strokeWidth={ICON_STROKE} aria-hidden />
               <input
                 ref={passwordField}
                 type="password"
@@ -572,7 +568,6 @@ function Connect({
           <label className="way-field">
             <span className="way-label">Invite link or code</span>
             <span className="way-input" data-ring-box>
-              <LinkIcon strokeWidth={ICON_STROKE} aria-hidden />
               <input
                 ref={codeField}
                 value={code}
@@ -586,16 +581,12 @@ function Connect({
           </label>
         ) : null}
         <div className="way-buttons">
-          <button type="submit" className="btn way-go" disabled={!!busy}>
-            {busy === 'account' ? (
-              <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
-            ) : (
-              <LogIn strokeWidth={ICON_STROKE} aria-hidden />
-            )}
+          <button type="submit" className="btn primary way-go" disabled={!!busy}>
             {busy === 'account' ? 'One moment…' : 'Join'}
+            {!busy && <EnterHint />}
           </button>
           {!invited && !hasCode && mode !== 'invite' && (
-            <button type="button" className="btn" onClick={() => setHasCode(true)}>
+            <button type="button" className="btn dark" onClick={() => setHasCode(true)}>
               I have an invite or set-up code
             </button>
           )}
@@ -603,7 +594,8 @@ function Connect({
         </div>
       </form>
       {problemLine}
-    </WayPoster>
+      {keeps}
+    </WayScene>
   );
 }
 
@@ -679,13 +671,65 @@ const copyAction = (server: string, code: string): Action => ({
   run: () => copyPartyInvite(server, code),
 });
 
-/**
- * The party's code, to invite friends with; the host's switch that keeps it off Discord; and, in the
- * desktop app, each player's own switch for showing it on their Discord status (which Discord's
- * Join, Ask to Join and chat invites need).
- */
-function PartyCode({
+/** The code friends type to join, and the button that copies an invite for those not on the server yet. */
+function CodeTag({ party, hints, onCopy }: { party: PartyState; hints: Hints; onCopy(): void }) {
+  const n = party.members.length;
+  return (
+    <>
+      <span className="party-tag">
+        <span className="num-tag">{party.code}</span>
+        {n} {n === 1 ? 'player' : 'players'}
+      </span>
+      <button type="button" className="btn" data-action="party-copy" onClick={onCopy}>
+        Copy invite
+        <Hint {...keysOf('party.copy')} {...hints} />
+      </button>
+    </>
+  );
+}
+
+/** Asks the host before a player is taken out of the party. */
+function RemovePlayer({ player, onClose }: { player: Member; onClose(): void }) {
+  return (
+    <Dialog title="Remove a player" variant="card" closeLabel="Keep them" onClose={onClose}>
+      {(close) => (
+        <div className="pause-card">
+          <h2 className="display">Remove {player.name}?</h2>
+          <p className="hint">They leave the party at once. They can join again with its code.</p>
+          <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
+            Keep them
+            <EscHint />
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              online.kick(player.id);
+              close();
+            }}
+          >
+            Remove from the party
+          </button>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/** What stands in a player's way, in a few words: the songs they lack, an offset never set, a lost connection. */
+const troubles = (m: Member, setSize: number) => {
+  const missing = setSize - m.have.length;
+  return [
+    !m.connected ? 'Reconnecting…' : '',
+    missing > 0 && setSize > 0 ? `Missing ${missing} ${missing === 1 ? 'song' : 'songs'}` : '',
+    m.calibrated ? '' : 'Not calibrated',
+  ].filter(Boolean);
+};
+
+/** The room's players as posters, each with the band member they play, and a free place while there is room. */
+function Seats({
   party,
+  me,
   host,
   settings,
   hints,
@@ -693,198 +737,121 @@ function PartyCode({
   onDiscord,
 }: {
   party: PartyState;
+  me: Member;
   host: boolean;
   settings: Settings;
   hints: Hints;
   onCopy(): void;
   onDiscord(): void;
 }) {
-  const toggle = () => online.setPrivate(!party.private);
-  const desktop = '__TAURI_INTERNALS__' in window;
-  return (
-    <section className="party-code" aria-label="Party code">
-      <span className="label">Party code</span>
-      <span className="display party-code-text">{party.code}</span>
-      <span className="dim">
-        Friends on this server type it on their Online tab. For anyone else, copy an invite: it brings them to the server too.
-        {party.private ? ' Private: never offered on Discord.' : settings.discordJoin ? ' Discord friends can join from your status.' : ''}
-      </span>
-      <button type="button" className="btn small primary party-copy" data-action="party-copy" onClick={onCopy}>
-        <Hint {...keysOf('party.copy')} {...hints} />
-        <Copy strokeWidth={ICON_STROKE} aria-hidden />
-        Copy invite
-      </button>
-      {host && (
-        <button type="button" className="btn small party-private" data-action="party-private" onClick={toggle}>
-          <Hint {...keysOf('party.private')} {...hints} />
-          {party.private ? <Lock strokeWidth={ICON_STROKE} aria-hidden /> : <LockOpen strokeWidth={ICON_STROKE} aria-hidden />}
-          {party.private ? 'Private' : 'Open to friends'}
-        </button>
-      )}
-      {desktop && !party.private && (
-        <button
-          type="button"
-          className={`btn small party-discord ${settings.discordJoin ? 'is-on' : ''}`}
-          data-action="party-discord"
-          aria-pressed={settings.discordJoin}
-          onClick={onDiscord}
-        >
-          <Hint {...keysOf('party.discord')} {...hints} />
-          <MessageCircle strokeWidth={ICON_STROKE} aria-hidden />
-          {settings.discordJoin ? 'On Discord: friends can join' : 'Let Discord friends join'}
-        </button>
-      )}
-    </section>
-  );
-}
-
-/**
- * The players as cards, each in their look's colours with their part, difficulty and ready state;
- * the host can remove one. While there is room, a last card says how friends join.
- */
-function Players({
-  party,
-  me,
-  host,
-  showReady,
-  hints,
-  onCopy,
-}: {
-  party: PartyState;
-  me: Member;
-  host: boolean;
-  showReady: boolean;
-  hints: Hints;
-  onCopy(): void;
-}) {
-  const ready = party.members.filter((m) => m.ready).length;
   const n = party.members.length;
-  /** The player the host asked to remove, waiting for them to say yes. */
   const [removing, setRemoving] = useState<Member | null>(null);
   const seats = useSeats(party.members.map((m) => m.id));
+  const free = PARTY_MAX - n;
+  const discord = '__TAURI_INTERNALS__' in window && !party.private;
   return (
-    <section className="party-players" aria-label="Players">
-      <h2 className="label">
-        <Users strokeWidth={ICON_STROKE} aria-hidden /> Players · {n}
-        {showReady && (
-          <span className={`label-note ${ready === n ? 'all-ready' : ''}`} aria-live="polite">
-            {ready === n ? 'Everyone is ready' : `${ready} of ${n} ready`}
-          </span>
-        )}
-      </h2>
+    <>
       <PartyNews party={party} me={me.id} />
-      <ul className={`seats ${n > 3 ? 'full' : ''} ${n > 5 ? 'many' : ''}`} ref={seats.ref}>
+      <ul
+        className="seats"
+        ref={seats.ref}
+        aria-label="Players"
+        // Up to seven players and the free place stand in one row, more in two.
+        style={{ ['--cols' as string]: n + 1 <= 8 ? Math.min(n + 1, PARTY_MAX) : Math.ceil(Math.min(n + 1, PARTY_MAX) / 2) }}
+      >
         {party.members.map((m, i) => (
-          <PlayerSeat
+          <Seat
             key={m.id}
-            m={m}
+            id={m.id}
             i={i}
-            host={m.id === party.host}
-            me={m.id === me.id}
-            setSize={party.set.length}
-            showReady={showReady}
+            part={m.part}
+            look={m.avatar}
+            lit={m.id === me.id}
             landed={seats.landed(m.id)}
-            onRemove={host && m.id !== me.id ? () => setRemoving(m) : undefined}
-          />
-        ))}
-        {n < PARTY_MAX && (
-          <li className="seat-free" data-seat="free">
-            <UserPlus strokeWidth={ICON_STROKE} aria-hidden />
-            <span className="player-name">Room for {PARTY_MAX - n} more</span>
-            <span className="player-pick">
-              Friends join with <span className="party-code-chip">{party.code}</span>
+            gone={!m.connected}
+          >
+            <span className="tile-text">
+              <span className="tile-title player-name">{m.name}</span>
+              <span className="player-pick">
+                {[m.id === party.host ? 'Host' : '', m.id === me.id ? 'You' : ''].filter(Boolean).join('. ') || PART_LABEL[m.part]}
+              </span>
+              {!m.connected && <span className="player-notes">Reconnecting…</span>}
             </span>
-            {/* The room has this button beside the code; in a mode's lobby it stands here. */}
-            {showReady && (
-              <button type="button" className="btn small party-copy" data-action="party-copy" onClick={onCopy}>
-                <Hint {...keysOf('party.copy')} {...hints} />
-                <Copy strokeWidth={ICON_STROKE} aria-hidden />
-                Copy invite
+            {host && m.id !== me.id && (
+              <button
+                type="button"
+                className="icon-btn party-remove"
+                aria-label={`Remove ${m.name} from the party`}
+                onClick={() => setRemoving(m)}
+              >
+                <UserMinus strokeWidth={ICON_STROKE} aria-hidden />
+              </button>
+            )}
+          </Seat>
+        ))}
+        {free > 0 && (
+          <li className="seat-free" data-seat="free">
+            <span className="player-name">Room for {['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][free] ?? free} more</span>
+            <span className="player-pick">Friends join with the code</span>
+            {/* Discord offers the party on the player's status; without it, a friend gets a line to paste. */}
+            {discord ? (
+              <button type="button" className="btn" data-action="party-discord" aria-pressed={settings.discordJoin} onClick={onDiscord}>
+                {settings.discordJoin ? 'On your Discord' : 'Invite on Discord'}
+                <Hint {...keysOf('party.discord')} {...hints} />
+              </button>
+            ) : (
+              <button type="button" className="btn" onClick={onCopy}>
+                Copy an invite
               </button>
             )}
           </li>
         )}
       </ul>
-      {removing && (
-        <Dialog title="Remove a player" variant="card" closeLabel="Keep them" onClose={() => setRemoving(null)}>
-          {(close) => (
-            <div className="pause-card">
-              <h2 className="display">Remove {removing.name}?</h2>
-              <p className="hint">They leave the party at once. They can join again with its code.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                Keep them
-              </button>
-              <button
-                type="button"
-                className="btn primary wide danger"
-                onClick={() => {
-                  online.kick(removing.id);
-                  close();
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          )}
-        </Dialog>
-      )}
-    </section>
+      {removing && <RemovePlayer player={removing} onClose={() => setRemoving(null)} />}
+    </>
   );
 }
 
-function PlayerSeat({
-  m,
-  i,
-  host,
-  me,
-  setSize,
-  showReady,
-  landed,
-  onRemove,
-}: {
-  m: Member;
-  i: number;
-  host: boolean;
-  me: boolean;
-  setSize: number;
-  showReady: boolean;
-  /** They joined while this screen was open. */
-  landed: boolean;
-  /** The host removes this player from the party (absent for the host's own card, and for everyone else). */
-  onRemove?: () => void;
-}) {
-  const missing = setSize - m.have.length;
-  const notes = [
-    !m.connected ? 'Reconnecting…' : '',
-    missing > 0 && setSize > 0 ? `Missing ${missing} ${missing === 1 ? 'song' : 'songs'}` : '',
-    m.calibrated ? '' : 'Not calibrated',
-  ].filter(Boolean);
-  // In a lobby a seat lights up when its player is ready; in the room, where nobody gets ready, yours is lit.
+/** The players of a mode's lobby: who they are, what they play, and whether they are ready. */
+function Players({ party, me, host, chips }: { party: PartyState; me: Member; host: boolean; chips?: boolean }) {
+  const [removing, setRemoving] = useState<Member | null>(null);
   return (
-    <Seat id={m.id} i={i} part={m.part} look={m.avatar} lit={showReady ? m.ready : me} landed={landed} gone={!m.connected}>
-      <span className="tile-text">
-        <span className="tile-title player-name">
-          <span className="player-name-text">{m.name}</span>
-          {host && <Crown strokeWidth={ICON_STROKE} aria-label="Host" />}
-          {me && <span className="player-you">You</span>}
-        </span>
-        <span className="player-pick">
-          {PART_LABEL[m.part]} <Pips difficulty={m.difficulty} /> <span className="sr-only">{DIFFICULTY_LABEL[m.difficulty]}</span>
-        </span>
-        {notes.length > 0 && <span className="player-notes">{notes.join(' · ')}</span>}
-      </span>
-      {showReady && (
-        <span className={`seat-ready ${m.ready ? 'on' : ''}`}>
-          <Check strokeWidth={ICON_STROKE} aria-hidden />
-          {m.ready ? 'Ready' : <span className="sr-only">Not ready</span>}
-        </span>
-      )}
-      {onRemove && (
-        <button type="button" className="icon-btn party-remove" aria-label={`Remove ${m.name} from the party`} onClick={onRemove}>
-          <UserMinus strokeWidth={ICON_STROKE} aria-hidden />
-        </button>
-      )}
-    </Seat>
+    <>
+      <PartyNews party={party} me={me.id} />
+      <ul className={chips ? 'player-chips' : 'player-rows'} aria-label="Players">
+        {party.members.map((m) => {
+          const wrong = troubles(m, party.set.length);
+          const pick = `${PART_LABEL[m.part]}, ${DIFFICULTY_LABEL[m.difficulty]}`;
+          const tags = [m.id === party.host ? 'host' : '', m.id === me.id ? 'you' : ''].filter(Boolean);
+          return (
+            <li key={m.id} className={`${m.ready ? 'ready' : ''} ${m.connected ? '' : 'gone'}`}>
+              <PlayerFace id={m.id} className="tile-face" />
+              <span className="player-who">
+                <span className="player-row-name">
+                  {m.name}
+                  {tags.length > 0 && `, ${tags.join(', ')}`}
+                </span>
+                {chips && <span className="player-row-pick">{m.ready ? pick : 'Not ready'}</span>}
+                {wrong.length > 0 && <span className="player-row-notes">{wrong.join('. ')}</span>}
+              </span>
+              {!chips && <span className="player-row-pick">{pick}</span>}
+              {!chips && <span className="ready-chip">{m.ready ? 'Ready' : 'Not ready'}</span>}
+              {host && m.id !== me.id && (
+                <button
+                  type="button"
+                  className="icon-btn party-remove"
+                  aria-label={`Remove ${m.name} from the party`}
+                  onClick={() => setRemoving(m)}
+                >
+                  <UserMinus strokeWidth={ICON_STROKE} aria-hidden />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {removing && <RemovePlayer player={removing} onClose={() => setRemoving(null)} />}
+    </>
   );
 }
 
@@ -894,13 +861,14 @@ function PlayerSeat({
  */
 function LeaveButton({ host, hints }: { host: boolean; hints: Hints }) {
   const key = keysOf('party.leave').kbd;
-  // Quiet, at the bottom: it is the way out, not what the screen is for.
+  // Quiet, in the head: it is the way out, not what the screen is for.
   if (host)
     return (
       <div className="party-end">
         <HoldButton
-          label="End the party"
-          hint={hints.mode === 'keyboard' && key ? `Hold ${keyName(key)} · for everyone` : 'Hold · for everyone'}
+          label="Hold to end the party"
+          hint={null}
+          glyph={hints.mode !== 'pad' ? <Hint kbd={key} {...hints} /> : undefined}
           tone="danger"
           holdKey={key}
           autoFocus={false}
@@ -910,10 +878,9 @@ function LeaveButton({ host, hints }: { host: boolean; hints: Hints }) {
       </div>
     );
   return (
-    <button type="button" className="btn wide" data-action="party-leave" data-sfx="back" onClick={() => online.leaveParty()}>
+    <button type="button" className="btn" data-action="party-leave" data-sfx="back" onClick={() => online.leaveParty()}>
+      Leave
       <Hint kbd={key} {...hints} />
-      <LogOut strokeWidth={ICON_STROKE} aria-hidden />
-      Leave the party
     </button>
   );
 }
@@ -943,7 +910,7 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
   const n = party.members.length;
 
   useActions([
-    backAction(onBack),
+    { ...backAction(onBack), bar: false },
     copyAction(s.server!, party.code),
     ...(host
       ? PARTY_MODES.map((m) => ({
@@ -959,10 +926,10 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
       ? [
           {
             id: 'party-private',
-            label: 'Private',
-            icon: Lock,
+            label: party.private ? 'Let friends on Discord join' : 'Only friends with the code',
+            icon: party.private ? LockOpen : Lock,
             ...keysOf('party.private'),
-            bar: false,
+            bar: '__TAURI_INTERNALS__' in window,
             run: () => online.setPrivate(!party.private),
           },
         ]
@@ -986,20 +953,36 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
   const fit = (m: PartyMode) => (m === 'showdown' && n < 3 ? 'Works with 2, better with more' : n < 2 ? 'Waiting for friends to join' : '');
 
   return (
-    <div className="lobby-body party-room">
-      <div className="party-main">
-        <Players party={party} me={me} host={host} showReady={false} hints={hints} onCopy={() => copyPartyInvite(s.server!, party.code)} />
-        <h2 className="label">{host ? 'Pick what to play' : `${hostName} picks what to play`}</h2>
-        <div className="mode-tiles" role="list" data-nav-group="modes">
+    <>
+      <PageHead title="Your party" hints={hints} onBack={onBack}>
+        <span className="party-code-word">Party code</span>
+        <span className="party-code-text">{party.code}</span>
+        <button type="button" className="btn" data-action="party-copy" onClick={() => copyPartyInvite(s.server!, party.code)}>
+          Copy invite
+          <Hint {...keysOf('party.copy')} {...hints} />
+        </button>
+        <LeaveButton host={host} hints={hints} />
+      </PageHead>
+      <div className="party-room">
+        <Seats
+          party={party}
+          me={me}
+          host={host}
+          settings={settings}
+          hints={hints}
+          onCopy={() => copyPartyInvite(s.server!, party.code)}
+          onDiscord={() => onSettings({ discordJoin: !settings.discordJoin })}
+        />
+        <h2 className="room-title">{host ? 'What do you play?' : `${hostName} picks what to play`}</h2>
+        <div className="mode-cards" data-nav-group="modes">
           {PARTY_MODES.map((m, i) => {
-            const { label, icon: Icon, cap, who, binding } = MODES[m];
+            const { label, cap, binding } = MODES[m];
             const note = fit(m);
             return (
               <button
                 key={m}
                 type="button"
-                role="listitem"
-                className="tile mode-tile"
+                className="mode-card"
                 data-mode={m}
                 data-action={`party-mode-${m}`}
                 data-autofocus={i === 0 && host ? true : undefined}
@@ -1007,51 +990,19 @@ function PartyRoom({ party, s, settings, onBack, onSettings, me }: PartyProps & 
                 disabled={!host}
                 onClick={() => online.setMode(m)}
               >
-                <span className="mode-art" aria-hidden>
-                  <Grooves />
-                  <Figure who={m === 'showdown' ? 'band' : 'duo'} />
-                  <Icon strokeWidth={ICON_STROKE} />
+                {m === 'versus' ? <Grooves /> : <img className="mode-picture" src={ringPicture} alt="" draggable={false} />}
+                <span className="mode-words">
+                  <span className="mode-name">{label}</span>
+                  <span className="mode-cap">{cap}</span>
+                  {note && <span className="mode-note">{note}</span>}
                 </span>
-                <span className="tile-text">
-                  <span className="tile-title">
-                    {label}
-                    {host && <Hint {...keysOf(binding)} {...hints} />}
-                  </span>
-                  <span className="tile-cap">{cap}</span>
-                  {/* How it plays, in three steps. */}
-                  <span className="mode-steps">
-                    {MODES[m].steps.map(([head, text], k) => (
-                      <span key={head} className="mode-step">
-                        <span className="hero-num">{k + 1}</span>
-                        <span>
-                          <span className="mode-step-head">{head}</span>
-                          <span className="mode-step-text">{text}</span>
-                        </span>
-                      </span>
-                    ))}
-                  </span>
-                  <span className="tile-meta">{who}</span>
-                  {note && <span className="tile-meta warn">{note}</span>}
-                </span>
+                {host && <Hint {...keysOf(binding)} {...hints} />}
               </button>
             );
           })}
         </div>
-        {!host && <p className="hint">You choose your own part and difficulty once the mode is picked.</p>}
       </div>
-
-      <section className="ready-panel" data-nav-group="ready" aria-label="The party">
-        <PartyCode
-          party={party}
-          host={host}
-          settings={settings}
-          hints={hints}
-          onCopy={() => copyPartyInvite(s.server!, party.code)}
-          onDiscord={() => onSettings({ discordJoin: !settings.discordJoin })}
-        />
-        <LeaveButton host={host} hints={hints} />
-      </section>
-    </div>
+    </>
   );
 }
 
@@ -1151,7 +1102,7 @@ function ModeLobby({
   }, [counting, left, canStart, nextIndex, onStartSong]);
 
   useActions([
-    backAction(onBack),
+    { ...backAction(onBack), bar: false },
     copyAction(s.server!, party.code),
     {
       id: 'party-ready',
@@ -1159,11 +1110,10 @@ function ModeLobby({
       icon: Check,
       ...keysOf('party.ready'),
       bar: false,
-      primary: !host,
       run: toggleReady,
     },
-    { id: 'party-part', label: 'Next part', icon: PART_ICON[me.part], ...keysOf('party.part'), bar: false, run: nextPart },
-    { id: 'party-difficulty', label: 'Next difficulty', icon: Gauge, ...keysOf('party.difficulty'), bar: false, run: nextDifficulty },
+    { id: 'party-part', label: 'Next part', icon: PART_ICON[me.part], ...keysOf('party.part'), bar: !locked, run: nextPart },
+    { id: 'party-difficulty', label: 'Next difficulty', icon: Gauge, ...keysOf('party.difficulty'), run: nextDifficulty },
     ...(!calibrated
       ? [
           {
@@ -1228,422 +1178,388 @@ function ModeLobby({
     ...leaveAction(host),
   ]);
 
-  const partRow = useSlide<HTMLDivElement>(me.part);
-  const diffRow = useSlide<HTMLDivElement>(me.difficulty);
+  // The notes the player has on their part over the set, once every song of it is here to be counted.
+  const [notes, setNotes] = useState<number | null>(null);
+  const countKey = party.set.every((x) => library.has(x.id)) ? partyKey : '';
+  useEffect(() => {
+    setNotes(null);
+    if (!countKey) return;
+    let live = true;
+    void Promise.all(countKey.split(',').map((id) => analysisManager.chart(id, me.part, me.difficulty)))
+      .then((charts) => live && setNotes(charts.reduce((t, c) => t + (c?.notes.length ?? 0), 0)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [countKey, me.part, me.difficulty]);
+
+  const waiting = party.members.filter((m) => !m.ready && m.connected && m.id !== me.id);
+  const readyWords = !me.ready
+    ? 'Ready'
+    : counting
+      ? 'Ready'
+      : waiting.length === 1
+        ? `Ready. Waiting for ${waiting[0].name}`
+        : waiting.length > 1
+          ? `Ready. Waiting for ${waiting.length} players`
+          : 'Ready';
+  const canPick = (host || everyone) && !sd?.rotation;
+  const hostName = party.members.find((m) => m.id === party.host)?.name ?? 'The host';
+
+  const head = (
+    <>
+      {host && (
+        <button type="button" className="btn" data-action="party-change-mode" disabled={watching} onClick={changeMode}>
+          Other mode
+          <Hint {...keysOf('party.changeMode')} {...hints} />
+        </button>
+      )}
+      <CodeTag party={party} hints={hints} onCopy={() => copyPartyInvite(s.server!, party.code)} />
+      <LeaveButton host={host} hints={hints} />
+    </>
+  );
+  const partSeg = (
+    <Seg
+      label="Your part"
+      value={me.part}
+      options={PARTS.map((p) => ({ value: p, label: PART_LABEL[p], disabled: !!locked && p !== locked }))}
+      onPick={(p) => choose(p, me.difficulty)}
+    />
+  );
+  const diffSeg = (
+    <Seg
+      label="Your difficulty"
+      value={me.difficulty}
+      options={DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABEL[d] }))}
+      onPick={(d) => choose(me.part, d)}
+    />
+  );
+  const pickSongs = canPick && (
+    <button type="button" className="btn paper" data-action="party-pick-songs" onClick={onPickSongs}>
+      {everyone ? `Pick your songs, ${Math.min(mine.length, quota)} of ${quota}` : 'Pick songs'}
+      <Hint {...keysOf('party.pickSongs')} {...hints} />
+    </button>
+  );
+  const note = (song: SetSong) =>
+    songNote({ song, party, mine: library.get(song.id), serverOn, transfer: transfers[song.id], held: !!held[song.id] });
+  const calibrate = !calibrated && (
+    <p className="party-calibrate">
+      <span>Your audio offset was never set on this output, and scores are compared here.</span>
+      <button type="button" className="btn" data-action="party-calibrate" onClick={() => setCalibrating(true)}>
+        Calibrate
+        <Hint {...keysOf('party.calibrate')} {...hints} />
+      </button>
+    </p>
+  );
+  const go = (
+    <div className="party-go">
+      <button
+        type="button"
+        className={`btn big ${me.ready ? 'is-ready' : 'primary'}`}
+        data-action="party-ready"
+        data-autofocus
+        onClick={toggleReady}
+      >
+        {readyWords}
+        <Hint {...keysOf('party.ready')} {...hints} />
+      </button>
+      {host ? (
+        <HoldButton
+          label={counting && left !== null ? `Starts in ${left}` : 'Start now'}
+          hint={
+            watching
+              ? 'A song is playing'
+              : !nextSong
+                ? 'Pick the songs first'
+                : !playable(nextSong.id)
+                  ? 'You need this song, with notes: everyone plays your charts'
+                  : everyoneReady
+                    ? `Hold to start ${nextSong.title}`
+                    : 'Hold to start without the rest'
+          }
+          disabled={!canStart}
+          autoFocus={false}
+          glyph={pad ? <PadGlyph input={confirmInput(hints.style)} style={hints.style} /> : undefined}
+          glyphStyle={hints.style}
+          onComplete={() => onStartSong(nextIndex)}
+        />
+      ) : (
+        <p className="party-wait" role="status">
+          {counting && left !== null
+            ? `${nextSong?.title ?? 'The song'} starts in ${left}`
+            : `${hostName} starts each song${nextSong && !hostHas ? ', and needs this one first.' : ' once everyone is ready.'}`}
+        </p>
+      )}
+    </div>
+  );
+  const calibration = calibrating && (
+    <Calibration
+      onDone={(ms) => {
+        setCalibrating(false);
+        if (ms !== null) onSettings({ offsetMs: ms, calibratedOn: settings.outputDevice });
+      }}
+    />
+  );
+
+  if (sd) {
+    const onePart = sd.part ?? me.part;
+    const rules: { id: string; binding: string; on: boolean; label: string; text: string; run(): void }[] = [
+      {
+        id: 'party-hits',
+        binding: 'party.hits',
+        on: sd.hits,
+        label: 'Hits',
+        text: 'Your overdrive fogs the highway of the player just above you, and halves their multiplier.',
+        run: toggleHits,
+      },
+      {
+        id: 'party-one-part',
+        binding: 'party.onePart',
+        on: !!sd.part,
+        label: 'One part',
+        text: sd.part ? `Everyone plays ${PART_LABEL[onePart].toLowerCase()}.` : 'Off: everyone plays the part they like.',
+        run: toggleOnePart,
+      },
+      {
+        id: 'party-rotation',
+        binding: 'party.rotation',
+        on: sd.rotation,
+        label: 'Server’s rotation',
+        text: `The songs ${s.info?.name ?? 'the server'} has on, instead of the host’s.`,
+        run: toggleRotation,
+      },
+    ];
+    const songs = party.set.length;
+    const wrong = party.set.map((song) => ({ song, ...note(song) })).filter((x) => !x.fine);
+    return (
+      <>
+        <header className="page-head sub-head">
+          <PageBack hints={hints} onBack={onBack} />
+          <div className="head-end">{head}</div>
+        </header>
+        <div className="sd-lobby">
+          <section className="sd-words" aria-label="Showdown">
+            <h1 className="sd-title">Show&shy;down</h1>
+            <p className="sd-lead">
+              {party.members.length} {party.members.length === 1 ? 'player' : 'players'}
+              {songs > 0 && `, ${songs} ${songs === 1 ? 'song' : 'songs'}`}. After each song the lowest scores go out. The last one in wins.
+            </p>
+            <Players party={party} me={me} host={host} chips />
+            {calibrate}
+            <div className="sd-picks">
+              {partSeg}
+              {diffSeg}
+            </div>
+            {go}
+          </section>
+          <section className="pane sd-rules" aria-label="Showdown options">
+            {watching && <PartyBoardPanel s={s} party={party} hints={hints} />}
+            <h2 className="pane-title">Rules</h2>
+            {rules.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                className="rule"
+                role="switch"
+                aria-checked={x.on}
+                data-action={x.id}
+                disabled={!host}
+                onClick={x.run}
+              >
+                {host && <Hint {...keysOf(x.binding)} {...hints} />}
+                <span className="rule-text">
+                  <span className="rule-name">{x.label}</span>
+                  <span className="rule-cap">{x.text}</span>
+                </span>
+                <span className={`switch ${x.on ? 'on' : ''}`} aria-hidden />
+              </button>
+            ))}
+            <h3 className="pane-label">The songs</h3>
+            {songs > 0 ? (
+              <ol className="sd-songs">
+                {party.set.map((song, i) => (
+                  <li key={song.id} className={!watching && i === nextIndex ? 'next' : ''} title={`${song.title}, ${song.artist}`}>
+                    <Cover blob={library.get(song.id)?.cover} title={song.title} />
+                    <span className="num-tag">{i + 1}</span>
+                    <span className="sr-only">{song.title}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="pane-note">{host ? 'No songs yet. Pick up to four from your library.' : `${hostName} is picking the songs.`}</p>
+            )}
+            {wrong.map((x) => (
+              <p key={x.song.id} className="sd-song-note">
+                <b>{x.song.title}</b> {x.node}
+              </p>
+            ))}
+            {pickSongs}
+          </section>
+        </div>
+        {calibration}
+      </>
+    );
+  }
 
   return (
-    <div className={`lobby-body party-lobby ${sd ? 'ringside' : ''}`}>
-      <div className="party-main">
-        <div className="party-set-head">
-          <h2 className="label">
-            {sd?.rotation ? 'The server’s rotation' : 'The set'}
-            {party.set.length > 0 && (
-              <span className="label-note">
-                {party.set.length} {party.set.length === 1 ? 'song' : 'songs'}
-                {total && ` · ${total}`}
+    <>
+      <PageHead title={MODES[mode].label} hints={hints} onBack={onBack}>
+        {head}
+      </PageHead>
+      <div className="panes party-versus">
+        <section className="pane party-set" aria-label="The set">
+          <header className="party-set-head">
+            <h2 className="pane-title">The set</h2>
+            <span>
+              {everyone
+                ? `${party.set.length} of ${quota * party.members.length} songs`
+                : `${party.set.length} of 4 songs${party.set.length && total ? `, ${total}` : ''}`}
+            </span>
+          </header>
+          {party.set.length > 0 ? (
+            <ol className="set-lines">
+              {party.set.map((song, i) => {
+                const by = pickedBy(song.id);
+                const n = note(song);
+                const played = party.results.some((r) => r.songIndex === i);
+                const next = !watching && i === nextIndex;
+                return (
+                  <li key={song.id} className={next ? 'next' : played ? 'played' : ''}>
+                    <span className="set-n" aria-hidden>
+                      {i + 1}
+                    </span>
+                    <Cover blob={library.get(song.id)?.cover} title={song.title} />
+                    <span className="two">
+                      <span className="two-title">{song.title}</span>
+                      <span className="two-sub">{by ? `Picked by ${by}` : song.artist}</span>
+                      {!n.fine && <span className="set-note">{n.node}</span>}
+                    </span>
+                    {(played || next) && <span className="set-state">{played ? 'Played' : 'Next'}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="pane-note">
+              {everyone
+                ? `Each of you puts in ${quota === 1 ? 'one song' : `${quota} songs`}, the first of your setlist. Players who lack one get it through the server.`
+                : host
+                  ? 'Pick up to four songs from your library. Players who lack one get it from you.'
+                  : `${hostName} is picking the songs. Songs you lack come to you by themselves.`}
+            </p>
+          )}
+          <h3 className="pane-label">
+            Who picks the songs
+            {host && <Hint {...keysOf('party.everyonePicks')} {...hints} />}
+          </h3>
+          <Seg
+            label="Who picks the songs"
+            value={everyone ? 'all' : 'host'}
+            options={[
+              { value: 'all', label: 'Everyone picks', disabled: !host || watching },
+              { value: 'host', label: 'Host picks', disabled: !host || watching },
+            ]}
+            onPick={(v) => (v === 'all') !== everyone && toggleEveryone()}
+          />
+          <span className="pane-gap" />
+          {pickSongs}
+        </section>
+        <div className="party-side">
+          {watching ? (
+            <section className="pane">
+              <PartyBoardPanel s={s} party={party} hints={hints} />
+            </section>
+          ) : (
+            <section className="tile poster lit part-poster" aria-label="Your part">
+              <Grooves />
+              <span className="part-figure" key={me.part} aria-hidden>
+                <PlayerFigure part={me.part} look={me.avatar} id={`mine-${me.id}`} />
               </span>
-            )}
-          </h2>
-          {(host || everyone) && !sd?.rotation && (
-            <button type="button" className="btn small" data-action="party-pick-songs" onClick={onPickSongs}>
-              <Hint {...keysOf('party.pickSongs')} {...hints} />
-              <ListMusic strokeWidth={ICON_STROKE} aria-hidden />
-              {everyone ? `Your picks · ${Math.min(mine.length, quota)} of ${quota}` : 'Pick songs'}
-            </button>
+              <span className="part-name">{PART_LABEL[me.part]}</span>
+              <span className="part-facts">
+                {DIFFICULTY_LABEL[me.difficulty]}
+                {notes !== null && `, ${notes.toLocaleString()} notes in the set`}
+              </span>
+              <span className="pane-gap" />
+              <span className="part-segs">
+                {partSeg}
+                {diffSeg}
+              </span>
+            </section>
           )}
-          {host && mode === 'versus' && (
-            <button
-              type="button"
-              className={`btn small ${everyone ? 'is-on' : ''}`}
-              data-action="party-everyone-picks"
-              aria-pressed={everyone}
-              disabled={watching}
-              onClick={toggleEveryone}
-            >
-              <Hint {...keysOf('party.everyonePicks')} {...hints} />
-              <Users strokeWidth={ICON_STROKE} aria-hidden />
-              {everyone ? 'Everyone picks' : 'You pick all'}
-            </button>
-          )}
-          {host && (
-            <button type="button" className="btn small" data-action="party-change-mode" disabled={watching} onClick={changeMode}>
-              <Hint {...keysOf('party.changeMode')} {...hints} />
-              <Undo2 strokeWidth={ICON_STROKE} aria-hidden />
-              Other mode
-            </button>
-          )}
+          <section className="pane party-players">
+            <h2 className="pane-label">Players</h2>
+            <Players party={party} me={me} host={host} />
+          </section>
+          {calibrate}
+          {go}
         </div>
-        {party.set.length === 0 ? (
-          <div className="set-card party-empty">
-            <span className="slot-num" aria-hidden>
-              <ListMusic strokeWidth={ICON_STROKE} />
-            </span>
-            <span className="song-text">
-              <span className="song-title">
-                {everyone ? 'Everyone picks the songs' : host ? 'No songs yet' : 'The host is picking the songs'}
-              </span>
-              <span className="song-artist">
-                {everyone
-                  ? `Each of you puts in ${quota === 1 ? 'one song' : `${quota} songs`}: the first of your setlist. They are played in turn, and players who lack one get it through the server.`
-                  : host
-                    ? 'Pick up to four from your library. Players who lack one get it from you through the server.'
-                    : 'Songs you lack come to you by themselves.'}
-              </span>
-            </span>
-          </div>
-        ) : (
-          <ol className="set-cards" aria-label="The party’s set">
-            {party.set.map((song, i) => (
-              <SetCard
-                key={song.id}
-                song={song}
-                i={i}
-                party={party}
-                mine={library.get(song.id)}
-                next={!watching && i === nextIndex}
-                serverOn={serverOn}
-                transfer={transfers[song.id]}
-                held={!!held[song.id]}
-                by={pickedBy(song.id)}
-              />
-            ))}
-          </ol>
-        )}
-
-        {mode === 'showdown' && sd && (
-          <ShowdownOptionsPanel party={party} host={host} me={me} hints={hints} on={{ toggleHits, toggleOnePart, toggleRotation }} />
-        )}
-        <Players party={party} me={me} host={host} showReady hints={hints} onCopy={() => copyPartyInvite(s.server!, party.code)} />
       </div>
-      {sd && <div className="ring-window" aria-hidden />}
-
-      <section className="ready-panel" data-nav-group="ready" aria-label="Your part and difficulty">
-        {watching && <PartyBoardPanel s={s} party={party} hints={hints} />}
-        <h2 className="label" id="party-part-label">
-          Your part
-          {!pad && !locked && (
-            <span className="label-hints" aria-hidden>
-              <Hint kbd={keysOf('party.part').kbd} {...hints} />
-            </span>
-          )}
-        </h2>
-        <div className="pick-line">
-          {pad && (
-            <span className="pick-hint" aria-hidden>
-              <PadGlyph input={keysOf('party.part').pad ?? 'b3'} style={hints.style} />
-            </span>
-          )}
-          <div className="part-row slide" ref={partRow} role="radiogroup" aria-labelledby="party-part-label">
-            <span className="sel" aria-hidden />
-            {PARTS.map((p) => {
-              const Icon = PART_ICON[p];
-              const on = me.part === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  data-on={on}
-                  className={`choice part ${on ? 'on' : ''}`}
-                  disabled={!!locked && p !== locked}
-                  onClick={() => choose(p, me.difficulty)}
-                >
-                  <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                  <span>{PART_LABEL[p]}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <h2 className="label" id="party-diff-label">
-          Difficulty
-          {!pad && (
-            <span className="label-hints" aria-hidden>
-              <Hint kbd={keysOf('party.difficulty').kbd} {...hints} />
-            </span>
-          )}
-        </h2>
-        <div className="pick-line">
-          {pad && (
-            <span className="pick-hint" aria-hidden>
-              <PadGlyph input={keysOf('party.difficulty').pad ?? 'b2'} style={hints.style} />
-            </span>
-          )}
-          <div className="diff-row slide" ref={diffRow} role="radiogroup" aria-labelledby="party-diff-label">
-            <span className="sel" aria-hidden />
-            {DIFFICULTIES.map((d) => {
-              const on = me.difficulty === d;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  data-on={on}
-                  className={`choice diff ${on ? 'on' : ''}`}
-                  onClick={() => choose(me.part, d)}
-                >
-                  <Pips difficulty={d} />
-                  <span>{DIFFICULTY_LABEL[d]}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <p className="lane-info">
-          <span className="dim">
-            {locked
-              ? `Everyone plays ${PART_LABEL[locked].toLowerCase()} in this Showdown.`
-              : 'A song without your part is played on one it has.'}
-          </span>
-        </p>
-        {!calibrated && (
-          <p className="hint party-calibrate">
-            <span>Your audio offset was never calibrated on this output, and scores are compared here.</span>
-            <button type="button" className="btn small" data-action="party-calibrate" onClick={() => setCalibrating(true)}>
-              <Hint {...keysOf('party.calibrate')} {...hints} />
-              <Gauge strokeWidth={ICON_STROKE} aria-hidden />
-              Calibrate
-            </button>
-          </p>
-        )}
-        {calibrating && (
-          <Calibration
-            onDone={(ms) => {
-              setCalibrating(false);
-              if (ms !== null) onSettings({ offsetMs: ms, calibratedOn: settings.outputDevice });
-            }}
-          />
-        )}
-
-        <button
-          type="button"
-          className={`btn wide ${me.ready ? 'is-ready' : host ? '' : 'primary'}`}
-          data-action="party-ready"
-          onClick={toggleReady}
-        >
-          <Hint {...keysOf('party.ready')} {...hints} />
-          <Check strokeWidth={ICON_STROKE} aria-hidden />
-          {me.ready ? 'Ready' : 'I’m ready'}
-          {me.ready && <span className="btn-note">Press again if you are not</span>}
-        </button>
-
-        {counting && left !== null && (
-          <p className="party-countdown" role="status" style={{ ['--left' as string]: left / AUTO_START_S }}>
-            <span className="party-countdown-num" key={left}>
-              {left}
-            </span>
-            <span className="party-countdown-text">
-              Everyone is ready
-              <span className="dim">{nextSong ? `${nextSong.title} starts by itself` : 'Starting'}</span>
-            </span>
-          </p>
-        )}
-        {host ? (
-          <HoldButton
-            label={nextSong ? `Start ${nextSong.title}` : 'Start'}
-            hint={
-              watching
-                ? 'A song is playing.'
-                : !nextSong
-                  ? 'Pick the songs first.'
-                  : !playable(nextSong.id)
-                    ? 'You need this song, with notes, to start it: everyone plays your charts.'
-                    : everyoneReady
-                      ? hints.mode === 'keyboard'
-                        ? 'Hold Enter to start now'
-                        : 'Hold to start now'
-                      : 'Not everyone is ready. Hold to start anyway.'
-            }
-            disabled={!canStart}
-            glyph={pad ? <PadGlyph input={confirmInput(hints.style)} style={hints.style} /> : undefined}
-            glyphStyle={hints.style}
-            onComplete={() => onStartSong(nextIndex)}
-          />
-        ) : (
-          <p className="hint party-wait">
-            <Crown strokeWidth={ICON_STROKE} aria-hidden /> {party.members.find((m) => m.id === party.host)?.name ?? 'The host'} starts each
-            song{nextSong && !hostHas ? ', and needs this one first.' : everyoneReady ? '.' : ' once everyone is ready.'}
-          </p>
-        )}
-        <LeaveButton host={host} hints={hints} />
-      </section>
-    </div>
+      {calibration}
+    </>
   );
 }
 
-/** One song of the set: who has it, and the song on its way to this player (or from the host). */
-function SetCard({
+/**
+ * What there is to say about a song of the set for this player: who has it, or how it is coming.
+ * `fine` where nothing needs a look: everyone has it.
+ */
+function songNote({
   song,
-  i,
   party,
   mine,
-  next,
   serverOn,
   transfer,
   held,
-  by,
 }: {
   song: SetSong;
-  i: number;
   party: PartyState;
   mine: SongMeta | undefined;
-  next: boolean;
   serverOn: boolean;
   transfer: Transfer | undefined;
   /** Downloaded for this party only: it goes when the player leaves, unless they keep it. */
   held: boolean;
-  /** With everyone picking: who put it in. */
-  by?: string;
-}) {
-  const done = party.results.some((r) => r.songIndex === i);
-  const count = party.members.filter((m) => m.have.includes(song.id)).length;
-  let note: React.ReactNode;
+}): { node: React.ReactNode; fine?: boolean } {
   if (transfer?.state === 'getting')
-    note = (
-      <span className="transfer">
-        <CloudDownload strokeWidth={ICON_STROKE} aria-hidden />
-        Getting it · {Math.round(transfer.done * 100)}%
-        <span className="transfer-bar" style={{ ['--done' as string]: transfer.done }} aria-hidden />
-      </span>
-    );
-  else if (transfer?.state === 'sending')
-    note = (
-      <span className="transfer">
-        <CloudUpload strokeWidth={ICON_STROKE} aria-hidden />
-        Sending it to the players who lack it…
-      </span>
-    );
-  else if (transfer?.state === 'failed')
-    note = (
-      <span className="warn">
-        {transfer.message}
-        <button type="button" className="btn small" onClick={() => partySongs.retry(song.id)}>
-          <RefreshCw strokeWidth={ICON_STROKE} aria-hidden />
-          Try again
-        </button>
-      </span>
-    );
-  else if (!mine)
-    note = (
-      <span className="warn">
-        {serverOn
-          ? 'Not in your library yet: it comes from the host’s game, unless they keep their songs to themselves.'
-          : 'Not in your library, and this server does not pass songs on: add it yourself, or you sit it out.'}
-      </span>
-    );
-  else if (held)
-    note = (
-      <span className="transfer held">
-        <CloudDownload strokeWidth={ICON_STROKE} aria-hidden />
-        Here for this party
-        <button type="button" className="btn small" onClick={() => void partySongs.keep(song.id)}>
-          <Download strokeWidth={ICON_STROKE} aria-hidden />
-          Keep it
-        </button>
-      </span>
-    );
-  else note = count === party.members.length ? 'Everyone has it' : `${count} of ${party.members.length} have it`;
-  return (
-    <li className={`set-card ${mine ? '' : 'skipped'} ${next ? 'next' : ''}`} style={{ ['--i' as string]: i }}>
-      <span className="slot-num" aria-hidden>
-        {i + 1}
-      </span>
-      <Cover blob={mine?.cover} title={song.title} />
-      <span className="song-text">
-        <span className="song-title">{song.title}</span>
-        <span className="song-artist">
-          {song.artist}
-          {song.duration > 0 && ` · ${formatTime(song.duration)}`}
-          {by && ` · picked by ${by}`}
-        </span>
-        <span className="set-notes">{note}</span>
-      </span>
-      <span className="set-best">{done ? <span className="dim">Played</span> : next ? <span className="next-tag">Next</span> : null}</span>
-    </li>
-  );
-}
-
-/** The Showdown's options: the host switches them, everyone else sees them. */
-function ShowdownOptionsPanel({
-  party,
-  host,
-  me,
-  hints,
-  on,
-}: {
-  party: PartyState;
-  host: boolean;
-  me: Member;
-  hints: Hints;
-  on: { toggleHits(): void; toggleOnePart(): void; toggleRotation(): void };
-}) {
-  const sd = party.showdown!;
-  const left = party.members.filter((m) => !m.eliminated).length;
-  const onePart = sd.part ?? me.part;
-  const chips: { id: string; binding: string; icon: LucideIcon; label: string; value: string; run(): void }[] = [
-    { id: 'party-hits', binding: 'party.hits', icon: Crosshair, label: 'Hits', value: sd.hits ? 'On' : 'Off', run: on.toggleHits },
-    {
-      id: 'party-one-part',
-      binding: 'party.onePart',
-      icon: PART_ICON[onePart],
-      label: sd.part ? 'Only part' : 'Parts',
-      value: sd.part ? PART_LABEL[onePart] : 'Any',
-      run: on.toggleOnePart,
-    },
-    {
-      id: 'party-rotation',
-      binding: 'party.rotation',
-      icon: ListMusic,
-      label: 'Songs',
-      value: sd.rotation ? 'Rotation' : 'Host’s',
-      run: on.toggleRotation,
-    },
-  ];
-  return (
-    <section className="showdown-rules" aria-label="Showdown options">
-      <h2 className="label">
-        <Swords strokeWidth={ICON_STROKE} aria-hidden /> Showdown
-        {party.songIndex >= 0 && (
-          <span className="label-note">
-            {left} of {party.members.length} still in
-          </span>
-        )}
-      </h2>
-      <ol className="mode-steps compact">
-        {MODES.showdown.steps
-          .filter((_, k) => k !== 1 || sd.hits)
-          .map(([head, text], k) => (
-            <li key={head} className="mode-step">
-              <span className="hero-num">{k + 1}</span>
-              <span>
-                <span className="mode-step-head">{head}</span>
-                <span className="mode-step-text">{text}</span>
-              </span>
-            </li>
-          ))}
-      </ol>
-      <div className="option-chips">
-        {chips.map(({ id, binding, icon: Icon, label, value, run }) => (
-          <button
-            key={id}
-            type="button"
-            className="option-chip"
-            data-action={id}
-            disabled={!host}
-            aria-label={`${label}: ${value}${host ? ', change' : ''}`}
-            onClick={run}
-          >
-            {host && <Hint {...keysOf(binding)} {...hints} />}
-            <Icon strokeWidth={ICON_STROKE} aria-hidden />
-            <span className="option-chip-label">{label}</span>
-            <span className="option-chip-value">{value}</span>
+    return {
+      node: (
+        <>
+          Coming to you, {Math.round(transfer.done * 100)}%
+          <span className="transfer-bar" style={{ ['--done' as string]: transfer.done }} aria-hidden />
+        </>
+      ),
+    };
+  if (transfer?.state === 'sending') return { node: 'Sending it to the players who lack it…' };
+  if (transfer?.state === 'failed')
+    return {
+      node: (
+        <>
+          <span className="warn">{transfer.message}</span>
+          <button type="button" className="link" onClick={() => partySongs.retry(song.id)}>
+            Try again
           </button>
-        ))}
-      </div>
-    </section>
-  );
+        </>
+      ),
+    };
+  if (!mine)
+    return {
+      node: serverOn
+        ? 'You lack it. It comes from the host’s game, unless they keep their songs to themselves.'
+        : 'You lack it, and this server does not pass songs on. Add it yourself, or sit it out.',
+    };
+  if (held)
+    return {
+      node: (
+        <>
+          Here for this party.
+          <button type="button" className="link" onClick={() => void partySongs.keep(song.id)}>
+            Keep it
+          </button>
+        </>
+      ),
+    };
+  const count = party.members.filter((m) => m.have.includes(song.id)).length;
+  return { node: `${count} of ${party.members.length} have it`, fine: count === party.members.length };
 }
 
 /* While a song plays ---------------------------------------------------------------------- */
@@ -1795,11 +1711,6 @@ function ShowdownBoard({ me }: { me: string }) {
           {ranked.length} playing · {cut === 1 ? 'the best one wins' : `top ${cut} go through`}
         </li>
       </ol>
-      {at >= 0 && (
-        <p className={`sd-place ${safe ? '' : 'danger'}`} key={at} aria-label={`You are ${ordinal(at + 1)}`}>
-          {ordinal(at + 1)}
-        </p>
-      )}
     </>
   );
 }
@@ -1829,7 +1740,7 @@ function BoardRow({
         {threat && <Swords className="aim" strokeWidth={ICON_STROKE} aria-label="Their Strike would hit you" />} {name}
       </span>
       <span className="num">{l.score.toLocaleString()}</span>
-      <span className="dim num">{l.done ? 'done' : l.out ? 'left' : l.hit ? 'hit' : `×${l.streak}`}</span>
+      <span className="dim num">{l.done ? 'done' : l.out ? 'left' : l.hit ? 'hit' : `${l.streak} streak`}</span>
     </li>
   );
 }
@@ -2261,10 +2172,11 @@ function ShowdownBetween({
             <div className="pause-card">
               <h2 className="display">{host ? 'End the party?' : 'Leave the party?'}</h2>
               <p className="hint">{host ? 'It ends for everyone in it.' : 'You leave the Showdown. The others play on.'}</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Stay
+                <EscHint />
               </button>
-              <button type="button" className="btn primary wide" onClick={() => online.leaveParty()}>
+              <button type="button" className="btn wide" onClick={() => online.leaveParty()}>
                 {host ? 'End the party' : 'Leave'}
               </button>
             </div>
@@ -2275,7 +2187,7 @@ function ShowdownBetween({
   );
 }
 
-function PartyResults({ party, s, settings, onBack, onStartSong }: PartyProps & { me: Member }) {
+function PartyResults({ party, s, settings, onBack, onStartSong, library }: PartyProps & { me: Member }) {
   const hints = useHints(settings);
   const me = s.account!.id;
   const host = party.host === me;
@@ -2287,10 +2199,8 @@ function PartyResults({ party, s, settings, onBack, onStartSong }: PartyProps & 
 
   useActions([
     backAction(onBack),
-    ...(host && !last
-      ? [{ id: 'party-next', label: 'Next song', icon: SkipForward, ...keysOf('party.next'), primary: true, run: next }]
-      : []),
-    ...(host ? [{ id: 'party-lobby', label: 'Back to the lobby', icon: Undo2, ...keysOf('party.lobby'), run: lobby }] : []),
+    ...(host && !last ? [{ id: 'party-next', label: 'Next song', icon: SkipForward, ...keysOf('party.next'), bar: false, run: next }] : []),
+    ...(host ? [{ id: 'party-lobby', label: 'Back to the lobby', icon: Undo2, ...keysOf('party.lobby'), bar: false, run: lobby }] : []),
     ...leaveAction(host),
   ]);
 
@@ -2316,38 +2226,41 @@ function PartyResults({ party, s, settings, onBack, onStartSong }: PartyProps & 
 
   return (
     <div className="podium-body">
+      <header className="podium-head">
+        <span className="wordmark">Soundwave</span>
+        <span className="dark-tag">
+          {whole ? `Versus, ${party.set.length} songs` : `Song ${party.songIndex + 1} of ${party.set.length}, ${song?.title}`}
+        </span>
+      </header>
       <Podium places={places} />
       <div className="podium-main">
-        <p className="podium-kicker">
-          {whole ? `The set, ${party.set.length} songs` : `Song ${party.songIndex + 1} of ${party.set.length}: ${song?.title}`}
-        </p>
         <h1 className="podium-title">{first ? (first.id === me ? 'You take it' : `${first.name} takes it`) : 'Nobody finished'}</h1>
         {lines.length > 0 && <p className="podium-line">{lines.join(' ')}</p>}
         <div className="podium-tables">
-          {whole && <Standings party={party} me={me} />}
-          {whole && <h2 className="label">Last song: {song?.title}</h2>}
-          {results && <ResultTable lines={results.lines} me={me} />}
+          {whole ? (
+            <SetTable party={party} ranked={ranked} me={me} library={library} />
+          ) : (
+            results && <ResultTable lines={results.lines} me={me} />
+          )}
         </div>
         <div className="podium-actions">
           {host ? (
             <>
               {!last && (
-                <button type="button" className="btn primary" data-action="party-next" data-autofocus onClick={next}>
+                <button type="button" className="btn primary big" data-action="party-next" data-autofocus onClick={next}>
+                  Next song
                   <Hint {...keysOf('party.next')} {...hints} />
-                  <SkipForward strokeWidth={ICON_STROKE} aria-hidden />
-                  Next song: {party.set[party.songIndex + 1]?.title}
                 </button>
               )}
               <button
                 type="button"
-                className={`btn ${last ? 'primary' : ''}`}
+                className={`btn big ${last ? 'primary' : ''}`}
                 data-action="party-lobby"
                 data-autofocus={last || undefined}
                 onClick={lobby}
               >
-                <Hint {...keysOf('party.lobby')} {...hints} />
-                <Undo2 strokeWidth={ICON_STROKE} aria-hidden />
                 Back to the lobby
+                <Hint {...keysOf('party.lobby')} {...hints} />
               </button>
             </>
           ) : (
@@ -2412,24 +2325,53 @@ function totalsOf(party: PartyState) {
   return [...totals.values()].sort((a, b) => b.score - a.score);
 }
 
-function Standings({ party, me }: { party: PartyState; me: string }) {
-  const rows = totalsOf(party);
+/** The set song by song: a column for each of the first four (and you), each song's best on black. */
+function SetTable({
+  party,
+  ranked,
+  me,
+  library,
+}: {
+  party: PartyState;
+  ranked: { id: string; name: string }[];
+  me: string;
+  library: Map<string, SongMeta>;
+}) {
+  const at = ranked.findIndex((r) => r.id === me);
+  const cols = ranked.filter((_, i) => i < (at >= 4 ? 3 : 4) || i === at);
   return (
-    <ol className="set-cards party-results">
-      {rows.map((t, i) => (
-        <li key={t.id} className={`set-card party-result ${t.id === me ? 'me' : ''}`} style={{ ['--i' as string]: i }}>
-          <span className="slot-num">{i === 0 ? <Crown strokeWidth={ICON_STROKE} aria-label="Winner" /> : i + 1}</span>
-          <span className="song-text">
-            <span className="song-title">{t.name}</span>
-            <span className="song-artist">
-              {t.songs} of {party.results.length} songs
-            </span>
-          </span>
-          <span className="set-best">
-            <span className="num">{t.score.toLocaleString()}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
+    <table className="set-table">
+      <thead>
+        <tr>
+          <th scope="col">
+            <span className="sr-only">Song</span>
+          </th>
+          {cols.map((c) => (
+            <th key={c.id} scope="col">
+              {c.id === me ? 'You' : c.name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {party.set.map((song, i) => {
+          const lines = party.results.find((r) => r.songIndex === i)?.lines ?? [];
+          const top = Math.max(0, ...lines.map((l) => l.result?.score ?? 0));
+          return (
+            <tr key={song.id}>
+              <th scope="row">{library.get(song.id)?.title ?? song.title}</th>
+              {cols.map((c) => {
+                const score = lines.find((l) => l.id === c.id)?.result?.score;
+                return (
+                  <td key={c.id}>
+                    {score === undefined ? '–' : <span className={score === top ? 'best' : ''}>{score.toLocaleString()}</span>}
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }

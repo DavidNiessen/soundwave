@@ -18,6 +18,7 @@ export type Area =
   | 'lists'
   | 'home'
   | 'library'
+  | 'details'
   | 'lobby'
   | 'results'
   | 'online'
@@ -37,6 +38,7 @@ export const AREAS: { id: Area; label: string }[] = [
   { id: 'lists', label: 'Songs, stages and replays' },
   { id: 'home', label: 'Main menu' },
   { id: 'library', label: 'Music library' },
+  { id: 'details', label: 'A song’s page' },
   { id: 'lobby', label: 'Before a song' },
   { id: 'results', label: 'After a song' },
   { id: 'online', label: 'Online tab' },
@@ -112,6 +114,10 @@ export const COMMANDS: Command[] = [
     { id: 'library.ready', label: 'Ready up', key: 'KeyR', pad: 'b9' },
     { id: 'library.share', label: 'Share my songs with the server, or stop', key: 'KeyH' },
   ]),
+  ...cmd('details', [
+    { id: 'details.set', label: 'Put the song in your setlist, or take it out', key: 'KeyX', pad: 'b3' },
+    { id: 'details.preview', label: 'Play or stop the preview', key: 'Space', pad: 'b2' },
+  ]),
   ...cmd('lobby', [
     { id: 'lobby.part', label: 'Next part', pad: 'b3' },
     { id: 'lobby.difficulty', label: 'Next difficulty', pad: 'b2' },
@@ -119,6 +125,7 @@ export const COMMANDS: Command[] = [
     { id: 'lobby.part2', label: 'Lead', key: 'Digit2' },
     { id: 'lobby.part3', label: 'Bass', key: 'Digit3' },
     { id: 'lobby.part4', label: 'Drums', key: 'Digit4' },
+    { id: 'lobby.settings', label: 'Settings', key: 'KeyS', pad: 'b8' },
   ]),
   ...cmd('results', [
     { id: 'results.retry', label: 'Play again', key: 'KeyR', pad: 'b3' },
@@ -127,6 +134,7 @@ export const COMMANDS: Command[] = [
     { id: 'results.part2', label: 'Next song: lead', key: 'Digit2' },
     { id: 'results.part3', label: 'Next song: bass', key: 'Digit3' },
     { id: 'results.part4', label: 'Next song: drums', key: 'Digit4' },
+    { id: 'results.replays', label: 'Watch the replays (after a set)', key: 'KeyV', pad: 'b8' },
   ]),
   // The Online tab, signed in: a party to start or join, the server's boards, the player's look and account.
   ...cmd('online', [
@@ -134,6 +142,7 @@ export const COMMANDS: Command[] = [
     { id: 'party.join', label: 'Join a party', key: 'KeyJ', pad: 'b2' },
     { id: 'party.signOut', label: 'Your account (sign out, save your data)', key: 'KeyO' },
     { id: 'party.export', label: 'Save my data from the server (in Your account)', key: 'KeyD' },
+    { id: 'party.backup', label: 'Back up my identity (in Your account; signed out: bring one back)', key: 'KeyB' },
     { id: 'party.invite', label: 'Invite a friend', key: 'KeyF', pad: 'b8' },
     { id: 'party.boards', label: 'Leaderboards', key: 'KeyG', pad: 'b10' },
     { id: 'party.avatar', label: 'Your look on the stage', key: 'KeyV' },
@@ -169,6 +178,8 @@ export const COMMANDS: Command[] = [
   ...cmd('boards', [
     { id: 'boards.prevSong', label: 'Previous song', key: 'Comma', pad: 'b6' },
     { id: 'boards.nextSong', label: 'Next song', key: 'Period', pad: 'b7' },
+    { id: 'boards.part', label: 'Next part', key: 'KeyP' },
+    { id: 'boards.search', label: 'Find a song', key: 'Slash' },
     { id: 'boards.difficulty', label: 'Next difficulty', key: 'KeyF', pad: 'b2' },
     { id: 'boards.week', label: 'This week, or all time', key: 'KeyW', pad: 'b3' },
     { id: 'boards.replays', label: 'Song boards, or shared replays', key: 'KeyR', pad: 'b8' },
@@ -213,8 +224,10 @@ export const COMMANDS: Command[] = [
   // The speed is changed with the tab buttons (Q and E, the shoulder buttons).
   ...cmd('replay', [
     { id: 'replay.play', label: 'Play or pause', key: 'Space', pad: 'b3' },
-    { id: 'replay.back', label: 'Back 10 seconds', key: 'KeyJ', pad: 'b6' },
-    { id: 'replay.forward', label: 'Forward 10 seconds', key: 'KeyL', pad: 'b7' },
+    { id: 'replay.back', label: 'Back 5 seconds', key: 'ArrowLeft', key2: 'KeyJ', pad: 'b6' },
+    { id: 'replay.forward', label: 'On 5 seconds', key: 'ArrowRight', key2: 'KeyL', pad: 'b7' },
+    { id: 'replay.faster', label: 'Faster', key: 'ArrowUp' },
+    { id: 'replay.slower', label: 'Slower', key: 'ArrowDown' },
     { id: 'replay.restart', label: 'From the start', key: 'Home', pad: 'b8' },
     { id: 'replay.controls', label: 'Show or hide the controls', key: 'KeyH', pad: 'b2' },
     { id: 'replay.export', label: 'Export a video', key: 'KeyV', pad: 'b11' },
@@ -359,7 +372,7 @@ const SCREENS: ((c: Command) => boolean)[] = [
   (c) => (always(c) && c.id !== 'home.settings') || isIn(c, 'stages') || isIn(c, 'lists'),
   (c) => always(c) || c.id.startsWith('home.replay') || isIn(c, 'lists'),
   (c) => isIn(c, 'library') || isIn(c, 'lists'),
-  ...(['lobby', 'results', 'party', 'between', 'boards', 'admin', 'look', 'settings', 'song', 'replay', 'editor'] as const).map(
+  ...(['details', 'lobby', 'results', 'party', 'between', 'boards', 'admin', 'look', 'settings', 'song', 'replay', 'editor'] as const).map(
     (a) => (c: Command) => isIn(c, a),
   ),
 ];

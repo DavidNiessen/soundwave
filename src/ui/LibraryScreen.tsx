@@ -19,14 +19,16 @@ import {
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isTextField } from '../input/inputMode';
 import { canPlay, type AnalysisStatus } from '../analysis/manager';
-import { PARTS } from '../chart/types';
 import type { Settings } from '../game/settings';
 import { bestAccuracies, formatTime, SET_MAX } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
 import type { SharedSong } from '../net/protocol';
 import { Hint, useActions, useHints } from './actions';
 import { Cover } from './Cover';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
+import { PageHead } from './PageHead';
+import { useNarrow } from './useNarrow';
+import { TAB_EVENT } from '../input/menuNav';
+import { ICON_STROKE } from './icons';
 import { Figure, Grooves, Hex, tintStyle, useNear, useTint } from './MatchArt';
 import { useStageCovered } from './useStageCovered';
 import { useSetlistMotion } from './useSetlistMotion';
@@ -108,11 +110,18 @@ export interface ServerLibrary {
 
 type Sort = 'title' | 'artist' | 'newest' | 'length' | 'stars';
 const SORTS: [Sort, string][] = [
-  ['title', 'Title'],
-  ['artist', 'Artist'],
-  ['newest', 'Newest'],
-  ['length', 'Length'],
-  ['stars', 'Stars'],
+  ['newest', 'Newest first'],
+  ['title', 'By title'],
+  ['artist', 'By artist'],
+  ['length', 'Shortest first'],
+  ['stars', 'Best played first'],
+];
+/** Which songs the grid shows, where a server has some too. */
+type Source = 'all' | 'device' | 'server';
+const SOURCES: [Source, string][] = [
+  ['all', 'All songs'],
+  ['device', 'On this device'],
+  ['server', 'From the server'],
 ];
 const SORT_KEY = 'soundwave.library-sort';
 
@@ -123,7 +132,7 @@ function loadSort(): Sort {
   } catch {
     /* storage unavailable */
   }
-  return 'title';
+  return 'newest';
 }
 
 /** What analysis is doing right now, for the label beside its progress bar. */
@@ -170,10 +179,26 @@ export function LibraryScreen({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   /** The open song menu: the songs it is for and where it opens. */
-  const [menu, setMenu] = useState<{ ids: string[]; at: { x: number; y: number }; remove?: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ ids: string[]; at: { x: number; y: number } | null; remove?: boolean } | null>(null);
   const [sort, setSort] = useState<Sort>(loadSort);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<Source>('all');
+  // Once the server's songs are gone (signed out), the player's own are all there is.
+  const sources = (server?.songs.length ?? 0) > 0;
+  const from: Source = sources ? source : 'all';
+  // Previous and next tab step through them.
+  useEffect(() => {
+    if (!sources) return;
+    const step = (e: Event) => {
+      if (document.querySelector('[data-modal]')) return;
+      const at = SOURCES.findIndex(([id]) => id === from) + (e as CustomEvent<number>).detail;
+      if (SOURCES[at]) setSource(SOURCES[at][0]);
+    };
+    window.addEventListener(TAB_EVENT, step);
+    return () => window.removeEventListener(TAB_EVENT, step);
+  }, [sources, from]);
+  const narrow = useNarrow();
   const hints = useHints(settings);
 
   /** Best stars per song, over every part and difficulty. */
@@ -189,11 +214,13 @@ export function LibraryScreen({
 
   // The server's songs, narrowed by the search too.
   const serverShown = useMemo(() => {
+    if (from === 'device') return [];
     const q = query.trim().toLowerCase();
     const list = server?.songs ?? [];
     return q ? list.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(q)) : list;
-  }, [server?.songs, query]);
+  }, [server?.songs, query, from]);
   const shown = useMemo(() => {
+    if (from === 'server') return [];
     const q = query.trim().toLowerCase();
     const list = q ? songs.filter((s) => `${s.title} ${s.artist} ${s.album ?? ''}`.toLowerCase().includes(q)) : [...songs];
     const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
@@ -209,7 +236,7 @@ export function LibraryScreen({
               : text(a.title, b.title),
     );
     return list;
-  }, [songs, query, sort, bestStars]);
+  }, [songs, query, sort, bestStars, from]);
 
   const byId = useMemo(() => new Map(songs.map((s) => [s.id, s])), [songs]);
   const current = (currentId && byId.get(currentId)) || shown[0] || null;
@@ -264,7 +291,7 @@ export function LibraryScreen({
 
   /**
    * Opens the song menu: for the selection when there is one (and the song pressed is in it), else
-   * for that song alone. Without a pointer it opens beside the song.
+   * for that song alone. Without a pointer it opens as a card in the middle of the screen.
    */
   const openMenu = (song: SongMeta | null = current, at?: { x: number; y: number }, remove = false) => {
     let ids: string[];
@@ -273,12 +300,7 @@ export function LibraryScreen({
       ids = [song.id];
       if (selected.size) setSelected(new Set());
     } else return;
-    if (!at) {
-      const row = document.querySelector(`.song-item[data-preview="${CSS.escape(song?.id ?? ids[0])}"] .song-row`);
-      const r = row?.getBoundingClientRect();
-      at = r ? { x: r.left + r.width * 0.45, y: r.bottom + 4 } : { x: innerWidth / 2, y: innerHeight / 3 };
-    }
-    setMenu({ ids, at, remove });
+    setMenu({ ids, at: at ?? null, remove });
   };
 
   // The keyboard's menu key and Shift+F10 open the menu too; Ctrl+A selects every song shown.
@@ -310,12 +332,14 @@ export function LibraryScreen({
     return () => el.removeEventListener('keydown', key);
   }, []);
 
+  const gettingThem = gathering !== null && gathering !== undefined;
+  const readyLabel = gettingThem ? `Getting the songs… ${Math.round(gathering * 100)}%` : forParty ? 'Back to the party' : 'Ready up';
   const selecting = selected.size > 0;
   const isSelected = !!current && selected.has(current.id);
   useActions([
     selecting
       ? { id: 'back', label: 'Clear selection', icon: X, kbd: 'Escape', sfx: 'back', run: () => setSelected(new Set()) }
-      : { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: onBack },
+      : { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack },
     ...(server?.canShare
       ? [
           {
@@ -333,7 +357,6 @@ export function LibraryScreen({
       label: 'Song details',
       icon: Info,
       ...keysOf('library.details'),
-      bar: false,
       disabled: !current,
       run: () => current && onDetails(current),
     },
@@ -347,7 +370,7 @@ export function LibraryScreen({
     },
     {
       id: 'select',
-      label: isSelected ? 'Deselect' : 'Select',
+      label: isSelected ? 'Deselect' : 'Select several',
       icon: CheckSquare,
       ...keysOf('lists.select'),
       disabled: !current,
@@ -368,16 +391,13 @@ export function LibraryScreen({
     { id: 'add', label: 'Add songs', icon: Upload, ...keysOf('library.add'), bar: false, run: onAdd },
     {
       id: 'ready',
-      label:
-        gathering !== null && gathering !== undefined
-          ? `Getting the songs… ${Math.round(gathering * 100)}%`
-          : forParty
-            ? 'Back to the party'
-            : 'Ready up',
+      label: readyLabel,
       icon: Play,
       ...keysOf('library.ready'),
       primary: true,
-      disabled: picked.length === 0 || (gathering !== null && gathering !== undefined),
+      // On a wide screen it stands under the setlist.
+      bar: narrow,
+      disabled: picked.length === 0 || gettingThem,
       run: onReady,
     },
   ]);
@@ -386,190 +406,190 @@ export function LibraryScreen({
 
   return (
     <div className="page library">
-      <header className="page-head">
-        <h1 className="page-title">Music library</h1>
-        <p className="head-count">
-          {songs.length} {songs.length === 1 ? 'song' : 'songs'}
-        </p>
-      </header>
-      <div className="toolbar" data-nav-group="toolbar">
-        <label className="search" data-ring-box>
-          <Search strokeWidth={ICON_STROKE} aria-hidden />
-          <input
-            ref={search}
-            type="search"
-            placeholder="Search songs"
-            aria-label="Search your library by title, artist or album"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            spellCheck={false}
-            enterKeyHint="search"
-          />
-          {query ? (
-            <button
-              type="button"
-              className="icon-btn small"
-              aria-label="Clear search"
-              data-nav-skip
-              onClick={() => (setQuery(''), search.current?.focus())}
-            >
-              <X strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
-          ) : (
-            <Hint
-              kbd={keysOf('library.search').kbd}
-              mode={hints.mode === 'keyboard' || hints.mode === 'mouse' ? hints.mode : 'touch'}
-              style={hints.style}
+      <PageHead
+        title="Music library"
+        hints={hints}
+        onBack={selecting ? () => setSelected(new Set()) : onBack}
+        backLabel={selecting ? 'Clear selection' : 'Back'}
+      >
+        <div className="head-tools" data-nav-group="toolbar">
+          <label className="find white" data-ring-box>
+            {hints.mode === 'keyboard' || hints.mode === 'mouse' ? (
+              <Hint kbd={keysOf('library.search').kbd} mode={hints.mode} style={hints.style} />
+            ) : (
+              <Search strokeWidth={ICON_STROKE} aria-hidden />
+            )}
+            <input
+              ref={search}
+              type="search"
+              placeholder="Title, artist or album"
+              aria-label="Search your library by title, artist or album"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              spellCheck={false}
+              enterKeyHint="search"
             />
-          )}
-        </label>
-        <button type="button" className="btn" data-action="sort" onClick={cycleSort} aria-label={`Sort by ${sortLabel}. Press to change.`}>
-          <Hint {...keysOf('library.sort')} {...hints} />
-          <ArrowUpDown strokeWidth={ICON_STROKE} aria-hidden />
-          <span className="btn-label">{sortLabel}</span>
-        </button>
-        <button
-          type="button"
-          className="btn"
-          data-action="add"
-          aria-label={importing ? `Importing ${importing} songs` : 'Add songs'}
-          onClick={onAdd}
-        >
-          <Hint {...keysOf('library.add')} {...hints} />
-          <Upload strokeWidth={ICON_STROKE} aria-hidden />
-          <span className="btn-label">{importing ? `Importing ${importing}…` : 'Add songs'}</span>
-        </button>
-        {server?.canShare && (
+            {query && (
+              <button
+                type="button"
+                className="icon-btn small"
+                aria-label="Clear search"
+                data-nav-skip
+                onClick={() => (setQuery(''), search.current?.focus())}
+              >
+                <X strokeWidth={ICON_STROKE} aria-hidden />
+              </button>
+            )}
+          </label>
           <button
             type="button"
-            className={`btn ${server.sharing ? 'is-on' : ''}`}
-            data-action="share"
-            aria-pressed={server.sharing}
-            title={`Your songs ${server.sharing ? 'are' : 'are not'} shared with ${server.name}`}
-            onClick={server.onShare}
+            className="btn"
+            data-action="sort"
+            onClick={cycleSort}
+            aria-label={`Sorted: ${sortLabel}. Press to change.`}
           >
-            <Hint {...keysOf('library.share')} {...hints} />
-            <Share2 strokeWidth={ICON_STROKE} aria-hidden />
-            <span className="btn-label">
-              {server.sharing ? (server.left ? `Sharing · ${server.left} to go` : 'Sharing my songs') : 'Share my songs'}
-            </span>
+            {sortLabel}
+            <Hint {...keysOf('library.sort')} {...hints} />
           </button>
-        )}
-      </div>
+          {server?.canShare && (
+            <button
+              type="button"
+              className={`btn ${server.sharing ? 'is-on' : ''}`}
+              data-action="share"
+              aria-pressed={server.sharing}
+              title={`Your songs ${server.sharing ? 'are' : 'are not'} shared with ${server.name}`}
+              onClick={server.onShare}
+            >
+              {server.sharing ? (server.left ? `Sharing, ${server.left} to go` : 'Sharing my songs') : 'Share my songs'}
+              <Hint {...keysOf('library.share')} {...hints} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn"
+            data-action="add"
+            aria-label={importing ? `Importing ${importing} songs` : 'Add songs'}
+            onClick={onAdd}
+          >
+            {importing ? `Importing ${importing}…` : 'Add songs'}
+            <Hint {...keysOf('library.add')} {...hints} />
+          </button>
+        </div>
+      </PageHead>
 
       <div className="library-body">
-        <ul className="song-list song-grid" data-nav-group="songs" aria-label="Songs">
-          {shown.map((s, i) => {
-            const st = status[s.id] ?? { state: 'idle' };
-            const slot = setlist.indexOf(s.id);
-            // Playable: analysed, with notes on some part. Only such a song goes in the setlist.
-            const ready = canPlay(st);
-            const busy = st.state === 'analyzing' || st.state === 'queued';
-            const full = setlist.length >= SET_MAX && slot < 0;
-            const chosen = selected.has(s.id);
-            return (
-              <SongTile
-                key={s.id}
-                song={s}
-                className={`song-item ${slot >= 0 ? 'picked' : ''} ${current?.id === s.id ? 'current' : ''} ${chosen ? 'selected' : ''}`}
-                style={{ ['--i' as string]: Math.min(i, 12) }}
-              >
-                <button
-                  type="button"
-                  className="song-row"
-                  data-autofocus={i === 0 ? '' : undefined}
-                  aria-pressed={ready ? slot >= 0 : undefined}
-                  aria-label={`${chosen ? 'Selected. ' : ''}${s.title} by ${s.artist}. ${!ready ? (busy ? 'Being analyzed.' : st.noNotes ? 'No notes found.' : 'Not ready to play.') + ' Opens song details.' : slot >= 0 ? `In the setlist at ${slot + 1}. Press to remove.` : full ? 'The setlist is full.' : 'Press to add to the setlist.'}`}
-                  onFocus={() => setCurrentId(s.id)}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && setCurrentId(s.id)}
-                  onClick={(e) => {
-                    setCurrentId(s.id);
-                    // Ctrl (Cmd on a Mac) picks one song more or less, Shift a run of them.
-                    if (e.ctrlKey || e.metaKey) return pick(s.id);
-                    if (e.shiftKey) return pickRange(s.id);
-                    if (selecting) setSelected(new Set());
-                    setAnchor(s.id);
-                    if (ready) onToggle(s);
-                    else onDetails(s);
-                  }}
-                  onContextMenu={(e) => {
-                    // A right-click, or a long press on a touchscreen.
-                    e.preventDefault();
-                    setCurrentId(s.id);
-                    openMenu(s, { x: e.clientX, y: e.clientY });
-                  }}
+        <div className="library-songs">
+          {sources && (
+            <div className="source-row" role="tablist" aria-label="Which songs" data-nav-group="sources">
+              {SOURCES.map(([id, label]) => (
+                <button key={id} type="button" role="tab" className="source" aria-selected={from === id} onClick={() => setSource(id)}>
+                  {label}
+                </button>
+              ))}
+              {hints.mode !== 'touch' && (
+                <span className="source-keys" aria-hidden>
+                  <Hint {...keysOf('menus.tabPrev')} {...hints} />
+                  <Hint {...keysOf('menus.tabNext')} {...hints} />
+                </span>
+              )}
+            </div>
+          )}
+          <ul className="song-list song-grid" data-nav-group="songs" aria-label="Songs">
+            {shown.map((s, i) => {
+              const st = status[s.id] ?? { state: 'idle' };
+              const slot = setlist.indexOf(s.id);
+              // Playable: analysed, with notes on some part. Only such a song goes in the setlist.
+              const ready = canPlay(st);
+              const busy = st.state === 'analyzing' || st.state === 'queued';
+              const full = setlist.length >= SET_MAX && slot < 0;
+              const chosen = selected.has(s.id);
+              return (
+                <SongTile
+                  key={s.id}
+                  song={s}
+                  className={`song-item ${slot >= 0 ? 'picked' : ''} ${current?.id === s.id ? 'current' : ''} ${chosen ? 'selected' : ''}`}
+                  style={{ ['--i' as string]: Math.min(i, 12) }}
                 >
-                  {chosen && (
-                    <span className="select-mark" aria-hidden>
-                      <Check strokeWidth={3} />
-                    </span>
-                  )}
-                  <Cover blob={s.cover} title={s.title} />
-                  <Hex value={best.get(s.id)} />
-                  <span className="song-text">
-                    <span className="song-title">{s.title}</span>
-                    <span className="song-artist">{s.artist}</span>
-                  </span>
-                  <span className="song-side">
-                    {busy ? (
-                      <span className="song-busy">{st.state === 'queued' ? 'Waiting' : `${Math.round((st.progress ?? 0) * 100)}%`}</span>
-                    ) : ready ? (
-                      bestStars.has(s.id) && <Stars n={bestStars.get(s.id)!} />
-                    ) : (
-                      <StatusPill status={st} />
+                  <button
+                    type="button"
+                    className="song-row"
+                    data-autofocus={i === 0 ? '' : undefined}
+                    aria-pressed={ready ? slot >= 0 : undefined}
+                    aria-label={`${chosen ? 'Selected. ' : ''}${s.title} by ${s.artist}. ${!ready ? (busy ? 'Being analyzed.' : st.noNotes ? 'No notes found.' : 'Not ready to play.') + ' Opens song details.' : slot >= 0 ? `In the setlist at ${slot + 1}. Press to remove.` : full ? 'The setlist is full.' : 'Press to add to the setlist.'}`}
+                    onFocus={() => setCurrentId(s.id)}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && setCurrentId(s.id)}
+                    onClick={(e) => {
+                      setCurrentId(s.id);
+                      // Ctrl (Cmd on a Mac) picks one song more or less, Shift a run of them.
+                      if (e.ctrlKey || e.metaKey) return pick(s.id);
+                      if (e.shiftKey) return pickRange(s.id);
+                      if (selecting) setSelected(new Set());
+                      setAnchor(s.id);
+                      if (ready) onToggle(s);
+                      else onDetails(s);
+                    }}
+                    onContextMenu={(e) => {
+                      // A right-click, or a long press on a touchscreen.
+                      e.preventDefault();
+                      setCurrentId(s.id);
+                      openMenu(s, { x: e.clientX, y: e.clientY });
+                    }}
+                  >
+                    {chosen && (
+                      <span className="select-mark" aria-hidden>
+                        <Check strokeWidth={3} />
+                      </span>
                     )}
+                    <Cover blob={s.cover} title={s.title} />
+                    <Hex value={best.get(s.id)} />
+                    <span className="song-text">
+                      <span className="song-title">{s.title}</span>
+                      <span className="song-artist">
+                        {busy
+                          ? st.state === 'queued'
+                            ? 'Waiting to be analyzed'
+                            : `Being analyzed, ${Math.round((st.progress ?? 0) * 100)}%`
+                          : [s.artist, s.duration > 0 ? formatTime(s.duration) : ''].filter(Boolean).join(', ')}
+                      </span>
+                      {!busy && !ready && <StatusPill status={st} />}
+                    </span>
                     {previewing === s.id && (
                       <span className="song-playing" role="img" aria-label="Playing a preview">
                         <Volume2 strokeWidth={ICON_STROKE} aria-hidden />
                       </span>
                     )}
-                    <span className="song-length">{formatTime(s.duration)}</span>
-                  </span>
-                  <span className={`slot-badge ${slot >= 0 ? 'on' : ''}`} aria-hidden>
-                    {slot >= 0 ? slot + 1 : ready && !full ? <Plus strokeWidth={ICON_STROKE} /> : null}
-                  </span>
-                  {busy && (
-                    <span className="meter row-meter" aria-hidden>
-                      <span style={{ width: `${Math.round((st.progress ?? 0) * 100)}%` }} />
+                    <span className={`slot-badge ${slot >= 0 ? 'on' : ''}`} aria-hidden>
+                      {slot >= 0 ? slot + 1 : ready && !full ? <Plus strokeWidth={ICON_STROKE} /> : null}
                     </span>
-                  )}
+                    {busy && (
+                      <span className="meter row-meter" aria-hidden>
+                        <span style={{ width: `${Math.round((st.progress ?? 0) * 100)}%` }} />
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn row-info"
+                    data-nav-skip
+                    aria-label={`Options for ${s.title}`}
+                    onClick={() => (setCurrentId(s.id), openMenu(s))}
+                  >
+                    <Ellipsis strokeWidth={3} aria-hidden />
+                  </button>
+                </SongTile>
+              );
+            })}
+            {shown.length === 0 && query && (
+              <li className="empty-note">
+                <p>No song matches “{query.trim()}”.</p>
+                <button type="button" className="btn" onClick={() => setQuery('')}>
+                  Clear search
                 </button>
-                <button
-                  type="button"
-                  className="icon-btn row-info"
-                  data-nav-skip
-                  aria-label={`Details for ${s.title}`}
-                  onClick={() => (setCurrentId(s.id), onDetails(s))}
-                >
-                  <Info strokeWidth={ICON_STROKE} aria-hidden />
-                </button>
-              </SongTile>
-            );
-          })}
-          {shown.length === 0 && query && (
-            <li className="empty-note">
-              <p>No song matches “{query.trim()}”.</p>
-              <button type="button" className="btn" onClick={() => setQuery('')}>
-                Clear search
-              </button>
-            </li>
-          )}
-          {!query && (
-            <li className={`song-item add ${songs.length ? '' : 'only'}`}>
-              {songs.length ? (
-                <button type="button" className="song-row" data-autofocus={shown.length ? undefined : ''} onClick={onAdd}>
-                  <span className="cover add-cover" aria-hidden>
-                    <Plus strokeWidth={ICON_STROKE} />
-                  </span>
-                  <span className="song-text">
-                    <span className="song-title">Add your music</span>
-                    <span className="song-artist">
-                      {hints.mode === 'touch' ? 'Pick files from this device.' : 'Drop files anywhere or browse.'} MP3, WAV, FLAC, OGG, M4A.
-                    </span>
-                  </span>
-                </button>
-              ) : (
-                // Nothing here yet: the one thing to do is a card as large as the library.
+              </li>
+            )}
+            {/* Nothing here yet: the one thing to do is a card as large as the library. */}
+            {!query && songs.length === 0 && from !== 'server' && (
+              <li className="song-item add only">
                 <button type="button" className="tile poster lit" data-autofocus onClick={onAdd}>
                   <Grooves />
                   <Figure who="band" />
@@ -581,88 +601,83 @@ export function LibraryScreen({
                     </span>
                   </span>
                 </button>
-              )}
-            </li>
-          )}
-          {/* The server's songs the player does not have: pressed, streamed to play, or downloaded. */}
-          {server && serverShown.length > 0 && (
-            <li className="song-list-head" aria-hidden>
-              <Cloud strokeWidth={ICON_STROKE} />
-              On {server.name} · {serverShown.length} {serverShown.length === 1 ? 'song' : 'songs'}
-              <span className="dim">{server.stream ? 'Press one to stream it into your setlist' : 'Press one to download it'}</span>
-            </li>
-          )}
-          {server &&
-            serverShown.map((x) => {
-              const coming = server.coming[x.id];
-              const slot = setlist.indexOf(x.id);
-              const full = setlist.length >= SET_MAX && slot < 0;
-              const failed = server.failed[x.id];
-              return (
-                <SongTile
-                  key={x.id}
-                  // It previews as a song of the library does, once its audio has come (resting on it fetches it).
-                  song={{ id: x.id, title: x.title }}
-                  className={`song-item server-song ${slot >= 0 ? 'in-set' : ''} ${coming ? 'coming' : ''} ${failed && !coming ? 'failed' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="song-row"
-                    aria-pressed={server.stream ? slot >= 0 : undefined}
-                    aria-label={`${x.title} by ${x.artist}, on the server${x.by ? `, shared by ${x.by}` : ''}. ${
-                      coming ? `${Math.round(coming.progress * 100)}% here. ` : ''
-                    }${
-                      !server.stream
-                        ? coming
-                          ? 'Being downloaded.'
-                          : 'Press to download it.'
-                        : slot >= 0
-                          ? `In the setlist at ${slot + 1}. Press to remove.`
-                          : full
-                            ? 'The setlist is full.'
-                            : 'Press to stream it into the setlist.'
-                    }`}
-                    onClick={() => !(coming && !server.stream) && server.onPlay(x)}
-                    onFocus={() => rest(x)}
-                    onBlur={() => clearTimeout(restTimer.current)}
-                    onPointerEnter={(e) => e.pointerType === 'mouse' && rest(x)}
-                    onPointerLeave={() => clearTimeout(restTimer.current)}
+              </li>
+            )}
+            {/* The server's songs the player does not have: pressed, streamed to play, or downloaded. */}
+            {server &&
+              serverShown.map((x) => {
+                const coming = server.coming[x.id];
+                const slot = setlist.indexOf(x.id);
+                const full = setlist.length >= SET_MAX && slot < 0;
+                const failed = server.failed[x.id];
+                return (
+                  <SongTile
+                    key={x.id}
+                    // It previews as a song of the library does, once its audio has come (resting on it fetches it).
+                    song={{ id: x.id, title: x.title }}
+                    className={`song-item server-song ${slot >= 0 ? 'in-set' : ''} ${coming ? 'coming' : ''} ${failed && !coming ? 'failed' : ''}`}
                   >
-                    <Cover title={x.title} />
-                    <span className="song-text">
-                      <span className="song-title">{x.title}</span>
-                      <span className="song-artist">
-                        {x.artist}
-                        {x.duration > 0 && ` · ${formatTime(x.duration)}`}
-                        {x.by && ` · shared by ${x.by}`}
+                    <button
+                      type="button"
+                      className="song-row"
+                      aria-pressed={server.stream ? slot >= 0 : undefined}
+                      aria-label={`${x.title} by ${x.artist}, on the server${x.by ? `, shared by ${x.by}` : ''}. ${
+                        coming ? `${Math.round(coming.progress * 100)}% here. ` : ''
+                      }${
+                        !server.stream
+                          ? coming
+                            ? 'Being downloaded.'
+                            : 'Press to download it.'
+                          : slot >= 0
+                            ? `In the setlist at ${slot + 1}. Press to remove.`
+                            : full
+                              ? 'The setlist is full.'
+                              : 'Press to stream it into the setlist.'
+                      }`}
+                      onClick={() => !(coming && !server.stream) && server.onPlay(x)}
+                      onFocus={() => rest(x)}
+                      onBlur={() => clearTimeout(restTimer.current)}
+                      onPointerEnter={(e) => e.pointerType === 'mouse' && rest(x)}
+                      onPointerLeave={() => clearTimeout(restTimer.current)}
+                    >
+                      <Cover title={x.title} />
+                      <Hex value={undefined} />
+                      <span className="song-text">
+                        <span className="song-title">{x.title}</span>
+                        <span className="song-artist">
+                          {coming
+                            ? `On its way, ${Math.round(coming.progress * 100)}%`
+                            : [x.artist, x.duration > 0 ? formatTime(x.duration) : ''].filter(Boolean).join(', ')}
+                        </span>
                       </span>
-                    </span>
-                    <span className="server-song-act">
-                      {coming ? (
-                        <ProgressRing value={coming.progress} />
-                      ) : server.stream && slot >= 0 ? (
-                        <Check strokeWidth={ICON_STROKE} aria-hidden />
-                      ) : server.stream ? (
-                        <Plus strokeWidth={ICON_STROKE} aria-hidden />
-                      ) : (
-                        <Download strokeWidth={ICON_STROKE} aria-hidden />
-                      )}
-                      {!server.stream ? (coming ? 'Downloading' : 'Download') : slot >= 0 ? `In set · ${slot + 1}` : 'Add'}
-                    </span>
-                  </button>
-                </SongTile>
-              );
-            })}
-        </ul>
+                      <span className={`slot-badge ${slot >= 0 ? 'on' : ''}`} aria-hidden>
+                        {coming ? (
+                          <ProgressRing value={coming.progress} />
+                        ) : slot >= 0 ? (
+                          slot + 1
+                        ) : !server.stream ? (
+                          <Download strokeWidth={ICON_STROKE} />
+                        ) : full ? null : (
+                          <Plus strokeWidth={ICON_STROKE} />
+                        )}
+                      </span>
+                      {/* Whose it is, where a song of the player's own has its options. */}
+                      <span className="from-server" title={x.by ? `Shared by ${x.by}` : `On ${server.name}`} aria-hidden>
+                        <Cloud strokeWidth={ICON_STROKE} />
+                      </span>
+                    </button>
+                  </SongTile>
+                );
+              })}
+          </ul>
+        </div>
 
-        <aside className="side" aria-label="Setlist">
-          {current && <NowCard song={current} status={status[current.id] ?? { state: 'idle' }} scores={scores} />}
+        <aside className="side" aria-label="Your setlist">
           <section className="setlist" data-nav-group="setlist">
             <header className="setlist-head">
-              <h2 className="panel-title">Setlist</h2>
+              <h2 className="pane-title">Your setlist</h2>
               <p className="setlist-count" role="status">
-                {picked.length} of {SET_MAX}
-                {setTime && ` · ${setTime}`}
+                {picked.length} of {SET_MAX} songs{setTime && `, ${setTime}`}
               </p>
             </header>
             <ol className="slots" ref={slots}>
@@ -700,13 +715,26 @@ export function LibraryScreen({
                         <span className="slot-num" aria-hidden>
                           {i + 1}
                         </span>
-                        <span className="slot-blank">{i === picked.length ? 'Pick a song' : 'Empty'}</span>
+                        <span className="slot-blank">
+                          Open slot
+                          {i === picked.length && <small>Pick a song</small>}
+                        </span>
                       </div>
                     )}
                   </li>
                 );
               })}
             </ol>
+            <button
+              type="button"
+              className="btn primary big setlist-ready"
+              data-action="ready"
+              disabled={picked.length === 0 || gettingThem}
+              onClick={onReady}
+            >
+              {readyLabel}
+              <Hint {...keysOf('library.ready')} {...hints} />
+            </button>
           </section>
         </aside>
       </div>
@@ -743,59 +771,5 @@ function SongTile({
     <li ref={ref} data-preview={song.id} className={className} style={{ ...tintStyle(tint), ...style }}>
       {children}
     </li>
-  );
-}
-
-/** The highlighted song at a glance: cover, length and the best result on each part. */
-function NowCard({ song, status, scores }: { song: SongMeta; status: SongStatus; scores: BestScore[] }) {
-  const mine = scores.filter((s) => s.songId === song.id);
-  const busy = status.state === 'analyzing' || status.state === 'queued';
-  return (
-    <section className="now" aria-label="Highlighted song" aria-live="off">
-      <Cover blob={song.cover} title={song.title} />
-      <div className="now-text">
-        <h2 className="now-title">{song.title}</h2>
-        <p className="now-artist">
-          {song.artist}
-          {song.duration > 0 && ` · ${formatTime(song.duration)}`}
-        </p>
-        {busy ? (
-          <p className="now-status">{analysisLabel(status)}</p>
-        ) : status.state !== 'ready' ? (
-          <p className="now-status">
-            <StatusPill status={status} />
-          </p>
-        ) : (
-          <ul className="now-bests">
-            {PARTS.map((p) => {
-              const Icon = PART_ICON[p];
-              const best = mine.filter((s) => s.part === p).sort((a, b) => b.stars - a.stars || b.score - a.score)[0];
-              return (
-                <li
-                  key={p}
-                  className={best ? '' : 'none'}
-                  title={
-                    best
-                      ? `${PART_LABEL[p]}: ${best.score.toLocaleString()} on ${DIFFICULTY_LABEL[best.difficulty]}`
-                      : `${PART_LABEL[p]}: not played`
-                  }
-                >
-                  <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                  <span className="sr-only">{PART_LABEL[p]}</span>
-                  {best ? (
-                    <>
-                      <Stars n={best.stars} />
-                      {best.fullCombo && <Check className="fc" strokeWidth={3} aria-label="Full combo" />}
-                    </>
-                  ) : (
-                    <span className="dim">Not played</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </section>
   );
 }

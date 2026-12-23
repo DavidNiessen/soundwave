@@ -1,13 +1,13 @@
 /**
  * The way onto a Soundwave server, shared by the Online tab signed out and the Play together screen:
  * the field that takes an address or anything a friend can send, what it was read as, the servers
- * the player has been on, and the steps from here to playing with friends.
+ * the player has been on, and the rest it may ask for.
  */
-import { Check, ClipboardPaste, Server as ServerIcon, X } from 'lucide-react';
+import { ClipboardPaste, X } from 'lucide-react';
 import { useState, type ReactNode, type Ref } from 'react';
 import { dropServer, knownServers, online, readWayIn } from '../net/client';
 import { ICON_STROKE } from './icons';
-import { Figure, Grooves, type Who } from './MatchArt';
+import { Figure, type Who } from './MatchArt';
 import { notify } from './notify';
 
 const hostOf = (server: string) => server.replace(/^https?:\/\//, '');
@@ -47,23 +47,12 @@ function reading(text: string): { text: ReactNode; warn?: boolean } {
     case 'address':
       return { text: <>Connects to {hostOf(way.server)}. Nothing is sent before you press Connect.</> };
     default:
-      return { text: 'An address looks like play.example.com. An invite is the whole link you were sent.' };
+      return { text: null };
   }
 }
 
 /** The field for a server's address or an invite, with Paste beside it. */
-export function WayInField({
-  value,
-  onChange,
-  inputRef,
-  children,
-}: {
-  value: string;
-  onChange(v: string): void;
-  inputRef?: Ref<HTMLInputElement>;
-  /** The button that goes there. */
-  children: ReactNode;
-}) {
+export function WayInField({ value, onChange, inputRef }: { value: string; onChange(v: string): void; inputRef?: Ref<HTMLInputElement> }) {
   const read = reading(value);
   const paste = async () => {
     try {
@@ -77,11 +66,10 @@ export function WayInField({
   return (
     <div className="way-field">
       <label className="way-label" htmlFor="way-in">
-        Server address or invite
+        Server address or invite link
       </label>
       <div className="way-bar">
         <span className="way-input" data-ring-box>
-          <ServerIcon strokeWidth={ICON_STROKE} aria-hidden />
           <input
             id="way-in"
             ref={inputRef}
@@ -108,9 +96,8 @@ export function WayInField({
             )
           )}
         </span>
-        {children}
       </div>
-      <p id="way-read" className={`way-read ${read.warn ? 'warn' : ''}`} aria-live="polite">
+      <p id="way-read" className={`way-read ${read.warn ? 'warn' : ''}`} aria-live="polite" hidden={!read.text}>
         {read.text}
       </p>
     </div>
@@ -146,58 +133,84 @@ export function KnownServers({ busy, onPick }: { busy: boolean; onPick(server: s
   );
 }
 
-const STEPS: [string, string][] = [
-  ['Join a server', 'A friend who runs one sends you its address or an invite.'],
-  ['Pick your name', 'No email and no password: this device signs you in.'],
-  ['Play together', 'Start a party, or type the code of a friend’s.'],
-];
+/** What was typed on the Online tab, taken along to the Play together screen, which signs in with it. */
+export interface WayDraft {
+  name: string;
+  password: string;
+  code: string;
+}
+let draft: WayDraft | null = null;
+export const leaveDraft = (d: WayDraft) => void (draft = d);
+export const readDraft = () => draft;
+export const dropDraft = () => void (draft = null);
 
-/** From here to playing with friends, with the step the player is at. */
-export function WaySteps({ at }: { at: 1 | 2 }) {
+/** The name and what the server may ask for, on the same page as its address, so most join with one press. */
+export function WayFields({ value, onChange }: { value: WayDraft; onChange(v: WayDraft): void }) {
+  /** Whoever set the server up has a code for it, and nobody else needs the field. */
+  const [own, setOwn] = useState(!!value.code);
   return (
-    <ol className="way-steps" aria-label="How it works">
-      {STEPS.map(([title, text], i) => {
-        const done = i + 1 < at;
-        return (
-          <li key={title} className={done ? 'done' : i + 1 === at ? 'on' : ''} aria-current={i + 1 === at ? 'step' : undefined}>
-            <span className="way-num">{done ? <Check strokeWidth={ICON_STROKE} aria-label="Done" /> : i + 1}</span>
-            <span>
-              <span className="way-step-title">{title}</span>
-              <span className="way-step-text">{text}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      <div className="way-pair">
+        <label className="way-field">
+          <span className="way-label">Your name here</span>
+          <span className="way-input" data-ring-box>
+            <input
+              value={value.name}
+              onChange={(e) => onChange({ ...value, name: e.target.value })}
+              maxLength={24}
+              placeholder="What the others see"
+              autoComplete="nickname"
+              spellCheck={false}
+            />
+          </span>
+        </label>
+        <label className="way-field">
+          <span className="way-label">The server’s password</span>
+          <span className="way-input" data-ring-box>
+            <input
+              type="password"
+              value={value.password}
+              placeholder="Only if it asks"
+              autoComplete="off"
+              onChange={(e) => onChange({ ...value, password: e.target.value })}
+            />
+          </span>
+        </label>
+      </div>
+      {own && (
+        <label className="way-field">
+          <span className="way-label">Set-up code the server printed</span>
+          <span className="way-input" data-ring-box>
+            <input value={value.code} spellCheck={false} autoFocus onChange={(e) => onChange({ ...value, code: e.target.value })} />
+          </span>
+        </label>
+      )}
+      <button
+        type="button"
+        className="text-link way-own-link"
+        onClick={() => {
+          setOwn(!own);
+          if (own) onChange({ ...value, code: '' });
+        }}
+      >
+        {own ? 'I am joining someone else’s server' : 'I am setting up this server'}
+      </button>
+    </>
   );
 }
 
-/** The poster the way in stands on, with the steps and whatever else beside it. */
-export function WayPoster({
-  who,
-  title,
-  lead,
-  children,
-  side,
-}: {
-  who: Who;
-  title: string;
-  lead?: ReactNode;
-  children: ReactNode;
-  side: ReactNode;
-}) {
+/** The bright scene the way in stands on: what to do in large at the left, the band at the right. */
+export function WayScene({ who = 'band', title, lead, children }: { who?: Who; title: string; lead?: ReactNode; children: ReactNode }) {
   return (
-    <div className="way">
-      <section className="poster lit way-poster" aria-label={title}>
-        <Grooves />
-        <Figure who={who} />
-        <div className="way-text">
-          <h2 className="way-title">{title}</h2>
-          {lead && <p className="way-lead">{lead}</p>}
-          {children}
-        </div>
+    <div className="way-scene">
+      <Figure who={who} />
+      <section className="way-text" aria-label={title}>
+        <h2 className="way-title" data-long={title.length > 16 || undefined}>
+          {title}
+        </h2>
+        {lead && <p className="way-lead">{lead}</p>}
+        {children}
       </section>
-      <aside className="way-side">{side}</aside>
     </div>
   );
 }

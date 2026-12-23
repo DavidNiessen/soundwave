@@ -1,4 +1,4 @@
-import { ListMinus, ListPlus, PencilRuler, RotateCcw, Share, Star, Trash2, Volume2 } from 'lucide-react';
+import { ListPlus, Volume2 } from 'lucide-react';
 import { canPlay } from '../analysis/manager';
 import { useState } from 'react';
 import { DIFFICULTIES, PARTS } from '../chart/types';
@@ -6,21 +6,29 @@ import { formatTime } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
-import { Grooves, tintStyle, useTint } from './MatchArt';
-import { isGold, shownStars } from '../game/scoring';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, starsLabel } from './icons';
+import { Grooves, Hex, tintStyle, useTint } from './MatchArt';
+import type { Settings } from '../game/settings';
+import { keysOf } from '../input/bindings';
+import { EscHint, Hint, useHints } from './actions';
+import { DIFFICULTY_LABEL, PART_LABEL, starsLabel } from './icons';
 import { analysisLabel, StatusPill, type SongStatus } from './LibraryScreen';
 
 interface Props {
   song: SongMeta;
   status: SongStatus;
   scores: BestScore[];
+  settings: Settings;
+  /** Where back leads, in words. */
+  backText: string;
   /** Position in the setlist, or -1. */
   slot: number;
   setFull: boolean;
   /** Whether the song's preview is sounding (it plays by itself while the page is open). */
   previewing: boolean;
   onToggle(): void;
+  /** Starts the preview, or stops it. */
+  onPreview(): void;
+  onMeta(): void;
   onAnalyze(): void;
   /** Opens the song's charts in the track editor. */
   onEdit(): void;
@@ -38,178 +46,169 @@ export function SongSheet({
   slot,
   setFull,
   previewing,
+  settings,
+  backText,
   onToggle,
+  onPreview,
+  onMeta,
   onAnalyze,
   onEdit,
   onExport,
   onDelete,
   onClose,
 }: Props) {
+  const hints = useHints(settings);
   const tint = useTint(song);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Playable: analysed, with notes on some part (only such a song goes in the setlist).
   const ready = canPlay(status);
   const busy = status.state === 'analyzing' || status.state === 'queued';
+  const canSet = ready && (slot >= 0 || !setFull);
   const mine = scores.filter((s) => s.songId === song.id);
+
+  const facts = [song.artist, song.album, song.duration > 0 ? formatTime(song.duration) : ''].filter(Boolean).join('. ');
+  /** What else can be done with it, as links under the buttons. */
+  const more: [string, () => void, boolean?][] = [
+    ['Edit charts', onEdit, !ready],
+    ['Edit metadata', onMeta],
+    ...(busy ? [] : ([[ready && !status.manual ? 'Analyze again' : 'Analyze', onAnalyze]] as [string, () => void][])),
+    ['Export', onExport],
+    ['Remove…', () => setConfirmDelete(true)],
+  ];
 
   return (
     <>
-      <Dialog title={`${song.title} details`} onClose={onClose}>
-        {(close) => (
-          <div className="sheet-body">
-            <div className="sheet-head" style={tintStyle(tint)}>
-              <Grooves />
-              {/* The record comes out of its sleeve and turns while the song's preview is heard. */}
-              <div className="sleeve" data-out={previewing || undefined} aria-hidden>
-                <span className="disc">
-                  <span />
-                </span>
-                <Cover blob={song.cover} title={song.title} />
-              </div>
-              <div className="sheet-title">
-                <h2 className="display">{song.title}</h2>
-                <p className="sheet-artist">
-                  {song.artist}
-                  {song.album ? ` · ${song.album}` : ''}
-                  {song.duration > 0 ? ` · ${formatTime(song.duration)}` : ''}
-                </p>
-                <div className="sheet-status">
-                  <StatusPill status={status} />
-                  {!!status.edited && (
-                    <span className="pill lit">
-                      {status.edited} {status.edited === 1 ? 'chart' : 'charts'} edited by hand
+      <Dialog
+        title={`${song.title} details`}
+        variant="page"
+        className="bright song-page"
+        hints={hints}
+        backText={backText}
+        onClose={onClose}
+        actions={[
+          {
+            id: 'song-set',
+            label: 'Add to the setlist',
+            icon: ListPlus,
+            ...keysOf('details.set'),
+            bar: false,
+            disabled: !canSet,
+            run: onToggle,
+          },
+          { id: 'song-preview', label: 'Preview', icon: Volume2, ...keysOf('details.preview'), bar: false, run: onPreview },
+        ]}
+      >
+        <div className="song-scene" style={tintStyle(tint)} aria-hidden>
+          <Grooves />
+        </div>
+        <div className="song-page-body">
+          <section className="song-page-text">
+            <h2 className={`song-page-title ${song.title.length > 16 ? 'long' : ''} ${song.title.length > 40 ? 'longer' : ''}`}>
+              {song.title}
+            </h2>
+            <p className="song-page-facts">{facts}</p>
+            {(busy || status.state !== 'ready' || status.noNotes || !!status.edited) && (
+              <div className="sheet-status">
+                <StatusPill status={status} />
+                {!!status.edited && (
+                  <span className="pill">
+                    {status.edited} {status.edited === 1 ? 'chart' : 'charts'} edited by hand
+                  </span>
+                )}
+                {busy && (
+                  <>
+                    <span className="meter" aria-hidden>
+                      <span style={{ width: `${Math.round((status.progress ?? 0) * 100)}%` }} />
                     </span>
-                  )}
-                  {busy && (
-                    <>
-                      <span className="meter" aria-hidden>
-                        <span style={{ width: `${Math.round((status.progress ?? 0) * 100)}%` }} />
-                      </span>
-                      <span role="status">{analysisLabel(status)}</span>
-                    </>
-                  )}
-                  {/* The song plays by itself while its page is open: this says that it is what is heard. */}
-                  {previewing && (
-                    <span className="now-playing" role="status">
-                      <Volume2 strokeWidth={ICON_STROKE} aria-hidden />
-                      Playing a preview
-                    </span>
-                  )}
-                </div>
-                {status.state === 'error' && <p className="error">{status.error}</p>}
+                    <span role="status">{analysisLabel(status)}</span>
+                  </>
+                )}
+                {status.state === 'error' && <span>{status.error}</span>}
               </div>
-            </div>
-
-            <div className="sheet-actions">
+            )}
+            <table className="song-scores" aria-label="Best scores">
+              <thead>
+                <tr>
+                  <th scope="col">Best scores</th>
+                  {DIFFICULTIES.map((d) => (
+                    <th key={d} scope="col">
+                      {DIFFICULTY_LABEL[d]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PARTS.map((p) => (
+                  <tr key={p}>
+                    <th scope="row">{PART_LABEL[p]}</th>
+                    {DIFFICULTIES.map((d) => {
+                      const b = mine.find((s) => s.part === p && s.difficulty === d);
+                      return (
+                        <td key={d} title={b ? `${b.score.toLocaleString('en')} points${b.fullCombo ? ', full combo' : ''}` : undefined}>
+                          {b ? (
+                            <Hex value={b.accuracy} label={`${Math.round(b.accuracy * 100)} percent, ${starsLabel(b.stars)}`} />
+                          ) : (
+                            <span className="none" role="img" aria-label="Not played" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="song-page-buttons" data-nav-group="song-main">
               <button
                 type="button"
-                className={`btn ${slot < 0 ? 'primary' : ''}`}
+                className="btn primary"
+                data-action="song-set"
                 data-autofocus
                 data-sfx={slot >= 0 ? 'back' : undefined}
-                disabled={!ready || (slot < 0 && setFull)}
-                onClick={() => (onToggle(), close())}
+                aria-label={slot >= 0 ? `In your setlist at ${slot + 1}. Press to take it out.` : undefined}
+                disabled={!canSet}
+                onClick={onToggle}
               >
-                {slot >= 0 ? <ListMinus strokeWidth={ICON_STROKE} aria-hidden /> : <ListPlus strokeWidth={ICON_STROKE} aria-hidden />}
-                {slot >= 0 ? 'Remove from setlist' : setFull ? 'Setlist is full' : 'Add to setlist'}
+                {slot >= 0 ? `In your setlist: ${slot + 1}` : setFull ? 'Your setlist is full' : 'Add to your setlist'}
+                <Hint {...keysOf('details.set')} {...hints} />
+              </button>
+              <button type="button" className="btn" data-action="song-preview" aria-pressed={previewing} onClick={onPreview}>
+                {previewing ? 'Stop the preview' : 'Play a preview'}
+                <Hint {...keysOf('details.preview')} {...hints} />
               </button>
             </div>
-
-            <section className="sheet-section" aria-label="Best scores">
-              <h3 className="label">Best scores</h3>
-              <table className="bests">
-                <thead>
-                  <tr>
-                    <td />
-                    {DIFFICULTIES.map((d) => (
-                      <th key={d} scope="col">
-                        {DIFFICULTY_LABEL[d]}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {PARTS.map((p) => {
-                    const Icon = PART_ICON[p];
-                    return (
-                      <tr key={p}>
-                        <th scope="row">
-                          <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                          {PART_LABEL[p]}
-                        </th>
-                        {DIFFICULTIES.map((d) => {
-                          const b = mine.find((s) => s.part === p && s.difficulty === d);
-                          return (
-                            <td key={d} className={b ? (b.fullCombo ? 'fc' : '') : 'none'}>
-                              {b ? (
-                                <>
-                                  <span className={`best-stars ${isGold(b.stars) ? 'gold' : ''}`} aria-label={starsLabel(b.stars)}>
-                                    {shownStars(b.stars)}
-                                    <Star strokeWidth={ICON_STROKE} aria-hidden />
-                                  </span>
-                                  <span className="best-score">{b.score.toLocaleString()}</span>
-                                </>
-                              ) : (
-                                <span aria-label="Not played">·</span>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
-
-            <section className="sheet-section quiet-actions" aria-label="Manage">
-              {!busy && (
-                <button type="button" className="btn quiet small" onClick={onAnalyze}>
-                  <RotateCcw strokeWidth={ICON_STROKE} aria-hidden />
-                  {ready && !status.manual ? 'Analyze again' : 'Analyze'}
+            <div className="song-page-links" data-nav-group="song-more">
+              {more.map(([label, run, off]) => (
+                <button key={label} type="button" className="link" disabled={off} onClick={run}>
+                  {label}
                 </button>
-              )}
-              <button
-                type="button"
-                className="btn quiet small"
-                disabled={!ready}
-                onClick={onEdit}
-                title="Change the song's charts note by note in the track editor"
-              >
-                <PencilRuler strokeWidth={ICON_STROKE} aria-hidden />
-                Edit charts
-              </button>
-              <button
-                type="button"
-                className="btn quiet small"
-                onClick={onExport}
-                title="Save the song with its charts as one .soundwave file, to share it"
-              >
-                <Share strokeWidth={ICON_STROKE} aria-hidden />
-                Export
-              </button>
-              <button type="button" className="btn quiet small" onClick={() => setConfirmDelete(true)}>
-                <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
-                Remove
-              </button>
-            </section>
+              ))}
+            </div>
+          </section>
+          {/* The record comes out of its sleeve and turns while the song's preview is heard. */}
+          <div className="sleeve" data-out={previewing || undefined} style={tintStyle(tint)} aria-hidden>
+            <span className="disc">
+              <span />
+            </span>
+            <Cover blob={song.cover} title={song.title} />
           </div>
-        )}
+        </div>
       </Dialog>
       {/* Removing asks first, in a card of its own over the sheet: Keep is where the focus lands. */}
       {confirmDelete && (
         <Dialog title={`Remove ${song.title}`} variant="card" closeLabel="Keep" onClose={() => setConfirmDelete(false)}>
           {(close) => (
             <div className="pause-card">
-              <h2 className="display">Remove this song?</h2>
+              <h2 className="display">Remove {song.title}?</h2>
               <p className="hint">
-                <b>{song.title}</b> leaves your library together with its charts and its best scores. This cannot be undone.
+                Its charts, the ones you edited too, and its best scores go with it. This cannot be undone. The audio file you added stays
+                where it is.
               </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                Keep
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
+                Keep it
+                <EscHint />
               </button>
               <button type="button" className="btn danger wide" onClick={onDelete}>
-                <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
-                Delete song and scores
+                Remove the song
               </button>
             </div>
           )}

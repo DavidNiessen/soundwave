@@ -1,4 +1,4 @@
-import { ArrowRight, PencilRuler, Plus, ScanSearch, Search, Volume2, X } from 'lucide-react';
+import { PencilRuler, ScanSearch, Search, Volume2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { analysisManager } from '../analysis/manager';
 import type { AnalysisDevice } from '../analysis/separation/support';
@@ -9,14 +9,16 @@ import type { Settings } from '../game/settings';
 import { formatTime } from '../game/setlist';
 import type { SongMeta } from '../storage/db';
 import { isSoundwaveFile } from '../storage/soundwaveFile';
-import { Hint, useHints } from './actions';
+import { EscHint, Hint, useHints } from './actions';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
-import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL } from './icons';
+import { DIFFICULTY_LABEL, ICON_STROKE, PART_LABEL } from './icons';
 import { analysisLabel, type SongStatus } from './LibraryScreen';
 import { notify } from './notify';
 import { usePreviewRows } from './usePreviewRows';
 import { keysOf } from '../input/bindings';
+import { confirmInput } from '../input/pads';
+import { Figure, Grooves } from './MatchArt';
 
 /** An audio file that was picked and read, but is not in the library yet. */
 export interface PickedSong {
@@ -86,17 +88,16 @@ export function TrackPicker({
   const search = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
 
-  const own = songs;
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q ? own.filter((s) => `${s.title} ${s.artist} ${s.album ?? ''}`.toLowerCase().includes(q)) : [...own];
+    const list = q ? songs.filter((s) => `${s.title} ${s.artist} ${s.album ?? ''}`.toLowerCase().includes(q)) : [...songs];
     // Songs with charts of your own first, then by title.
     return list.sort(
       (a, b) =>
         (status[b.id]?.edited ? 1 : 0) - (status[a.id]?.edited ? 1 : 0) ||
         a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }),
     );
-  }, [own, query, status]);
+  }, [songs, query, status]);
   const chosen = shown.find((s) => s.id === currentId) ?? null;
   /** The track the card shows: the one the player is on, or the first until they are on one. */
   const current = chosen ?? shown[0] ?? null;
@@ -144,7 +145,7 @@ export function TrackPicker({
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       if (el.value) setQuery('');
-      else document.querySelector<HTMLElement>('.track-picker .song-row')?.focus();
+      else document.querySelector<HTMLElement>('.track-picker .pick-row')?.focus();
     };
     el.addEventListener('keydown', key);
     return () => el.removeEventListener('keydown', key);
@@ -152,94 +153,73 @@ export function TrackPicker({
 
   return (
     <div className="track-picker">
-      <div className="library-body">
-        <div className="track-column">
-          {own.length > 0 && (
-            <div className="toolbar" data-nav-group="toolbar">
-              <label className="search" data-ring-box>
+      <div className="panes">
+        <section className="pick-column" aria-label="Tracks">
+          {songs.length > 0 && (
+            <label className="find" data-ring-box data-nav-group="toolbar">
+              {hints.mode === 'keyboard' || hints.mode === 'mouse' ? (
+                <Hint kbd={keysOf('home.search').kbd} mode={hints.mode} style={hints.style} />
+              ) : (
                 <Search strokeWidth={ICON_STROKE} aria-hidden />
-                <input
-                  ref={search}
-                  type="search"
-                  placeholder="Search tracks"
-                  aria-label="Search your tracks by title, artist or album"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  spellCheck={false}
-                  enterKeyHint="search"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    className="icon-btn small"
-                    aria-label="Clear search"
-                    data-nav-skip
-                    onClick={() => (setQuery(''), search.current?.focus())}
-                  >
-                    <X strokeWidth={ICON_STROKE} aria-hidden />
-                  </button>
-                ) : (
-                  <Hint
-                    kbd={keysOf('home.search').kbd}
-                    mode={hints.mode === 'keyboard' || hints.mode === 'mouse' ? hints.mode : 'touch'}
-                    style={hints.style}
-                  />
-                )}
-              </label>
-            </div>
+              )}
+              <input
+                ref={search}
+                type="search"
+                placeholder="Search tracks"
+                aria-label="Search your tracks by title, artist or album"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                spellCheck={false}
+                enterKeyHint="search"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="icon-btn small"
+                  aria-label="Clear search"
+                  data-nav-skip
+                  onClick={() => (setQuery(''), search.current?.focus())}
+                >
+                  <X strokeWidth={ICON_STROKE} aria-hidden />
+                </button>
+              )}
+            </label>
           )}
-          <ul className="song-list" data-nav-group="tracks" aria-label="Tracks">
-            {shown.map((s, i) => {
+          <ul className="pick-list" data-nav-group="tracks" aria-label="Tracks">
+            {shown.map((s) => {
               const st = status[s.id];
               const working = busy(st);
-              const state = working
-                ? `Being analyzed, ${Math.round((st?.progress ?? 0) * 100)}%.`
+              const what = working
+                ? st?.state === 'queued'
+                  ? 'Waiting to be analyzed'
+                  : `Being analyzed, ${Math.round((st?.progress ?? 0) * 100)}%`
                 : editable(st)
                   ? st?.edited
-                    ? `${st.edited} of its charts are your own.`
-                    : 'Charts written by the game.'
-                  : 'No charts yet.';
+                    ? `${st.edited} of your charts`
+                    : null
+                  : 'No charts yet';
               return (
-                <li
-                  key={s.id}
-                  data-preview={s.id}
-                  className={`song-item ${current?.id === s.id ? 'current' : ''}`}
-                  style={{ ['--i' as string]: Math.min(i, 12) }}
-                >
+                <li key={s.id} data-preview={s.id}>
                   <button
                     type="button"
-                    className="song-row"
+                    className={`pick-row ${current?.id === s.id ? 'on' : ''}`}
                     data-autofocus={s.id === startId ? '' : undefined}
-                    aria-label={`${s.title} by ${s.artist}. ${state} Opens it in the editor.`}
+                    aria-label={`${s.title} by ${s.artist}. ${what ?? 'Charts written by the game'}. Opens it in the editor.`}
                     onFocus={() => setCurrentId(s.id)}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && setCurrentId(s.id)}
                     onClick={() => (setCurrentId(s.id), choose(s))}
                   >
                     <Cover blob={s.cover} title={s.title} />
-                    <span className="song-text">
-                      <span className="song-title">{s.title}</span>
-                      <span className="song-artist">{s.artist}</span>
+                    <span className="two">
+                      <span className="two-title">{s.title}</span>
+                      <span className="two-sub">{[s.artist, what].filter(Boolean).join('. ')}</span>
                     </span>
-                    <span className="song-side">
-                      {working ? (
-                        <span className="song-busy">
-                          {st?.state === 'queued' ? 'Waiting' : `${Math.round((st?.progress ?? 0) * 100)}%`}
-                        </span>
-                      ) : st?.edited ? (
-                        <span className="pill lit">{st.edited} yours</span>
-                      ) : !editable(st) ? (
-                        <span className="pill">No charts yet</span>
-                      ) : null}
-                      {previewing === s.id && (
-                        <span className="song-playing" role="img" aria-label="Playing a preview">
-                          <Volume2 strokeWidth={ICON_STROKE} aria-hidden />
-                        </span>
-                      )}
-                      <span className="song-length">{formatTime(s.duration)}</span>
-                    </span>
-                    <span className="slot-badge" aria-hidden>
-                      <ArrowRight strokeWidth={ICON_STROKE} />
-                    </span>
+                    {previewing === s.id && (
+                      <span className="song-playing" role="img" aria-label="Playing a preview">
+                        <Volume2 strokeWidth={ICON_STROKE} aria-hidden />
+                      </span>
+                    )}
+                    <span className="pick-end">{formatTime(s.duration)}</span>
                     {working && (
                       <span className="meter row-meter" aria-hidden>
                         <span style={{ width: `${Math.round((st?.progress ?? 0) * 100)}%` }} />
@@ -257,39 +237,27 @@ export function TrackPicker({
                 </button>
               </li>
             )}
-            {!query && (
-              <li className="song-item add">
-                <button type="button" className="song-row" data-autofocus={shown.length ? undefined : ''} onClick={add}>
-                  <span className="cover add-cover" aria-hidden>
-                    <Plus strokeWidth={ICON_STROKE} />
-                  </span>
-                  <span className="song-text">
-                    <span className="song-title">New track</span>
-                    <span className="song-artist">
-                      Bring in a song, then let the game chart it for you to edit, or start with empty lanes.
-                    </span>
-                  </span>
+            {songs.length === 0 && (
+              <li>
+                <button type="button" className="dashed-card" data-autofocus onClick={add}>
+                  <span className="dashed-title">New track</span>
+                  <span>Bring in a song, then let the game chart it for you to edit, or start with empty lanes.</span>
                 </button>
               </li>
             )}
           </ul>
-        </div>
-
-        <aside className="side" aria-label="Highlighted track">
-          {current ? (
-            <TrackCard song={current} status={status[current.id]} />
-          ) : (
-            <section className="now hub-intro">
-              <div className="now-text">
-                <h2 className="now-title">Charts of your own</h2>
-                <p className="now-artist">
-                  Every song has sixteen charts: four parts at four difficulties. Change the ones the game wrote, or write them from
-                  nothing, note by note or by playing along. The game plays yours in place of its own.
-                </p>
-              </div>
-            </section>
-          )}
-        </aside>
+        </section>
+        {current ? (
+          <TrackCard song={current} status={status[current.id]} hints={hints} onOpen={() => choose(current)} />
+        ) : (
+          <section className="pane light chart-pane">
+            <h2 className="pane-title">Charts of your own</h2>
+            <p className="pane-note">
+              Every song has sixteen charts: four parts at four difficulties. Change the ones the game wrote, or write them from nothing,
+              note by note or by playing along. The game plays yours in place of its own.
+            </p>
+          </section>
+        )}
       </div>
 
       {subject && (
@@ -306,6 +274,8 @@ export function TrackPicker({
           }}
           onStored={(song) => setSubject({ song })}
           onClose={() => setSubject(null)}
+          onAnother={add}
+          hints={hints}
         />
       )}
       <input
@@ -324,7 +294,17 @@ export function TrackPicker({
 }
 
 /** The highlighted track: which of its sixteen charts are the game's and which are the player's own. */
-function TrackCard({ song, status }: { song: SongMeta; status: SongStatus | undefined }) {
+function TrackCard({
+  song,
+  status,
+  hints,
+  onOpen,
+}: {
+  song: SongMeta;
+  status: SongStatus | undefined;
+  hints: ReturnType<typeof useHints>;
+  onOpen(): void;
+}) {
   const [edits, setEdits] = useState<SongEdits | undefined>();
   useEffect(() => {
     let live = true;
@@ -337,56 +317,62 @@ function TrackCard({ song, status }: { song: SongMeta; status: SongStatus | unde
   const working = busy(status);
   const ready = editable(status);
   return (
-    <section className="now hub-card" aria-live="off">
-      <Cover blob={song.cover} title={song.title} />
-      <div className="now-text">
-        <h2 className="now-title">{song.title}</h2>
-        <p className="now-artist">
-          {song.artist}
-          {song.duration > 0 && ` · ${formatTime(song.duration)}`}
-        </p>
-        {working && <p className="now-status">{analysisLabel(status!)}</p>}
-        {!working && !ready && <p className="now-status">No charts yet. Open it to choose how to chart it.</p>}
-        {ready && (
-          <p className="now-status">{status?.edited ? `${status.edited} of 16 charts are your own` : 'All 16 charts are the game’s'}</p>
-        )}
+    // The preview plays on while the pointer is over the song's own panel.
+    <section className="pane light chart-pane" aria-label="Charts" aria-live="off" data-preview={song.id}>
+      <div className="chart-pane-head">
+        <Cover blob={song.cover} title={song.title} />
+        <div>
+          <h2 className="pane-title">{song.title}</h2>
+          <p className="pane-note">
+            {song.artist}
+            {status?.edited ? `. ${status.edited} of your charts` : ''}
+          </p>
+        </div>
       </div>
-      {ready && (
-        <table className="bests hub-charts" aria-label="Charts">
-          <thead>
-            <tr>
-              <td />
-              {DIFFICULTIES.map((d) => (
-                <th key={d} scope="col">
-                  {DIFFICULTY_LABEL[d]}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {PARTS.map((p) => {
-              const Icon = PART_ICON[p];
-              return (
-                <tr key={p}>
-                  <th scope="row">
-                    <Icon strokeWidth={ICON_STROKE} aria-hidden />
-                    {PART_LABEL[p]}
+      {ready ? (
+        <>
+          <table className="chart-table" aria-label="Charts">
+            <thead>
+              <tr>
+                <th scope="col">Part</th>
+                {DIFFICULTIES.map((d) => (
+                  <th key={d} scope="col">
+                    {DIFFICULTY_LABEL[d]}
                   </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {PARTS.map((p) => (
+                <tr key={p}>
+                  <th scope="row">{PART_LABEL[p]}</th>
                   {DIFFICULTIES.map((d) => {
                     const mine = edits?.charts[chartKey(p, d)];
-                    const empty = status?.manual && !mine;
                     return (
-                      <td key={d} className={mine ? 'mine' : 'none'}>
-                        {mine ? 'Yours' : empty ? <span aria-label="Empty">·</span> : 'Game'}
+                      <td key={d} className={mine ? 'mine' : ''}>
+                        {mine ? 'Yours' : status?.manual ? 'Empty' : 'Game'}
                       </td>
                     );
                   })}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+          <p className="pane-note">
+            {status?.manual
+              ? 'Yours: a chart you wrote. Empty: nothing in it yet.'
+              : 'Yours: a chart you changed. Game: the one the game wrote.'}
+          </p>
+        </>
+      ) : (
+        <p className="pane-note">{working ? analysisLabel(status!) : 'No charts yet. Open it to choose how to chart it.'}</p>
       )}
+      <span className="spacer" />
+      {/* A press on the track does the same, so the keys and the controller pass it by. */}
+      <button type="button" className="btn primary big" data-nav-skip disabled={working} onClick={onOpen}>
+        {ready ? 'Edit charts' : 'Chart it'}
+        <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />
+      </button>
     </section>
   );
 }
@@ -402,6 +388,9 @@ interface SetupProps {
   /** The picked file is in the library now. */
   onStored(song: SongMeta): void;
   onClose(): void;
+  /** Opens the file chooser again, for another song than the one picked. */
+  onAnother(): void;
+  hints: ReturnType<typeof useHints>;
 }
 
 /**
@@ -409,7 +398,7 @@ interface SetupProps {
  * from scratch on its own tempo. While the analysis runs the card waits with it, and the song opens
  * in the editor when it is done.
  */
-function TrackSetup({ subject, status, canAnalyze, onNew, onAnalyze, onScratch, onOpen, onStored, onClose }: SetupProps) {
+function TrackSetup({ subject, status, canAnalyze, onNew, onAnalyze, onScratch, onOpen, onStored, onClose, onAnother, hints }: SetupProps) {
   const { song, picked } = subject;
   /** Listening for the tempo of a song that is started from scratch. */
   const [finding, setFinding] = useState(false);
@@ -451,90 +440,137 @@ function TrackSetup({ subject, status, canAnalyze, onNew, onAnalyze, onScratch, 
   };
 
   const work = finding || analyzing || (waiting && !failed);
+  const progress = Math.round((status?.progress ?? 0) * 100);
+  const card = (
+    <section className="pane light setup-song-pane">
+      <Cover blob={song.cover} title={song.title} />
+      <span className="two">
+        <span className="two-title">{song.title}</span>
+        <span className="two-sub">{[song.artist, song.duration > 0 ? formatTime(song.duration) : null].filter(Boolean).join('. ')}</span>
+      </span>
+      {picked && !work && (
+        <button type="button" className="btn" onClick={onAnother}>
+          Pick another file
+        </button>
+      )}
+    </section>
+  );
   return (
     <Dialog
-      title={`Chart ${song.title}`}
-      variant="card"
-      className="wide-card"
-      closeLabel={finding ? 'Close' : work ? 'Wait in the background' : 'Cancel'}
+      title={work ? song.title : 'New track'}
+      variant="page"
+      hints={hints}
+      closeLabel={finding ? 'Close' : work ? 'Wait in the background' : 'Back'}
       onClose={onClose}
+      actions={
+        work
+          ? []
+          : [
+              {
+                id: 'setup-analyze',
+                label: 'Analyze',
+                icon: ScanSearch,
+                kbd: 'Digit1',
+                bar: false,
+                disabled: !canAnalyze,
+                run: () => void analyze(),
+              },
+              { id: 'setup-scratch', label: 'Start from scratch', icon: PencilRuler, kbd: 'Digit2', bar: false, run: () => void scratch() },
+            ]
+      }
     >
-      {(close) => (
-        <div className="pause-card setup-card">
-          <div className="setup-song">
-            <Cover blob={song.cover} title={song.title} />
-            <div className="song-text">
-              <span className="song-title">{song.title}</span>
-              <span className="song-artist">{song.artist}</span>
-            </div>
+      {(close) =>
+        work ? (
+          <div className="panes">
+            <section className="tile poster lit work-poster">
+              <Grooves />
+              <Figure who={finding ? 'drums' : 'bass'} />
+              <div className="tile-text">
+                <h2 className="tile-title">{finding ? 'Finding the tempo' : 'Analyzing'}</h2>
+                <p className="tile-cap" role="status">
+                  {finding
+                    ? 'Listening for the beat, so the lanes come with bar lines in the right places. A few seconds.'
+                    : status && busy(status)
+                      ? analysisLabel(status)
+                      : 'Getting started…'}
+                </p>
+              </div>
+              <span className={`meter ${finding ? 'busy' : ''}`} aria-hidden>
+                <span style={finding ? undefined : { width: `${progress}%` }} />
+              </span>
+            </section>
+            <section className="pane light work-side">
+              <h3 className="pane-title">{finding ? 'If it sounds wrong' : 'What happens now'}</h3>
+              <p className="pane-note">
+                {finding
+                  ? 'In the editor you can tap the beat yourself, or type the tempo. Notes stay on their beats when you change it later.'
+                  : 'The song opens in the editor when its charts are written. You can also go on playing: it carries on in the background.'}
+              </p>
+              <span className="spacer" />
+              {!finding && (
+                <>
+                  <button type="button" className="btn wide" onClick={() => void scratch()}>
+                    Start from scratch instead
+                  </button>
+                  <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
+                    Wait in the background
+                    <EscHint />
+                  </button>
+                </>
+              )}
+            </section>
           </div>
-          {finding ? (
-            <>
-              <h2 className="display">Finding the tempo</h2>
-              <span className="meter busy" aria-hidden>
-                <span />
-              </span>
-              <p className="hint" role="status">
-                Listening for the beat, so the lanes come with bar lines in the right places. A few seconds.
-              </p>
-            </>
-          ) : work ? (
-            <>
-              <h2 className="display">Analyzing</h2>
-              <span className="meter" aria-hidden>
-                <span style={{ width: `${Math.round((status?.progress ?? 0) * 100)}%` }} />
-              </span>
-              <p className="hint" role="status">
-                {status && busy(status) ? analysisLabel(status) : 'Getting started…'} The song opens in the editor when its charts are
-                written.
-              </p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                Wait in the background
-              </button>
-              <button type="button" className="btn quiet wide" onClick={() => void scratch()}>
-                Start from scratch instead
-              </button>
-            </>
-          ) : (
-            <>
-              <h2 className="display">How do you want to chart it?</h2>
-              {failed && <p className="error">The analysis did not finish: {status?.error}</p>}
+        ) : (
+          <>
+            {card}
+            <h2 className="page-question">How do you want to chart it?</h2>
+            {failed && <p className="error">The analysis did not finish: {status?.error}</p>}
+            <div className="panes" data-nav-group="setup">
               <button
                 type="button"
-                className={`btn wide pick-btn ${canAnalyze ? 'primary' : ''}`}
+                className={`tile poster how-poster ${canAnalyze ? 'lit' : ''}`}
+                data-action="setup-analyze"
                 data-autofocus={canAnalyze ? '' : undefined}
                 disabled={!canAnalyze}
                 onClick={() => void analyze()}
               >
-                <ScanSearch strokeWidth={ICON_STROKE} aria-hidden />
-                <span className="pick-text">
-                  <span>{failed ? 'Analyze again' : 'Analyze'}</span>
-                  <span className="pick-help">
+                <Grooves />
+                <Figure who="lead" />
+                <span className="tile-text">
+                  <span className="tile-title">{failed ? 'Analyze again' : 'Analyze'}</span>
+                  <span className="tile-cap">
                     {canAnalyze
-                      ? 'The game listens to the song and writes charts for all four parts. You change what you like.'
+                      ? 'The game charts the song as usual, and you change what you like. About a minute with a graphics card.'
                       : 'This device cannot analyze songs. It can still chart them by hand.'}
                   </span>
+                </span>
+                <span className="corner-hint">
+                  <Hint kbd="Digit1" {...hints} />
                 </span>
               </button>
               <button
                 type="button"
-                className="btn wide pick-btn"
+                className={`tile poster how-poster ${canAnalyze ? '' : 'lit'}`}
+                data-action="setup-scratch"
                 data-autofocus={canAnalyze ? undefined : ''}
                 onClick={() => void scratch()}
               >
-                <PencilRuler strokeWidth={ICON_STROKE} aria-hidden />
-                <span className="pick-text">
-                  <span>Start from scratch</span>
-                  <span className="pick-help">Empty lanes on the song’s own beat. You set down every note.</span>
+                <Grooves />
+                <Figure who="drums" />
+                <span className="tile-text">
+                  <span className="tile-title">Start from scratch</span>
+                  <span className="tile-cap">
+                    Empty lanes with the bar lines in place. The game only listens for the tempo, which takes a few seconds.
+                  </span>
+                </span>
+                <span className="corner-hint">
+                  <Hint kbd="Digit2" {...hints} />
                 </span>
               </button>
-              <button type="button" className="btn quiet wide" data-sfx="back" onClick={close}>
-                Cancel
-              </button>
-            </>
-          )}
-        </div>
-      )}
+            </div>
+          </>
+        )
+      }
     </Dialog>
   );
 }

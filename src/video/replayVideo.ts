@@ -31,6 +31,7 @@ export interface VideoHooks {
   cancelled(): boolean;
 }
 
+const DIFFICULTY_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' } as const;
 const PART_NAME = { lead: 'Lead', bass: 'Bass', drums: 'Drums', vocals: 'Vocals' } as const;
 
 export async function makeReplayVideo(job: VideoJob, hooks: VideoHooks): Promise<Blob> {
@@ -121,8 +122,9 @@ export async function makeReplayVideo(job: VideoJob, hooks: VideoHooks): Promise
     const songLength = (job.song.channels[0]?.length ?? 0) / job.song.sampleRate;
     const length = Math.max(chart.duration, songLength);
     const total = Math.ceil((length + 0.5 + VIDEO_TAIL - REPLAY_START) * video.fps);
-    const margin = Math.max(24, Math.min(46, height * 0.034));
-    const scoreLabel = `${PART_NAME[chart.part]} score`;
+    const part = `${PART_NAME[chart.part]}, ${DIFFICULTY_NAME[chart.difficulty]}`;
+    // A picture that cannot be read leaves the bar without artwork.
+    const art = job.cover && video.hud ? await createImageBitmap(job.cover).catch(() => null) : null;
     let over = Number.POSITIVE_INFINITY;
     const began = performance.now();
     let worked = 0;
@@ -160,12 +162,11 @@ export async function makeReplayVideo(job: VideoJob, hooks: VideoHooks): Promise
         let deck = null;
         if (video.hud && away < 0.5) {
           const pos = highway.padScreenPositions();
-          const foot = highway.footRow(margin);
           if (pos.length) {
             const first = pos[0];
             const last = pos[pos.length - 1];
             const laneW = pos.length > 1 ? (last.x - first.x) / (pos.length - 1) : 90;
-            deck = { x: (first.x + last.x) / 2, y: first.y, foot: foot[0]?.y ?? first.y + 120, width: laneW * pos.length };
+            deck = { x: (first.x + last.x) / 2, y: first.y, width: laneW * pos.length };
           }
         }
         const hud = video.hud
@@ -174,8 +175,8 @@ export async function makeReplayVideo(job: VideoJob, hooks: VideoHooks): Promise
               now,
               duration: chart.duration,
               title: job.title,
-              artist: job.artist,
-              scoreLabel,
+              part,
+              art,
               session,
               feedback,
               deck,

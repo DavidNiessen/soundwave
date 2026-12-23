@@ -32,7 +32,7 @@ export interface HudRefs {
   /** The tag that says how the last note was hit, the word on it, and the streak above it. */
   feedback: HTMLElement;
   feedbackWord: HTMLElement;
-  feedbackStreak: HTMLElement;
+  streak: HTMLElement;
   root: HTMLElement;
   /** One label per lane, positioned under its strike pad. */
   keys: HTMLElement[];
@@ -137,7 +137,6 @@ export class PlayController {
     breakSec: -1,
     songP: -1,
     left: -1,
-    scoreLen: -1,
   };
   private readonly breaks: Break[];
   /** The long breaks, during which the highway leaves the screen (see breaks.highwayAway). */
@@ -383,24 +382,7 @@ export class PlayController {
   private readonly resize = () => {
     this.highway.resize();
     this.placeKeys();
-    this.fitScore();
   };
-
-  /**
-   * Sets the score smaller when it would not fit beside its label in the panel (a long score, a
-   * small window): measured when it gains a digit and when the window changes size.
-   */
-  private fitScore() {
-    const el = this.hud.score;
-    const panel = el.parentElement;
-    const label = panel?.querySelector('.hud-part');
-    if (!panel || !label) return;
-    el.style.removeProperty('--fit');
-    const edge = panel.getBoundingClientRect().right - parseFloat(getComputedStyle(panel).paddingRight);
-    const room = edge - label.getBoundingClientRect().right - parseFloat(getComputedStyle(panel).columnGap || '0');
-    const width = el.getBoundingClientRect().width;
-    if (room > 0 && width > room) el.style.setProperty('--fit', (room / width).toFixed(3));
-  }
 
   private readonly overdrivePress = (e: Event) => {
     e.preventDefault();
@@ -525,8 +507,8 @@ export class PlayController {
   private placeKeys() {
     const pos = this.highway.padScreenPositions();
     if (!pos.length) return;
-    // The labels stand at the foot of the screen; the dial sits between them and the strike line.
-    const foot = this.highway.footRow(Math.max(24, Math.min(46, window.innerHeight * 0.034)));
+    // The labels stand just past the strike line; the multiplier has the deck's foot below them.
+    const foot = this.highway.footRow(Math.max(84, Math.min(170, window.innerHeight * 0.142)));
     foot.forEach((p, i) => {
       const key = this.hud.keys[i];
       if (key) key.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
@@ -538,7 +520,6 @@ export class PlayController {
     const root = (this.hud.root.parentElement ?? this.hud.root).style;
     root.setProperty('--hw-x', `${((first.x + last.x) / 2).toFixed(1)}px`);
     root.setProperty('--hw-y', `${first.y.toFixed(1)}px`);
-    root.setProperty('--hw-foot', `${(foot[0]?.y ?? first.y + 120).toFixed(1)}px`);
     root.setProperty('--lane-w', `${laneW.toFixed(1)}px`);
     root.setProperty('--hw-w', `${(laneW * pos.length).toFixed(1)}px`);
   }
@@ -732,8 +713,7 @@ export class PlayController {
     const first = pos[0];
     const last = pos[pos.length - 1];
     const laneW = pos.length > 1 ? (last.x - first.x) / (pos.length - 1) : 90;
-    const foot = this.highway.footRow(Math.max(24, Math.min(46, window.innerHeight * 0.034)));
-    return { x: (first.x + last.x) / 2, y: first.y, foot: foot[0]?.y ?? first.y + 120, width: laneW * pos.length };
+    return { x: (first.x + last.x) / 2, y: first.y, width: laneW * pos.length };
   }
 
   /** A replay's playback speed (1 = as played). The song's pitch follows it. */
@@ -904,26 +884,19 @@ export class PlayController {
     const c = this.hudCache;
     const score = Math.round(s.score);
     if (score !== c.score) {
-      const text = score.toLocaleString();
-      this.hud.score.textContent = text;
-      if (text.length !== c.scoreLen) {
-        c.scoreLen = text.length;
-        this.fitScore();
-      }
+      this.hud.score.textContent = score.toLocaleString();
     }
     const mult = s.multiplier;
     if (mult !== c.mult) {
-      this.hud.multiplier.textContent = `×${mult}`;
+      this.hud.multiplier.textContent = `${mult}x`;
       // The dial's colour follows the streak's own step; overdrive recolours it (see .hud.overdrive).
       this.hud.multiplier.dataset.level = String(multiplierFor(s.streak));
     }
     if (s.streak !== c.streak) {
-      // The dial's ring: how far the streak is toward the next multiplier step (full at the top one).
+      // The ticks under the multiplier: how far the streak is toward the next multiplier step (full at the top one).
       const top = multiplierFor(s.streak) >= MAX_MULTIPLIER;
       this.hud.root.style.setProperty('--streak-p', top ? '1' : ((s.streak % STREAK_PER_MULTIPLIER) / STREAK_PER_MULTIPLIER).toFixed(2));
-      // The streak stands above the tag once it is worth showing, and burns at the top multiplier.
-      this.hud.feedbackStreak.textContent = s.streak >= 5 ? String(s.streak) : '';
-      this.hud.feedbackStreak.toggleAttribute('data-hot', top);
+      this.hud.streak.textContent = String(s.streak);
     }
     const od = Math.round(s.overdrive * 100);
     if (od !== c.od) {
@@ -949,7 +922,7 @@ export class PlayController {
     const songP = Math.round(Math.max(0, Math.min(1, t / this.chart.duration)) * 1000) / 1000;
     if (songP !== c.songP) this.hud.timeline.style.setProperty('--song-p', String(songP));
     const left = Math.max(0, Math.ceil(this.chart.duration - Math.max(0, t)));
-    if (left !== c.left) this.hud.remaining.textContent = `-${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (left !== c.left) this.hud.remaining.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     this.updateBreak(t, beat);
     Object.assign(c, { score, mult, streak: s.streak, od, stars, starP, odActive: s.overdriveActive, songP, left });
   }

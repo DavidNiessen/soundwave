@@ -13,7 +13,7 @@ import type { SharedSong } from '../net/protocol';
 import { serverSongs } from '../net/serverSongs';
 import type { SongMeta } from '../storage/db';
 import { songFile } from '../storage/songFile';
-import { Hint, useActions, useHints, type Action } from './actions';
+import { EscHint, Hint, useActions, useHints, type Action } from './actions';
 import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import { ICON_STROKE } from './icons';
@@ -225,12 +225,13 @@ export function ServerLibrary({
                   </li>
                 ))}
               </ul>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Leave {twins.length === 1 ? 'it' : 'them'} out
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide"
+                className="btn wide"
                 onClick={() => {
                   const list = twins;
                   close();
@@ -337,12 +338,13 @@ function SongDetail({ song, onDone }: { song: SharedSong | null; onDone(note: st
             <div className="pause-card">
               <h2 className="display">Remove “{song.title}”?</h2>
               <p className="hint">It leaves the server’s library, for everyone on the server.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Keep it
+                <EscHint />
               </button>
               <button
                 type="button"
-                className="btn primary wide danger"
+                className="btn danger wide"
                 onClick={() => {
                   close();
                   void run(() => online.removeSong(song.id, 'Removed by an admin'), `“${song.title}” was removed from the server.`, true);

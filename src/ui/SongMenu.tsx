@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { SET_MAX } from '../game/setlist';
 import type { SongMeta } from '../storage/db';
 import { ContextMenu, type MenuItem } from './ContextMenu';
+import { Cover } from './Cover';
+import { EscHint } from './actions';
 import { Dialog } from './Dialog';
 import { ICON_STROKE } from './icons';
 import type { SongStatus } from './LibraryScreen';
@@ -26,8 +28,8 @@ interface Props {
   songs: SongMeta[];
   status: Record<string, SongStatus>;
   setlist: string[];
-  /** Where it opens: the pointer, or beside the song for keys and controllers. */
-  at: { x: number; y: number };
+  /** Where it opens: at the pointer, or as a card (null). */
+  at: { x: number; y: number } | null;
   actions: SongActions;
   /** Opens straight on the question whether to remove them (the Delete key). */
   confirming?: boolean;
@@ -56,16 +58,18 @@ export function SongMenu({ songs, status, setlist, at, actions, confirming = fal
   // Every item closes the menu as it runs, except Remove, which asks first.
   const items: MenuItem[] = one
     ? [
-        { id: 'details', label: 'Song details', icon: Info, run: () => actions.details(one) },
         inSet.length
-          ? { id: 'set', label: 'Remove from setlist', icon: ListMinus, run: () => actions.removeFromSet(songs) }
+          ? { id: 'set', label: 'Remove from the setlist', icon: ListMinus, run: () => actions.removeFromSet(songs) }
           : {
               id: 'set',
-              label: room <= 0 ? 'Setlist is full' : 'Add to setlist',
+              label: room <= 0 ? 'The setlist is full' : 'Add to the setlist',
               icon: ListPlus,
               disabled: !ready.length || room <= 0,
               run: () => actions.addToSet(songs),
             },
+        { id: 'details', label: 'Song details', icon: Info, run: () => actions.details(one) },
+        { id: 'edit', label: 'Edit charts', icon: PencilRuler, disabled: st(one).state !== 'ready', run: () => actions.edit(one) },
+        { id: 'meta', label: 'Edit metadata', icon: Tag, run: () => actions.editMeta(one) },
         ...(busy(one)
           ? []
           : [
@@ -76,9 +80,7 @@ export function SongMenu({ songs, status, setlist, at, actions, confirming = fal
                 run: () => actions.analyze(songs),
               },
             ]),
-        { id: 'edit', label: 'Edit charts', icon: PencilRuler, disabled: st(one).state !== 'ready', run: () => actions.edit(one) },
-        { id: 'meta', label: 'Edit metadata', icon: Tag, run: () => actions.editMeta(one) },
-        { id: 'export', label: 'Export', icon: Share, run: () => actions.exportSong(one) },
+        { id: 'export', label: 'Export as a file', icon: Share, run: () => actions.exportSong(one) },
         { id: 'remove', label: 'Remove…', icon: Trash2, danger: true, stays: true, run: () => setConfirm(true) },
       ]
     : [
@@ -127,17 +129,18 @@ export function SongMenu({ songs, status, setlist, at, actions, confirming = fal
       >
         {(keep) => (
           <div className="pause-card">
-            <h2 className="display">{one ? 'Remove this song?' : `Remove ${plural(songs.length, 'song')}?`}</h2>
+            <h2 className="display">{one ? `Remove ${one.title}?` : `Remove ${plural(songs.length, 'song')}?`}</h2>
             <p className="hint">
-              {one ? <b>{one.title}</b> : `These ${songs.length} songs`} {one ? 'leaves' : 'leave'} your library together with{' '}
-              {one ? 'its' : 'their'} charts and best scores. This cannot be undone.
+              {one ? 'Its' : 'Their'} charts, the ones you edited too, and {one ? 'its' : 'their'} best scores go with {one ? 'it' : 'them'}
+              . This cannot be undone. The audio {one ? 'file' : 'files'} you added stay{one ? 's' : ''} where {one ? 'it is' : 'they are'}.
             </p>
-            <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={keep}>
-              Keep
+            <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={keep}>
+              {one ? 'Keep it' : 'Keep them'}
+              <EscHint />
             </button>
             <button type="button" className="btn danger wide" onClick={() => void actions.remove(songs).finally(onClose)}>
               <Trash2 strokeWidth={ICON_STROKE} aria-hidden />
-              {one ? 'Delete song and scores' : `Delete ${plural(songs.length, 'song')} and scores`}
+              {one ? 'Remove the song' : `Delete ${plural(songs.length, 'song')} and scores`}
             </button>
           </div>
         )}
@@ -150,6 +153,17 @@ export function SongMenu({ songs, status, setlist, at, actions, confirming = fal
       label={one ? `${one.title} options` : `${plural(songs.length, 'song')} options`}
       at={at}
       items={items}
+      head={
+        one && (
+          <div className="menu-song">
+            <Cover blob={one.cover} title={one.title} />
+            <span className="two">
+              <span className="two-title">{one.title}</span>
+              <span className="two-sub">{one.artist}</span>
+            </span>
+          </div>
+        )
+      }
       onClose={onClose}
     />
   );

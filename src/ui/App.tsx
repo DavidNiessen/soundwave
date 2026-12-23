@@ -8,7 +8,7 @@ import {
   showScene,
   type JoinRequest,
 } from '../app/discord';
-import { findStage } from '../game/stages';
+import { findStage, stageVenue } from '../game/stages';
 import { setActiveStage } from '../render/stage/showStage';
 import { analysisHold } from '../analysis/hold';
 import { analysisManager, canPlay } from '../analysis/manager';
@@ -86,16 +86,17 @@ import type { VideoJob } from '../video/protocol';
 import { stageLook, type StageDef } from '../game/stages';
 import { ExportVideoDialog, VideoExportScreen } from './VideoExport';
 import { readSongPackage, songFile, storeNewSong, storeSongPackage, updateSongMeta } from '../storage/songFile';
-import { ActionBar, useActions } from './actions';
+import { ActionBar, EnterHint, EscHint, useActions, InputHints, useHints } from './actions';
 import { Dialog } from './Dialog';
 import type { PickedSong } from './TrackPicker';
 import { EditorScreen } from './EditorScreen';
 import { FocusRing } from './FocusRing';
-import { HomeScreen, showOnlineTab } from './HomeScreen';
+import { HomeScreen, showOnlineTab, showReplaysTab } from './HomeScreen';
 import { DIFFICULTY_LABEL, PART_LABEL } from './icons';
 import { LibraryScreen, type SongStatus } from './LibraryScreen';
 import { LobbyScreen } from './LobbyScreen';
 import { watchStageLoading } from '../render/stage/StageView';
+import { AddSongs, type Adding } from './AddSongs';
 import { bootDone, bootStep } from './boot';
 import { MenuBackground } from './MenuBackground';
 import { onBackdrop } from './windowDrag';
@@ -472,6 +473,7 @@ export function App() {
     if (was !== model.state && model.state === 'error' && model.error) notify.error(model.error);
   }, [model]);
 
+  const hints = useHints(settings);
   const analysisStatus = useSyncExternalStore(analysisManager.subscribe, analysisManager.snapshot);
   const status: Record<string, SongStatus> = analysisStatus;
 
@@ -570,9 +572,34 @@ export function App() {
   /** The best accuracy on each song, over every part and difficulty. */
   const bestAccuracy = useMemo(() => bestAccuracies(scores), [scores]);
 
+  /** The files added last, for the page that shows how far each one is. */
+  const [adding, setAdding] = useState<Adding[]>([]);
+  const [addPage, setAddPage] = useState(false);
+  const addPageRef = useRef(addPage);
+  addPageRef.current = addPage;
+  const addingKey = useRef(0);
+  const unfinished = (a: Adding) => {
+    const state = a.song && analysisManager.snapshot()[a.song.id]?.state;
+    return !a.problem && (!state || state === 'queued' || state === 'analyzing');
+  };
+  // Songs that become ready after the page was closed say so, once, in the menus.
+  const told = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { song, had } of adding) {
+      if (!song || had || told.current.has(song.id)) continue;
+      const s = analysisStatus[song.id];
+      if (s?.state !== 'ready' && s?.state !== 'error') continue;
+      told.current.add(song.id);
+      if (addPageRef.current || ['play', 'replay', 'export', 'editor'].includes(viewRef.current.name)) continue;
+      if (s.state === 'error') notify.error(`"${song.title}" could not be analyzed: ${s.error ?? 'something went wrong.'}`);
+      else if (s.noNotes) notify.warning(`No notes were found in "${song.title}", so it cannot be played.`);
+      else notify.success(`"${song.title}" is ready to play.`);
+    }
+  }, [adding, analysisStatus]);
+
   /** Adds audio files and .soundwave song files to the library. Resolves to the songs they hold. */
   const importFiles = useCallback(
-    async (files: File[]): Promise<SongMeta[]> => {
+    async (files: File[], onPage = false): Promise<SongMeta[]> => {
       const usable = files.filter((f) => isSoundwaveFile(f) || isAudioFile(f));
       const skipped = files.length - usable.length;
       if (skipped === 1)
@@ -580,13 +607,30 @@ export function App() {
       else if (skipped > 1) notify.warning(`Skipped ${skipped} files that are not audio files or Soundwave songs.`);
       setImporting((n) => n + usable.length);
       const got: SongMeta[] = [];
-      for (const f of usable) {
+      // On the page for it, each file has a row that says how it went, in place of notifications.
+      const rows = onPage ? usable.map((f) => ({ key: addingKey.current++, name: f.name })) : [];
+      if (rows.length) {
+        setAdding((list) => [...(addPageRef.current ? list : list.filter(unfinished)), ...rows]);
+        setAddPage(true);
+      }
+      const row = (i: number, patch: Partial<Adding>) => {
+        if (!onPage) return;
+        const { key } = rows[i];
+        // A song picked twice keeps one row.
+        setAdding((list) =>
+          list
+            .filter((a) => a.key === key || !patch.song || a.song?.id !== patch.song.id)
+            .map((a) => (a.key === key ? { ...a, ...patch } : a)),
+        );
+      };
+      for (const [i, f] of usable.entries()) {
         try {
           const song = isSoundwaveFile(f) ? await readSongPackage(f, f.name) : await readSongFile(f);
           const { meta } = song;
           const had = await getSong(meta.id);
           if (had) {
-            notify.info(`"${had.title}" is already in your library.`);
+            if (onPage) row(i, { song: had, had: true });
+            else notify.info(`"${had.title}" is already in your library.`);
             got.push(had);
             continue;
           }
@@ -597,8 +641,12 @@ export function App() {
           else await storeNewSong(meta, new Blob([song.bytes], { type: meta.mime }));
           playSfx('add');
           got.push(meta);
+          row(i, { song: meta });
+          // The songs before it are analyzed while the rest are still being read.
+          if (onPage) await refresh();
         } catch (e) {
-          notify.error(`Could not import ${f.name}: ${(e as Error).message}`);
+          if (onPage) row(i, { problem: (e as Error).message });
+          else notify.error(`Could not import ${f.name}: ${(e as Error).message}`);
         } finally {
           setImporting((n) => n - 1);
         }
@@ -780,7 +828,7 @@ export function App() {
       depth = 0;
       setDragging(false);
       const files = Array.from(e.dataTransfer?.files ?? []);
-      if (files.length) void importFiles(files);
+      if (files.length) void importFiles(files, viewRef.current.name === 'home' || viewRef.current.name === 'library');
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
@@ -946,7 +994,7 @@ export function App() {
               {
                 id,
                 title: meta.title,
-                artist: meta.artist,
+                cover: byId.get(meta.songId)?.cover,
                 chart: data.chart,
                 inputs: data.inputs,
                 // Copies, handed over to the worker: the song's own stay cached for playing.
@@ -1566,14 +1614,20 @@ export function App() {
   // A song previews by itself (unless that is switched off): the one whose page is open, else the one
   // highlighted in a list.
   const sheetOpen = !!sheet && inMenus && view.name !== 'editor';
+  /** Whether the open song page's preview plays, once the player has said so there (null: as the settings say). */
+  const [sheetPreview, setSheetPreview] = useState<boolean | null>(null);
+  const sheetId = sheet?.id;
+  useEffect(() => setSheetPreview(null), [sheetId]);
   // A server song previews once its audio is here (it comes while the player rests on it).
   const audible = (id: string | null) => !!id && (byId.has(id) || !!server.held[id] || !!partySongs.songs()[id]);
   const previewId =
-    launch !== null || !settings.songPreviews
+    launch !== null
       ? null
       : sheetOpen
-        ? sheet.id
-        : (view.name === 'library' || view.name === 'home') && audible(highlight)
+        ? (sheetPreview ?? settings.songPreviews)
+          ? sheet.id
+          : null
+        : settings.songPreviews && (view.name === 'library' || view.name === 'home') && audible(highlight)
           ? highlight
           : null;
   useEffect(() => previewSong(previewId), [previewId]);
@@ -1662,7 +1716,7 @@ export function App() {
   }, [songSettings]);
 
   const subtitle = (run: Run, index = run.index) =>
-    `${PART_LABEL[run.charts[index]?.part ?? run.pick.part]} · ${DIFFICULTY_LABEL[run.pick.difficulty]}`;
+    `${PART_LABEL[run.charts[index]?.part ?? run.pick.part]}, ${DIFFICULTY_LABEL[run.pick.difficulty]}`;
 
   /** Between songs: the next song is to be played on another part. Its chart for that part is fetched first. */
   const setNextPart = async (run: Run, part: Part) => {
@@ -1852,6 +1906,7 @@ export function App() {
     content = (
       <ReplayScreen
         key={view.key}
+        cover={byId.get(view.meta.songId)?.cover}
         replay={view.meta}
         chart={view.data.chart}
         inputs={view.data.inputs}
@@ -1871,7 +1926,7 @@ export function App() {
       <PlayScreen
         key={view.key}
         title={song.title}
-        artist={song.artist}
+        cover={song.cover}
         position={partyRun ? partyRun.songIndex + 1 : run.index + 1}
         total={partyRun ? (onlineState.party?.set.length ?? 1) : run.songs.length}
         buffer={view.buffer}
@@ -1992,6 +2047,7 @@ export function App() {
           onPick={setPick}
           onStart={() => void start(view)}
           onBack={() => (view.from === 'library' ? setView({ name: 'library' }) : goHome())}
+          onSettings={() => setView({ name: 'settings', back: view })}
         />
       );
     } else if (view.name === 'party') {
@@ -2042,6 +2098,7 @@ export function App() {
           position={run.index + 1}
           total={run.songs.length}
           next={run.songs[run.index + 1]}
+          nextBest={bestAccuracy.get(run.songs[run.index + 1]?.id ?? '')}
           nextPart={run.charts[run.index + 1]?.part}
           nextParts={run.parts?.[run.index + 1]}
           onNextPart={(p: Part) => void setNextPart(run, p)}
@@ -2054,7 +2111,17 @@ export function App() {
     } else if (view.name === 'summary') {
       const { run } = view;
       screen = (
-        <SummaryScreen set={run.results} subtitle={subtitle(run)} onAgain={() => void playAt({ ...run, results: [] }, 0)} onDone={goHome} />
+        <SummaryScreen
+          set={run.results}
+          settings={settings}
+          onAgain={() => void playAt({ ...run, results: [] }, 0)}
+          onLibrary={() => setView({ name: 'library' })}
+          onReplays={() => {
+            showReplaysTab();
+            goHome();
+          }}
+          onDone={goHome}
+        />
       );
     } else {
       screen = (
@@ -2116,234 +2183,268 @@ export function App() {
   }
 
   return (
-    <div className="app">
-      {content}
-      {sheet && sheetOpen && (
-        <SongSheet
-          song={byId.get(sheet.id) ?? sheet}
-          status={status[sheet.id] ?? { state: 'idle' }}
-          scores={scores}
-          slot={setlist.indexOf(sheet.id)}
-          setFull={setlist.length >= SET_MAX}
-          previewing={heard === sheet.id}
-          onToggle={() => toggle(sheet)}
-          onAnalyze={() => songActions.analyze([sheet])}
-          onExport={() => songActions.exportSong(sheet)}
-          onEdit={() => songActions.edit(sheet)}
-          onDelete={() => void songActions.remove([sheet])}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {askBackup && (
-        <Dialog title="Back up your identity" variant="card" closeLabel="Later" onClose={() => setAskBackup(false)}>
-          {(close) => (
-            <div className="pause-card">
-              <h2 className="display">Back up your identity?</h2>
-              <p className="hint">
-                It signs you in to {onlineState.info?.name ?? 'this server'} and every server you join, with no password. If this device is
-                lost or the game’s data cleared, a backup is the way back to your accounts. You can do it any time under Settings → Online.
-              </p>
-              <button type="button" className="btn wide" data-sfx="back" onClick={close}>
-                Later
-              </button>
-              <button type="button" className="btn primary wide" data-autofocus onClick={() => (close(), setBackingUp(true))}>
-                Back it up now
-              </button>
-            </div>
-          )}
-        </Dialog>
-      )}
-      {linkAsk && (
-        <Dialog title="Open this link?" variant="card" closeLabel="Not now" outsideCloses={false} onClose={() => setLinkAsk(null)}>
-          {(close) => {
-            const there = hostOf(linkAsk.server);
-            const here = onlineState.account && onlineState.server !== linkAsk.server ? hostOf(onlineState.server!) : null;
-            return (
-              <div className="pause-card">
-                <h2 className="display">{linkAsk.kind === 'recover' ? 'Use this recovery link?' : `Go to ${there}?`}</h2>
-                <p className="hint">
-                  {linkAsk.kind === 'recover'
-                    ? `It is for an account on ${there}: that account signs in with this game’s identity from now on. Open it only if an admin of ${there} sent it to you.`
-                    : linkAsk.kind === 'discord'
-                      ? `The party you are joining plays on ${there}.`
-                      : `The invite you opened is for ${there}.`}
-                  {here && ` You are signed out of ${here}; your account there stays, to go back to any time.`}
-                </p>
-                <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                  Not now
-                </button>
-                <button
-                  type="button"
-                  className="btn primary wide"
-                  onClick={() => {
-                    const link = linkAsk;
-                    close();
-                    takeLinkRef.current(link, true);
-                  }}
-                >
-                  {linkAsk.kind === 'recover' ? 'Use it' : 'Go there'}
-                </button>
-              </div>
-            );
-          }}
-        </Dialog>
-      )}
-      {backingUp && <IdentityDialog kind="export" onClose={() => setBackingUp(false)} onDone={(m) => notify.success(m)} />}
-      {metaSong && (
-        <MetadataSheet
-          song={byId.get(metaSong.id) ?? metaSong}
-          onSave={async (change) => {
-            await updateSongMeta(metaSong.id, change);
-            await refresh();
-          }}
-          onClose={() => setMetaSong(null)}
-        />
-      )}
-      {songSettings && view.name === 'play' && (
-        <div className="menu settings-over" data-modal>
-          <div className="veil" aria-hidden />
-          <div className="scene fwd">
-            <SettingsScreen
-              settings={settings}
-              model={model}
-              device={device}
-              onChange={updateSettings}
-              onBack={() => setSongSettings(false)}
-              onReplaysDeleted={() => void refreshReplays()}
-              inSong
-            />
-          </div>
-        </div>
-      )}
-      {exportAsk && (
-        <ExportVideoDialog
-          replay={exportAsk}
-          silent={!byId.has(exportAsk.songId)}
-          settings={settings.videoExport}
-          onChange={(v) => updateSettings({ ...settings, videoExport: v })}
-          onStart={(v, plan) => recordVideo(exportAsk, v, plan)}
-          onClose={() => setExportAsk(null)}
-        />
-      )}
-      {/* Once per server that takes songs: whether to share the player's own (Settings → Online changes it).
-          It waits for the identity's backup question, so one question is asked at a time. */}
-      {serverSharing &&
-        !askBackup &&
-        !backingUp &&
-        !settings.shareLibrary &&
-        onlineState.server &&
-        !settings.shareAsked.includes(onlineState.server) &&
-        ['home', 'library', 'party'].includes(view.name) &&
-        launch === null && (
-          <Dialog
-            title="Share your songs?"
-            variant="card"
-            closeLabel="Not now"
-            onClose={() => updateSettings({ ...settingsRef.current, shareAsked: [...settingsRef.current.shareAsked, onlineState.server!] })}
-          >
+    <InputHints.Provider value={hints}>
+      <div className="app">
+        {content}
+        {sheet && sheetOpen && (
+          <SongSheet
+            song={byId.get(sheet.id) ?? sheet}
+            status={status[sheet.id] ?? { state: 'idle' }}
+            scores={scores}
+            slot={setlist.indexOf(sheet.id)}
+            setFull={setlist.length >= SET_MAX}
+            previewing={heard === sheet.id}
+            settings={settings}
+            backText={view.name === 'library' ? 'Music library' : 'Back'}
+            onToggle={() => toggle(sheet)}
+            onPreview={() => setSheetPreview(heard !== sheet.id)}
+            onMeta={() => songActions.editMeta(sheet)}
+            onAnalyze={() => songActions.analyze([sheet])}
+            onExport={() => songActions.exportSong(sheet)}
+            onEdit={() => songActions.edit(sheet)}
+            onDelete={() => void songActions.remove([sheet])}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {addPage && (
+          <AddSongs
+            items={adding}
+            status={status}
+            settings={settings}
+            othersReady={songs.some((s) => canPlay(analysisStatus[s.id]))}
+            onAdd={addSongs}
+            onClose={() => setAddPage(false)}
+            onLibrary={() => {
+              setAddPage(false);
+              setView({ name: 'library' });
+            }}
+          />
+        )}
+        {askBackup && (
+          <Dialog title="Back up your identity" variant="card" closeLabel="Later" onClose={() => setAskBackup(false)}>
             {(close) => (
               <div className="pause-card">
-                <h2 className="display">Share your songs?</h2>
+                <h2 className="display">Back up your identity?</h2>
                 <p className="hint">
-                  {onlineState.info?.name ?? 'This server'} takes songs. Shared, yours show up in the library of everyone on it, to stream
-                  or download, and theirs in yours either way. You can change it any time in the library or in Settings → Online.
+                  It signs you in to {onlineState.info?.name ?? 'this server'} and every server you join, with no password. If this device
+                  is lost or the game’s data cleared, a backup is the way back to your accounts. You can do it any time under Settings →
+                  Online.
                 </p>
-                <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                  Not now
+                <button type="button" className="btn primary big" data-autofocus onClick={() => (close(), setBackingUp(true))}>
+                  Back it up now
+                  <EnterHint />
                 </button>
-                <button
-                  type="button"
-                  className="btn primary wide"
-                  onClick={() =>
-                    updateSettings({
-                      ...settingsRef.current,
-                      shareLibrary: true,
-                      shareAsked: [...settingsRef.current.shareAsked, onlineState.server!],
-                    })
-                  }
-                >
-                  Share my songs
+                <button type="button" className="btn wide" data-sfx="back" onClick={close}>
+                  Later
+                  <EscHint />
                 </button>
               </div>
             )}
           </Dialog>
         )}
-      {exitAsk && (
-        <Dialog title="Close the game" variant="card" closeLabel="Stay" onClose={() => setExitAsk(false)}>
-          {(close) => (
-            <div className="pause-card">
-              <h2 className="display">Close the game?</h2>
-              <p className="hint">Your library, scores and settings are saved.</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
-                Stay
-              </button>
-              <button type="button" className="btn primary wide" onClick={() => void exitApp()}>
-                Close the game
-              </button>
+        {linkAsk && (
+          <Dialog title="Open this link?" variant="card" closeLabel="Not now" outsideCloses={false} onClose={() => setLinkAsk(null)}>
+            {(close) => {
+              const there = hostOf(linkAsk.server);
+              const here = onlineState.account && onlineState.server !== linkAsk.server ? hostOf(onlineState.server!) : null;
+              return (
+                <div className="pause-card">
+                  <h2 className="display">{linkAsk.kind === 'recover' ? 'Use this recovery link?' : `Go to ${there}?`}</h2>
+                  <p className="hint">
+                    {linkAsk.kind === 'recover'
+                      ? `It is for an account on ${there}: that account signs in with this game’s identity from now on. Open it only if an admin of ${there} sent it to you.`
+                      : linkAsk.kind === 'discord'
+                        ? `The party you are joining plays on ${there}.`
+                        : `The invite you opened is for ${there}.`}
+                    {here && ` You are signed out of ${here}; your account there stays, to go back to any time.`}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn primary big"
+                    onClick={() => {
+                      const link = linkAsk;
+                      close();
+                      takeLinkRef.current(link, true);
+                    }}
+                  >
+                    {linkAsk.kind === 'recover' ? 'Use it' : 'Go there'}
+                  </button>
+                  <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+                    Not now
+                    <EscHint />
+                  </button>
+                </div>
+              );
+            }}
+          </Dialog>
+        )}
+        {backingUp && <IdentityDialog kind="export" onClose={() => setBackingUp(false)} onDone={(m) => notify.success(m)} />}
+        {metaSong && (
+          <MetadataSheet
+            settings={settings}
+            song={byId.get(metaSong.id) ?? metaSong}
+            onSave={async (change) => {
+              await updateSongMeta(metaSong.id, change);
+              await refresh();
+            }}
+            onClose={() => setMetaSong(null)}
+          />
+        )}
+        {songSettings && view.name === 'play' && (
+          <div className="menu settings-over" data-modal>
+            <div className="veil" aria-hidden />
+            <div className="scene fwd">
+              <SettingsScreen
+                settings={settings}
+                model={model}
+                device={device}
+                onChange={updateSettings}
+                onBack={() => setSongSettings(false)}
+                onReplaysDeleted={() => void refreshReplays()}
+                inSong
+              />
             </div>
+          </div>
+        )}
+        {exportAsk && (
+          <ExportVideoDialog
+            replay={exportAsk}
+            cover={byId.get(exportAsk.songId)?.cover}
+            venue={findStage(settings.stage, settings.stage.active).backdrop.kind === 'venue' ? stageVenue(settings.stage) : null}
+            player={settings}
+            silent={!byId.has(exportAsk.songId)}
+            settings={settings.videoExport}
+            onChange={(v) => updateSettings({ ...settings, videoExport: v })}
+            onStart={(v, plan) => recordVideo(exportAsk, v, plan)}
+            onClose={() => setExportAsk(null)}
+          />
+        )}
+        {/* Once per server that takes songs: whether to share the player's own (Settings → Online changes it).
+          It waits for the identity's backup question, so one question is asked at a time. */}
+        {serverSharing &&
+          !askBackup &&
+          !backingUp &&
+          !settings.shareLibrary &&
+          onlineState.server &&
+          !settings.shareAsked.includes(onlineState.server) &&
+          ['home', 'library', 'party'].includes(view.name) &&
+          launch === null && (
+            <Dialog
+              title="Share your songs?"
+              variant="card"
+              closeLabel="Not now"
+              onClose={() =>
+                updateSettings({ ...settingsRef.current, shareAsked: [...settingsRef.current.shareAsked, onlineState.server!] })
+              }
+            >
+              {(close) => (
+                <div className="pause-card">
+                  <h2 className="display">Share your songs?</h2>
+                  <p className="hint">
+                    {onlineState.info?.name ?? 'This server'} takes songs. Shared, yours show up in the library of everyone on it, to stream
+                    or download, and theirs in yours either way. You can change it any time in the library or in Settings → Online.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn primary big"
+                    onClick={() =>
+                      updateSettings({
+                        ...settingsRef.current,
+                        shareLibrary: true,
+                        shareAsked: [...settingsRef.current.shareAsked, onlineState.server!],
+                      })
+                    }
+                  >
+                    Share my songs
+                  </button>
+                  <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+                    Not now
+                    <EscHint />
+                  </button>
+                </div>
+              )}
+            </Dialog>
           )}
-        </Dialog>
-      )}
-      {joinAsk && !exitAsk && (
-        <Dialog
-          key={joinAsk.id}
-          title="Asks to join"
-          variant="card"
-          closeLabel="Not now"
-          outsideCloses={false}
-          onClose={() => answerAsk(joinAsk, false)}
-        >
-          {() => (
-            <div className="pause-card">
-              <h2 className="display">{joinAsk.name} asks to join</h2>
-              <p className="hint">They asked on Discord to join your party. Let them in, and their game joins it.</p>
-              <button type="button" className="btn wide" data-sfx="back" onClick={() => answerAsk(joinAsk, false)}>
-                Not now
-              </button>
-              <button type="button" className="btn primary wide" data-autofocus onClick={() => answerAsk(joinAsk, true)}>
-                Let them in
-              </button>
-            </div>
-          )}
-        </Dialog>
-      )}
-      {appCard === 'update' && <UpdateCard settings={settings} onClose={() => setAppCard(null)} />}
-      {appCard === 'install' && <InstallAppCard settings={settings} onClose={() => setAppCard(null)} />}
-      {typing && <VirtualKeyboard target={typing} settings={settings} onClose={() => setTyping(null)} />}
-      {/* The desktop window has no title bar: in Window mode this strip along the top moves it. */}
-      {inDesktopApp() && settings.displayMode === 'windowed' && <div className="drag-strip" data-tauri-drag-region aria-hidden />}
-      <ActionBar settings={settings} />
-      <FocusRing />
-      {dragging && (
-        <div className="drop-overlay" aria-hidden>
-          <span>Drop songs or Soundwave song files to add them</span>
-        </div>
-      )}
-      {launch && (
-        <div className={`launch-wipe ${launch}`} aria-hidden data-nav-off>
-          <Busy />
-          <span className="iris" />
-          <span className="record" />
-        </div>
-      )}
-      <Notifications
-        settings={settings}
-        place={songOnScreen ? 'top' : 'bar'}
-        quiet={songOnScreen}
-        shortcut={!songOnScreen && view.name !== 'editor'}
-      />
-      <input
-        ref={fileInput}
-        type="file"
-        accept={ACCEPTED}
-        multiple
-        hidden
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          e.target.value = '';
-          if (files.length) void importFiles(files);
-        }}
-      />
-    </div>
+        {exitAsk && (
+          <Dialog title="Close the game" variant="card" closeLabel="Stay" onClose={() => setExitAsk(false)}>
+            {(close) => (
+              <div className="pause-card">
+                <h2 className="display">Close the game?</h2>
+                <p className="hint">Your library, scores and settings are saved.</p>
+                <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
+                  Stay
+                  <EscHint />
+                </button>
+                <button type="button" className="btn wide" onClick={() => void exitApp()}>
+                  Close the game
+                </button>
+              </div>
+            )}
+          </Dialog>
+        )}
+        {joinAsk && !exitAsk && (
+          <Dialog
+            key={joinAsk.id}
+            title="Asks to join"
+            variant="card"
+            closeLabel="Not now"
+            outsideCloses={false}
+            onClose={() => answerAsk(joinAsk, false)}
+          >
+            {() => (
+              <div className="pause-card">
+                <h2 className="display">{joinAsk.name} asks to join</h2>
+                <p className="hint">They asked on Discord to join your party. Let them in, and their game joins it.</p>
+                <button type="button" className="btn primary big" data-autofocus onClick={() => answerAsk(joinAsk, true)}>
+                  Let them in
+                  <EnterHint />
+                </button>
+                <button type="button" className="btn wide" data-sfx="back" onClick={() => answerAsk(joinAsk, false)}>
+                  Not now
+                  <EscHint />
+                </button>
+              </div>
+            )}
+          </Dialog>
+        )}
+        {appCard === 'update' && <UpdateCard settings={settings} onClose={() => setAppCard(null)} />}
+        {appCard === 'install' && <InstallAppCard settings={settings} onClose={() => setAppCard(null)} />}
+        {typing && <VirtualKeyboard target={typing} settings={settings} onClose={() => setTyping(null)} />}
+        {/* The desktop window has no title bar: in Window mode this strip along the top moves it. */}
+        {inDesktopApp() && settings.displayMode === 'windowed' && <div className="drag-strip" data-tauri-drag-region aria-hidden />}
+        <ActionBar settings={settings} />
+        <FocusRing />
+        {dragging && (
+          <div className="drop-overlay" aria-hidden>
+            <span>Drop songs or Soundwave song files to add them</span>
+          </div>
+        )}
+        {launch && (
+          <div className={`launch-wipe ${launch}`} aria-hidden data-nav-off>
+            <Busy />
+            <span className="iris" />
+            <span className="record" />
+          </div>
+        )}
+        <Notifications
+          settings={settings}
+          place={songOnScreen ? 'song' : 'menu'}
+          quiet={songOnScreen}
+          shortcut={!songOnScreen && view.name !== 'editor'}
+        />
+        <input
+          ref={fileInput}
+          type="file"
+          accept={ACCEPTED}
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            if (files.length) void importFiles(files, true);
+          }}
+        />
+      </div>
+    </InputHints.Provider>
   );
 }

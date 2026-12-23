@@ -13,7 +13,8 @@ import { keyLabel, type Settings } from '../game/settings';
 import { useInputMode } from '../input/inputMode';
 import { focusStart } from '../input/menuNav';
 import { menuPulse } from '../input/rumble';
-import { useActions } from './actions';
+import { backInput } from '../input/pads';
+import { EscHint, Hint, useActions, useHints } from './actions';
 import { Dialog } from './Dialog';
 import { hudRefs, PlayHud } from './PlayHud';
 import { ICON_STROKE, PART_ICON } from './icons';
@@ -26,7 +27,7 @@ import { BOLT_MS, throwBolt } from './strikeBolt';
 
 interface Props {
   title: string;
-  artist: string;
+  cover?: Blob;
   /** Position in the set, from 1, and how many songs the set has. */
   position: number;
   total: number;
@@ -87,7 +88,7 @@ type Ask = 'restart' | 'skip' | 'leave';
 
 export function PlayScreen({
   title,
-  artist,
+  cover,
   position,
   total,
   buffer,
@@ -134,6 +135,7 @@ export function PlayScreen({
   const finishRef = useRef(onFinish);
   finishRef.current = onFinish;
   const mode = useInputMode();
+  const hints = useHints(settings);
 
   useEffect(() => {
     const ctrl = new PlayController(
@@ -421,7 +423,7 @@ export function PlayScreen({
       <div ref={hudRef} className="hud">
         <PlayHud
           title={title}
-          artist={artist}
+          cover={cover}
           position={position}
           total={total}
           chart={chart}
@@ -458,18 +460,15 @@ export function PlayScreen({
             <h2 className="display pause-title">{together ? 'Playing on' : 'Paused'}</h2>
             <p className="pause-song">
               {title}
-              {total > 1 && ` · song ${position} of ${total}`}
+              {total > 1 && `, song ${position} of ${total}`}.{' '}
+              {together
+                ? 'The song plays on underneath, for you as for the rest of the party.'
+                : 'The highway rewinds a little when you resume.'}
             </p>
-            {together && <p className="hint">The song plays on underneath, for you as for the rest of the party.</p>}
-            <button
-              type="button"
-              className="btn primary wide"
-              data-sfx="none"
-              data-autofocus
-              onClick={() => void ctrlRef.current?.resume()}
-            >
+            <button type="button" className="btn big primary" data-sfx="none" data-autofocus onClick={() => void ctrlRef.current?.resume()}>
               <Play strokeWidth={ICON_STROKE} aria-hidden />
               {together ? 'Back to the song' : 'Resume'}
+              <Hint kbd="Escape" pad={backInput(hints.style)} {...hints} />
             </button>
             {/* The party plays on: a song is not restarted for one player. */}
             {!together && (
@@ -501,10 +500,11 @@ export function PlayScreen({
             <div className="pause-card">
               <h2 className="display">{question.title}</h2>
               <p className="hint">{question.hint}</p>
-              <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
+              <button type="button" className="btn primary big" data-autofocus data-sfx="back" onClick={close}>
                 Go back
+                <EscHint />
               </button>
-              <button type="button" className="btn primary wide" data-sfx={ask === 'leave' ? 'back' : undefined} onClick={confirm}>
+              <button type="button" className="btn wide" data-sfx={ask === 'leave' ? 'back' : undefined} onClick={confirm}>
                 {question.yes}
               </button>
             </div>
