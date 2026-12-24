@@ -15,7 +15,8 @@ import { keysOf } from '../input/bindings';
 import { TAB_EVENT } from '../input/menuNav';
 import { menuPulse } from '../input/rumble';
 import { online } from '@soundwave/client/client';
-import { serverSongs } from '../net/serverSongs';
+import { boardSongs, mostPlayedChart } from '../net/boards';
+import { serverSongs, sharedMeta } from '../net/serverSongs';
 import type { Board, RankLine } from '@soundwave/core/net/protocol';
 import { chartId } from '../net/runs';
 import type { SongMeta } from '../storage/db';
@@ -26,6 +27,7 @@ import { EmptyPoster, Grooves, tintStyle, useTint } from './MatchArt';
 import { DIFFICULTY_LABEL, ICON_STROKE, PART_ICON, PART_LABEL, Stars } from './icons';
 import { PageHead } from './PageHead';
 import { Seg } from './Seg';
+import { SongCover, useSongCover } from './ServerCover';
 import { notify } from './notify';
 import { FitTitle } from './FitTitle';
 import { posterTitle } from './posterTitle';
@@ -52,7 +54,17 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   const mod = s.account?.role === 'owner' || s.account?.role === 'moderator';
-  const songs = useMemo(() => library.filter((x) => playable(x.id)), [library, playable]);
+  const server = useSyncExternalStore(serverSongs.subscribe, serverSongs.snapshot);
+  // The server's songs have boards whether or not the player has them, on the web often none at all.
+  const songs = useMemo(
+    () =>
+      boardSongs(
+        library,
+        playable,
+        server.list.map((x) => server.held[x.id] ?? sharedMeta(x)),
+      ),
+    [library, playable, server.list, server.held],
+  );
   const [from] = useState(() => watchedFrom);
   useEffect(() => void (watchedFrom = null), []);
   const [songId, setSongId] = useState<string>(() => from?.songId ?? setlist[0]?.id ?? songs[0]?.id ?? '');
@@ -69,7 +81,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
   // The shared replays are a step into the boards, so back from them is the boards.
   const back = view === 'shared' ? () => setView('songs') : onBack;
   const watch = (scoreId: string) => {
-    watchedFrom = { songId, part, difficulty, week, view };
+    watchedFrom = { songId: song?.id ?? songId, part, difficulty, week, view };
     onWatch(scoreId);
   };
   const [find, setFind] = useState('');
@@ -78,7 +90,8 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
     const q = find.trim().toLowerCase();
     return q ? songs.filter((x) => `${x.title} ${x.artist}`.toLowerCase().includes(q)) : songs;
   }, [songs, find]);
-  const tint = useTint(song);
+  const cover = useSongCover(song?.id ?? '', song?.cover);
+  const tint = useTint(song && { title: song.title, cover });
   const own = song ? songParts(song.id, thin) : PARTS;
   const shown: Pick = { part: partAmong(part, own) ?? part, difficulty };
 
@@ -191,13 +204,15 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
           <p className="pane-note">Runs players chose to share, newest first. Watch any of them.</p>
           <SharedRuns library={library} onWatch={watch} onProblem={notify.error} />
         </main>
+      ) : !song && !server.ready ? (
+        <p className="pane-note">Loading the server’s songs…</p>
       ) : !song ? (
         <EmptyPoster who="lead" title="No boards yet">
-          Add a song and play it to see its board.
+          The server has no songs yet. Add one of your own and play it to see its board.
         </EmptyPoster>
       ) : (
         <div className="panes lb">
-          {/* First the song, then its board: every song with charts, in the library's order. */}
+          {/* First the song, then its board: the player's own songs with charts, then the server's. */}
           <ol className="lb-songs" aria-label="Songs" data-nav-group="boards-side">
             {listed.map((x) => (
               <li key={x.id}>
@@ -208,7 +223,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
                   data-autofocus={x.id === song.id ? '' : undefined}
                   onClick={() => setSongId(x.id)}
                 >
-                  <Cover blob={x.cover} title={x.title} />
+                  <SongCover id={x.id} blob={x.cover} title={x.title} />
                   <span className="two">
                     <span className="two-title">{posterTitle(x.title, x.artist)}</span>
                     <span className="two-sub">{x.artist || 'Unknown artist'}</span>
@@ -221,7 +236,7 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
           <main className="lb-board" style={tintStyle(tint)}>
             <Grooves />
             <header className="lb-head">
-              <Cover blob={song.cover} title={song.title} key={song.id} />
+              <Cover blob={cover} title={song.title} key={song.id} />
               <span className="lb-words">
                 <span className="lb-artist">{song.artist || 'Unknown artist'}</span>
                 <FitTitle className="lb-title" title={song.title} artist={song.artist} />
@@ -250,7 +265,15 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
                 onPick={setDifficulty}
               />
             </div>
-            <SongBoard song={song} pick={shown} week={week} mod={mod} onWatch={watch} onProblem={notify.error} />
+            <SongBoard
+              song={song}
+              held={!!server.held[song.id]}
+              pick={shown}
+              week={week}
+              mod={mod}
+              onWatch={watch}
+              onProblem={notify.error}
+            />
           </main>
         </div>
       )}
@@ -312,9 +335,13 @@ function Row({
   );
 }
 
-/** One song's board on a part and difficulty, for the chart the player's library makes. */
+/**
+ * One song's board on a part and difficulty: of the chart this device plays, or, for a song only the
+ * server has, of the chart most players there have played (so looking at a board downloads no song).
+ */
 function SongBoard({
   song,
+  held,
   pick,
   week,
   mod,
@@ -322,6 +349,8 @@ function SongBoard({
   onProblem,
 }: {
   song: SongMeta;
+  /** Streamed from the server: its charts are on this device from then on. */
+  held: boolean;
   pick: Pick;
   week: boolean;
   mod: boolean;
@@ -353,9 +382,10 @@ function SongBoard({
     void (async () => {
       const chart = await analysisManager.chart(song.id, pick.part, pick.difficulty).catch(() => undefined);
       if (!live) return;
-      if (!chart || !chart.notes.length) return setNone(true);
+      if (chart && !chart.notes.length) return setNone(true);
       try {
-        const b = await online.rankings(song.id, await chartId(chart), pick.part, pick.difficulty, week);
+        const id = chart ? await chartId(chart) : mostPlayedChart(await online.songBoards(song.id), pick.part, pick.difficulty);
+        const b = id ? await online.rankings(song.id, id, pick.part, pick.difficulty, week) : { lines: [], me: null };
         if (!live) return;
         setBoard(b);
         setFailed(false);
@@ -368,7 +398,7 @@ function SongBoard({
     return () => {
       live = false;
     };
-  }, [song.id, pick.part, pick.difficulty, week, version]);
+  }, [song.id, held, pick.part, pick.difficulty, week, version]);
 
   if (none) return <p className="lb-none">This song has no {PART_LABEL[pick.part].toLowerCase()} notes at this difficulty.</p>;
   if (!board)

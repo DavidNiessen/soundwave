@@ -20,6 +20,7 @@ import {
   type RankLine,
   type Run,
   type ScoreSubmission,
+  type SongBoardEntry,
   type SongScore,
   type WireChart,
 } from '@soundwave/core/net/protocol';
@@ -301,13 +302,13 @@ export class Scores {
   }
 
   /** The boards a song has on this server (one per chart, part and difficulty). */
-  boardsOf(song: string) {
+  boardsOf(song: string): SongBoardEntry[] {
     return this.store.db
       .prepare(
         `SELECT chart_id AS chartId, part, difficulty, COUNT(DISTINCT user) AS players, MAX(score) AS top
          FROM scores WHERE song_id = ? GROUP BY chart_id, part, difficulty ORDER BY players DESC`,
       )
-      .all(song);
+      .all(song) as unknown as SongBoardEntry[];
   }
 
   /**

@@ -19,6 +19,7 @@ import {
   type ApiError,
   type Avatar,
   type Board,
+  type SongBoardEntry,
   type BoardLine,
   type RankLine,
   type Run,
@@ -708,6 +709,10 @@ class OnlineClient {
   /** Sends a finished run to the leaderboards; the server judges it again before it takes it. */
   postScore(sub: ScoreSubmission) {
     return this.request<{ id: string; rank: number; best: boolean }>('/scores', { body: sub, auth: true });
+  }
+  /** Every board a song has on the server, for a song whose charts are not on this device. */
+  songBoards(song: string) {
+    return this.request<SongBoardEntry[]>(`/boards/${song}`, { auth: true });
   }
   rankings(song: string, chart: string, part: Part, difficulty: Difficulty, week = false) {
     return this.request<Board>(`/boards/${song}/${chart}/${part}/${difficulty}${week ? '?week=1' : ''}`, { auth: true });

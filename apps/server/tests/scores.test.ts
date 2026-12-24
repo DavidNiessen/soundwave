@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Chart } from '@soundwave/core/chart/types';
 import { GameSession } from '@soundwave/core/game/GameSession';
 import { OP, ReplayRecorder, replayResults, type ReplayInputs } from '@soundwave/core/game/replay';
-import type { Board, Played, Run, Session } from '@soundwave/core/net/protocol';
+import type { Board, Played, Run, Session, SongBoardEntry } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';
@@ -97,6 +97,10 @@ describe('leaderboards', () => {
     const board = await api<Board>('GET', `/boards/${SONG}/${chartId}/lead/hard`, undefined, ana.access);
     expect(board.body.lines.map((l) => l.name)).toEqual(['Owner', 'Ana']);
     expect(board.body.me).toMatchObject({ name: 'Ana', rank: 2 });
+
+    // The song's boards say which chart that is, for a game without the song.
+    const all = await api<SongBoardEntry[]>('GET', `/boards/${SONG}`, undefined, ana.access);
+    expect(all.body).toEqual([{ chartId, part: 'lead', difficulty: 'hard', players: 2, top: better.results.score }]);
 
     // A run on the board can be watched, and gives the same result again.
     const watched = await api<Run>('GET', `/scores/${ok.body.id}/run`, undefined, owner.access);
