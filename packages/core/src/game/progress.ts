@@ -1,10 +1,12 @@
 /**
- * The player's progress, worked out from the songs they have finished (src/storage/plays.ts): the
- * totals, the days in a row, and the milestones with the day each was reached. Nothing here is
- * stored, so a milestone added later counts everything played before it.
+ * The player's progress, worked out from the songs they have finished: the totals, the days in a
+ * row, and the milestones with the day each was reached. Nothing here is stored, so a milestone
+ * added later counts everything played before it. The game counts its own history with this
+ * (apps/web/src/storage/plays.ts), and the server the runs it judged again (apps/server/src/stickers.ts),
+ * so the two never count differently.
  */
-import { PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
-import { isGold, shownStars } from '@soundwave/core/game/scoring';
+import { PARTS, type Difficulty, type Part } from '../chart/types.ts';
+import { isGold, shownStars } from './scoring.ts';
 
 /** A finished song, as the history keeps it. */
 export interface Play {
@@ -28,6 +30,8 @@ export interface Play {
   mode: 'solo' | 'versus' | 'showdown';
   /** The parts the song has (missing where it was not known: songs played before the history began). */
   parts?: Part[];
+  /** How far the player's clock was ahead of UTC, minutes (the server's entries; without it, this device's clock is meant). */
+  offset?: number;
 }
 
 /* Days --------------------------------------------------------------------------------------- */
@@ -37,6 +41,14 @@ export function dayOf(ms: number): number {
   const d = new Date(ms);
   return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
 }
+
+/** The day a song was finished on, by the clock of the player who played it. */
+export const playDay = (p: Pick<Play, 'date' | 'offset'>) =>
+  p.offset === undefined ? dayOf(p.date) : Math.floor((p.date + p.offset * 60_000) / 86_400_000);
+
+/** The hour it was then, 0 to 23. */
+export const playHour = (p: Pick<Play, 'date' | 'offset'>) =>
+  p.offset === undefined ? new Date(p.date).getHours() : new Date(p.date + p.offset * 60_000).getUTCHours();
 
 /** Midday of a day by the player's clock, to write its date. */
 export function dateOfDay(day: number): Date {
@@ -52,9 +64,9 @@ export interface DayStreak {
   today: boolean;
 }
 
-export function dayStreak(plays: readonly Play[], now: number): DayStreak {
-  const days = [...new Set(plays.map((p) => dayOf(p.date)))].sort((a, b) => a - b);
-  const today = dayOf(now);
+export function dayStreak(plays: readonly Play[], now: number, offset?: number): DayStreak {
+  const days = [...new Set(plays.map(playDay))].sort((a, b) => a - b);
+  const today = playDay({ date: now, offset });
   let longest = 0;
   let run = 0;
   let current = 0;
@@ -71,7 +83,7 @@ export function playsPerDay(plays: readonly Play[], now: number, count: number):
   const out = new Array<number>(count).fill(0);
   const first = dayOf(now) - count + 1;
   for (const p of plays) {
-    const i = dayOf(p.date) - first;
+    const i = playDay(p) - first;
     if (i >= 0 && i < count) out[i]++;
   }
   return out;
@@ -209,8 +221,8 @@ export interface Milestone {
   tiers: number[];
   /** How many of the tiers are reached. */
   reached: number;
-  /** What comes next (missing once every tier is reached), and how far along it is, 0..1. */
-  next?: { tier: number; goal: string; share: number };
+  /** What comes next (missing once every tier is reached), what there is of it, and how far along that is, 0..1. */
+  next?: { tier: number; goal: string; share: number; have: number };
 }
 
 export interface Progress {
@@ -231,7 +243,7 @@ interface SongTally {
 /** A song of one part has no "every part" to speak of. */
 const holds = (parts: readonly Part[], done: Set<Part>) => parts.length > 1 && parts.every((p) => done.has(p));
 
-export function progressOf(plays: readonly Play[]): Progress {
+export function progressOf(plays: readonly Play[], now = Date.now()): Progress {
   const sorted = [...plays].sort((a, b) => a.date - b.date);
   const songs = new Map<string, SongTally>();
   const five = new Set<string>();
@@ -277,7 +289,7 @@ export function progressOf(plays: readonly Play[]): Progress {
     // A song whose parts are not known counts once all four are done, which is enough for any song.
     if (holds(song.parts ?? PARTS, song.played)) everyPart.add(p.songId);
     if (holds(song.parts ?? PARTS, song.gold)) everyGold.add(p.songId);
-    const d = dayOf(p.date);
+    const d = playDay(p);
     if (d !== day) run = d === day + 1 ? run + 1 : 1;
     day = d;
 
@@ -302,8 +314,11 @@ export function progressOf(plays: readonly Play[]): Progress {
     });
   }
 
+  // The longest run of days earned what it earned; the next goal is reached from the one going on now.
+  const streak = dayStreak(plays, now, sorted.at(-1)?.offset).current;
   const milestones = FAMILIES.map((f, i): Milestone => {
     const value = f.of(t);
+    const have = f.id === 'days' ? streak : value;
     const tier = f.tiers[at[i]];
     return {
       id: f.id,
@@ -311,7 +326,7 @@ export function progressOf(plays: readonly Play[]): Progress {
       value,
       tiers: f.tiers,
       reached: at[i],
-      ...(tier === undefined ? {} : { next: { tier, goal: f.goal(tier), share: Math.min(1, value / tier) } }),
+      ...(tier === undefined ? {} : { next: { tier, goal: f.goal(tier), share: Math.min(1, have / tier), have } }),
     };
   });
   return { totals: t, milestones, reached: reached.reverse() };

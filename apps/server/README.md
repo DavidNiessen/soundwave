@@ -311,6 +311,7 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `POST /invites`                                     | Make an invite link: `{ uses?, hours? }`                                            |
 | `POST /party/invite`                                | What a link to your party carries: `{ party, invite }` (`invite` may be null)       |
 | `POST /scores`                                      | A finished run, judged again before it is taken; `share` lists it if it is the best |
+| `GET /stickers`                                     | What the server has counted of your songs, for your stickers                        |
 | `GET /boards/top`                                   | The week's top players                                                              |
 | `GET /boards/:songId`                               | The charts of a song that have boards                                               |
 | `GET /boards/:songId/:chartId/:part/:difficulty`    | A board (`?week=1` for this week's)                                                 |

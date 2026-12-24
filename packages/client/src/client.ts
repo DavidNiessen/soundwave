@@ -23,6 +23,7 @@ import {
   type RankLine,
   type Run,
   type ScoreSubmission,
+  type ScoreTaken,
   type SharedSong,
   type UserEntry,
   type Online,
@@ -48,6 +49,7 @@ import {
   type WireChart,
 } from '@soundwave/core/net/protocol';
 import type { SoundwaveAnalysis, SoundwaveEdits, SoundwaveMeta } from '@soundwave/core/storage/soundwaveFile';
+import type { Tally } from '@soundwave/core/game/stickers';
 import { identity } from './identity.ts';
 import { wellFormed } from './check.ts';
 
@@ -707,7 +709,14 @@ class OnlineClient {
 
   /** Sends a finished run to the leaderboards; the server judges it again before it takes it. */
   postScore(sub: ScoreSubmission) {
-    return this.request<{ id: string; rank: number; best: boolean }>('/scores', { body: sub, auth: true });
+    return this.request<ScoreTaken>('/scores', { body: sub, auth: true });
+  }
+  /** What the server has counted of the player's songs, for their stickers; null on a server from before it counted them. */
+  stickers(): Promise<Tally | null> {
+    return this.request<Tally>('/stickers', { auth: true }).catch((e: unknown) => {
+      if (isOlderServer(e)) return null;
+      throw e;
+    });
   }
   rankings(song: string, chart: string, part: Part, difficulty: Difficulty, week = false) {
     return this.request<Board>(`/boards/${song}/${chart}/${part}/${difficulty}${week ? '?week=1' : ''}`, { auth: true });

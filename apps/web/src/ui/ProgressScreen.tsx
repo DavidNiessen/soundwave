@@ -1,6 +1,7 @@
 /**
- * The player's progress: how much they have played and what comes next, every milestone, and each
- * song they finished. All of it is worked out from the history (src/game/progress.ts).
+ * The player's progress: the stickers they earned and can still earn (StickerCase.tsx), how much
+ * they have played and what comes next, and each song they finished. All of it is worked out from
+ * the history (packages/core/src/game/progress.ts and stickers.ts).
  */
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -15,43 +16,47 @@ import {
   progressOf,
   timeWords,
   valueWords,
-  type Milestone,
   type Play,
   type Progress,
-} from '../game/progress';
+} from '@soundwave/core/game/progress';
+import type { Collection, Sticker } from '@soundwave/core/game/stickers';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { TAB_EVENT } from '../input/menuNav';
 import { menuPulse } from '../input/rumble';
 import type { SongMeta } from '../storage/db';
 import { MODE_LABEL } from '../storage/replays';
-import { Hint, useActions, useHints } from './actions';
+import { Hint, useActions, useHints, type Action } from './actions';
 import { Cover } from './Cover';
 import { DIFFICULTY_LABEL, PART_LABEL, Stars } from './icons';
 import { EmptyPoster, Figure, Grooves } from './MatchArt';
 import { PageHead } from './PageHead';
 import { posterTitle } from './posterTitle';
+import { StickerCase } from './StickerCase';
 import { useSlide } from './useSlide';
 
 interface Props {
   /** Every song finished, the latest first (null while it is read). */
   plays: Play[] | null;
+  collection: Collection;
   /** The songs that can be played, by id. */
   songs: ReadonlyMap<string, SongMeta>;
   settings: Settings;
   /** Sets a song from the history up to be played again. */
   onPlay(songId: string): void;
+  /** Picks up one of a row of stickers. */
+  onSticker(list: Sticker[], index: number): void;
   onBack(): void;
 }
 
-type Tab = 'overview' | 'milestones' | 'history';
+type Tab = 'stickers' | 'overview' | 'history';
 const TABS: [Tab, string][] = [
+  ['stickers', 'Stickers'],
   ['overview', 'Overview'],
-  ['milestones', 'Milestones'],
   ['history', 'History'],
 ];
 /** The tab it was on last: coming back from a song started in the history opens the history. */
-let lastTab: Tab = 'overview';
+let lastTab: Tab = 'stickers';
 
 const WEEKS = 12;
 /** The history is shown this many songs at a time: thousands of rows would hold the page up. */
@@ -60,7 +65,7 @@ const PAGE = 60;
 const longDate = (d: Date) => d.toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
 const songs = (n: number) => (n === 1 ? '1 song' : `${n.toLocaleString('en-US')} songs`);
 
-export function ProgressScreen({ plays, songs: library, settings, onPlay, onBack }: Props) {
+export function ProgressScreen({ plays, collection, songs: library, settings, onPlay, onSticker, onBack }: Props) {
   const hints = useHints(settings);
   const [tab, setTab] = useState<Tab>(lastTab);
   const pick = (t: Tab) => {
@@ -87,13 +92,15 @@ export function ProgressScreen({ plays, songs: library, settings, onPlay, onBack
     const on = document.activeElement?.closest('.progress-page .tab');
     if (on && on.id !== `progress-tab-${tab}`) document.getElementById(`progress-tab-${tab}`)?.focus({ preventScroll: true });
   }, [tab]);
-  useActions([{ id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack }]);
+  const actions: Action[] = [{ id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack }];
+  // The case has actions of its own beside these, and declares them all.
+  useActions(actions, { passive: tab === 'stickers' && !!plays });
   const progress = useMemo(() => progressOf(plays ?? []), [plays]);
 
   return (
     <div className="page progress-page">
       <PageHead title="Progress" hints={hints} onBack={onBack}>
-        {!!plays?.length && (
+        {plays && (
           <div className="tabs">
             <Hint {...keysOf('menus.tabPrev')} {...hints} />
             <div className="tab-row slide" role="tablist" aria-label="Progress" ref={row} data-nav-group="progress-tabs">
@@ -118,17 +125,17 @@ export function ProgressScreen({ plays, songs: library, settings, onPlay, onBack
           </div>
         )}
       </PageHead>
-      {plays && !plays.length ? (
+      {plays && !plays.length && tab !== 'stickers' ? (
         <EmptyPoster who="lead" title="Nothing played yet">
-          Finish a song, and your history, your streaks and your milestones start here.
+          Finish a song, and your history and your streaks start here.
         </EmptyPoster>
       ) : (
         plays && (
           <main className="progress-body" id="progress-panel" role="tabpanel" aria-labelledby={`progress-tab-${tab}`} key={tab}>
-            {tab === 'overview' ? (
+            {tab === 'stickers' ? (
+              <StickerCase collection={collection} songs={library} hints={hints} actions={actions} onPick={onSticker} />
+            ) : tab === 'overview' ? (
               <Overview plays={plays} progress={progress} />
-            ) : tab === 'milestones' ? (
-              <Milestones progress={progress} />
             ) : (
               <History plays={plays} songs={library} onPlay={onPlay} />
             )}
@@ -189,7 +196,8 @@ function Overview({ plays, progress }: { plays: Play[]; progress: Progress }) {
               <span className="progress-goal">{m.next.goal}</span>
               <Meter share={m.next.share} />
               <span className="progress-left">
-                {valueWords(m)} of {m.id === 'hours' ? `${m.next.tier} h` : m.next.tier.toLocaleString('en-US')}
+                {valueWords({ id: m.id, value: m.next.have })} of{' '}
+                {m.id === 'hours' ? `${m.next.tier} h` : m.next.tier.toLocaleString('en-US')}
               </span>
             </li>
           ))}
@@ -234,37 +242,6 @@ function Days({ plays, now }: { plays: Play[]; now: number }) {
         <i key={i} data-n={Math.min(3, x)} title={`${longDate(dateOfDay(today - count + 1 + i))}: ${x ? songs(x) : 'nothing played'}`} />
       ))}
     </div>
-  );
-}
-
-function Milestones({ progress }: { progress: Progress }) {
-  return (
-    <ul className="progress-cards">
-      {progress.milestones.map((m) => (
-        <MilestoneCard key={m.id} m={m} progress={progress} />
-      ))}
-    </ul>
-  );
-}
-
-function MilestoneCard({ m, progress }: { m: Milestone; progress: Progress }) {
-  const last = progress.reached.find((r) => r.family === m.id);
-  return (
-    // Focusable, so a controller can walk down the page.
-    <li className={`pane progress-card ${m.next ? '' : 'done'}`} tabIndex={0}>
-      <h2>{m.name}</h2>
-      <span className="progress-value num">{valueWords(m)}</span>
-      <p>{m.next ? m.next.goal : 'Every one reached'}</p>
-      {m.next && <Meter share={m.next.share} />}
-      <ol aria-label={`${m.reached} of ${m.tiers.length} reached`}>
-        {m.tiers.map((tier, i) => (
-          <li key={tier} className={i < m.reached ? 'on' : ''}>
-            {tier >= 1000 ? `${tier / 1000 >= 1000 ? `${tier / 1e6}M` : `${tier / 1000}K`}` : tier}
-          </li>
-        ))}
-      </ol>
-      <span className="progress-when">{last ? `Last one on ${longDate(new Date(last.date))}` : 'None reached yet'}</span>
-    </li>
   );
 }
 

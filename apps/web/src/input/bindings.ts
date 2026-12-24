@@ -25,6 +25,7 @@ export type Area =
   | 'party'
   | 'between'
   | 'boards'
+  | 'stickers'
   | 'admin'
   | 'look'
   | 'settings'
@@ -45,6 +46,7 @@ export const AREAS: { id: Area; label: string }[] = [
   { id: 'party', label: 'In a party' },
   { id: 'between', label: 'Between a party’s songs' },
   { id: 'boards', label: 'Leaderboards' },
+  { id: 'stickers', label: 'Your stickers' },
   { id: 'admin', label: 'Running a server' },
   { id: 'look', label: 'Your look' },
   { id: 'settings', label: 'Settings' },
@@ -137,6 +139,7 @@ export const COMMANDS: Command[] = [
     { id: 'results.part3', label: 'Next song: bass', key: 'Digit3' },
     { id: 'results.part4', label: 'Next song: drums', key: 'Digit4' },
     { id: 'results.replays', label: 'Watch the replays (after a set)', key: 'KeyV', pad: 'b8' },
+    { id: 'results.sticker', label: 'Pick up the sticker a song earned', key: 'KeyS', pad: 'b11', also: ['party', 'between'] },
   ]),
   // The Online tab, signed in: a party to start or join, the server's boards, the player's look and account.
   ...cmd('online', [
@@ -185,6 +188,14 @@ export const COMMANDS: Command[] = [
     { id: 'boards.difficulty', label: 'Next difficulty', key: 'KeyF', pad: 'b2' },
     { id: 'boards.week', label: 'This week, or all time', key: 'KeyW', pad: 'b3' },
     { id: 'boards.replays', label: 'Song boards, or shared replays', key: 'KeyR', pad: 'b8' },
+  ]),
+  // The sticker case, and a sticker picked up out of it.
+  ...cmd('stickers', [
+    { id: 'stickers.kind', label: 'Milestones, your songs or secrets', key: 'KeyG', pad: 'b2' },
+    { id: 'stickers.prev', label: 'Previous page, or sticker', key: 'Comma', pad: 'b6' },
+    { id: 'stickers.next', label: 'Next page, or sticker', key: 'Period', pad: 'b7' },
+    { id: 'stickers.flip', label: 'Turn a sticker over', key: 'KeyF', pad: 'b3' },
+    { id: 'stickers.lights', label: 'Lights on or off', key: 'KeyL', pad: 'b8' },
   ]),
   // Your look, edited on the Online tab.
   ...cmd('look', [
@@ -385,9 +396,23 @@ const SCREENS: ((c: Command) => boolean)[] = [
   (c) => (always(c) && c.id !== 'home.settings') || isIn(c, 'stages') || isIn(c, 'lists'),
   (c) => always(c) || c.id === 'home.search' || c.id.startsWith('home.replay') || isIn(c, 'lists'),
   (c) => isIn(c, 'library') || isIn(c, 'lists'),
-  ...(['details', 'lobby', 'results', 'party', 'between', 'boards', 'admin', 'look', 'settings', 'song', 'replay', 'editor'] as const).map(
-    (a) => (c: Command) => isIn(c, a),
-  ),
+  ...(
+    [
+      'details',
+      'lobby',
+      'results',
+      'party',
+      'between',
+      'boards',
+      'stickers',
+      'admin',
+      'look',
+      'settings',
+      'song',
+      'replay',
+      'editor',
+    ] as const
+  ).map((a) => (c: Command) => isIn(c, a)),
 ];
 /** A song and the editor take no menu shortcuts. */
 const withMenus = (o: Command) => o.area !== 'song' && o.area !== 'editor';

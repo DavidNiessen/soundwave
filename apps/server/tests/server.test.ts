@@ -331,7 +331,7 @@ describe('accounts', () => {
     expect(users.body[2].banReason).toBe('Cheating');
     expect((await api('GET', '/mod/users', undefined, player.access)).status).not.toBe(200);
     const exp = await exported(owner.access);
-    expect(Object.keys(exp).sort()).toEqual(['README.txt', 'account.json', 'avatar.json', 'runs.json', 'songs-shared.json']);
+    expect(Object.keys(exp).sort()).toEqual(['README.txt', 'account.json', 'avatar.json', 'played.json', 'runs.json', 'songs-shared.json']);
     expect(JSON.parse(exp['account.json']).account.name).toBe('Owner');
     expect(Object.values(exp).join('\n')).not.toContain('argon2id$');
   });

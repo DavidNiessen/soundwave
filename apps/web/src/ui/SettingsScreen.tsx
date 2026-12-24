@@ -2515,8 +2515,12 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
     {
       title: 'Scores and friends',
       rows: [
-        onOff('postScores', 'Post my scores', 'Songs you finish while signed in go on the server’s leaderboards.', s.postScores, (v) =>
-          set({ postScores: v }),
+        onOff(
+          'postScores',
+          'Post my scores',
+          'Songs you finish while signed in go on the server’s leaderboards and count for your stickers there.',
+          s.postScores,
+          (v) => set({ postScores: v }),
         ),
         onOff(
           'shareRuns',

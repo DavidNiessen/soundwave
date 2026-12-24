@@ -533,6 +533,23 @@ export interface ScoreSubmission {
   result: SongScore;
   /** Share it to the list of replays too, if it beats every run of the player's shared on this chart. */
   share?: boolean;
+  /** For the player's stickers: how far their clock is ahead of UTC (minutes), so a day ends at their midnight. */
+  offset?: number;
+  /** The parts the song has. */
+  parts?: Part[];
+  /** What it was played in, unless alone. A Showdown's runs go on no board. */
+  mode?: PartyMode;
+}
+
+/** The answer to it. */
+export interface ScoreTaken {
+  id: string;
+  /** The player's place on the board (0: it went on none). */
+  rank: number;
+  /** It beats the player's earlier runs there. */
+  best: boolean;
+  /** The server counts it for the player's stickers (`GET /stickers`). */
+  counted: boolean;
 }
 
 export interface RankLine {

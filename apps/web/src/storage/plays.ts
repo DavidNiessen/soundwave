@@ -6,7 +6,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import { GOLD_STARS } from '@soundwave/core/game/scoring';
-import type { Play } from '../game/progress';
+import type { Play } from '@soundwave/core/game/progress';
 import { listAllScores, listReplays, listSongs, type BestScore, type SongMeta } from './db';
 import type { ReplayMeta } from './replays';
 

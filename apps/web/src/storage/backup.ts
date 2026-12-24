@@ -36,7 +36,7 @@ import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core
 import { GOLD_STARS } from '@soundwave/core/game/scoring';
 import { getReplay, getSong, listAllScores, listReplays, listSongs, putReplay, submitScore, type BestScore } from './db';
 import { readReplay, writeReplay } from './replays';
-import type { Play } from '../game/progress';
+import type { Play } from '@soundwave/core/game/progress';
 import { addPlays, cleanPlays, fillFromLibrary, listPlays } from './plays';
 import { listMedia, restoreMedia, type StageMedia } from './stageMedia';
 import { readSongPackage, songFile, storeSongPackage } from './songFile';

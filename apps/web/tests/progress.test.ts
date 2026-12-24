@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAMILIES, dayStreak, nextGoals, playsPerDay, progressOf, reachedBy, timeWords, type Play } from '../src/game/progress';
+import { FAMILIES, dayStreak, nextGoals, playsPerDay, progressOf, reachedBy, timeWords, type Play } from '@soundwave/core/game/progress';
 import { playsFromLibrary } from '../src/storage/plays';
 import type { BestScore, SongMeta } from '../src/storage/db';
 import type { ReplayMeta } from '../src/storage/replays';

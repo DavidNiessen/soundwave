@@ -71,6 +71,7 @@ avatar.json        Your look on the stage: three colours, or null when you have 
 runs.json          Every run you sent to the leaderboards: the song, chart, part and difficulty, the
                    score, and the inputs it was judged from (base64; see packages/core/src/game/replay.ts in the
                    game's source). Runs you shared to the replay list say so.
+played.json        Every song you finished that counts for your stickers.
 songs-shared.json  The songs you shared to the server's library.
 
 To delete your account and everything with it: Play together, Delete my account.
@@ -168,6 +169,7 @@ export async function startServer(
     // A song in the server's own library is there for a party as much as one a host sent.
     (id) => partySongs.has(id) || songs.hasFile(id),
     sendAll,
+    (mode, lines, standing) => scores.stickers.partyResults(mode, lines, standing),
   );
   /** What each player online says they are doing. */
   const activity = new Map<string, string>();
@@ -331,6 +333,7 @@ export async function startServer(
           'account.json': json(accounts.export(u)),
           'avatar.json': json(profiles.avatarOf(u.id) ?? null),
           'runs.json': json(scores.exportOf(u)),
+          'played.json': json(scores.stickers.exportOf(u.id)),
           'songs-shared.json': json(songs.exportOf(u)),
         }),
         'soundwave-my-data.zip',
@@ -348,6 +351,7 @@ export async function startServer(
       notify(body.share === true ? ['boards', 'replays'] : ['boards'], typeof body.songId === 'string' ? [body.songId] : []);
       return taken;
     },
+    'GET /stickers': (req) => scores.stickers.tally(me(req).id),
     'GET /boards/top': (req) => (me(req), scores.topThisWeek()),
     'GET /showdown/rotation': (req) => (me(req), rotation.songs()),
     'POST /showdown/rotation': (req, body) => {

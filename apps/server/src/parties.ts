@@ -35,6 +35,7 @@ import {
   type ClientMessage,
   type Member,
   type PartyState,
+  type PartyMode,
   type ResultLine,
   type ServerMessage,
   type SetSong,
@@ -163,6 +164,8 @@ export class Parties {
   private readonly cached: (songId: string) => boolean;
 
   private readonly sendAll: SendAll;
+  /** Told how each song ended: every player's line, and who is still in (in a Versus, everyone). */
+  private readonly onResults: (mode: PartyMode, lines: ResultLine[], standing: string[]) => void;
 
   constructor(
     send: Send,
@@ -170,7 +173,9 @@ export class Parties {
     rotation: () => SetSong[] = () => [],
     cached: (songId: string) => boolean = () => false,
     sendAll: SendAll = (to, msg) => to.forEach((id) => send(id, msg)),
+    onResults: (mode: PartyMode, lines: ResultLine[], standing: string[]) => void = () => {},
   ) {
+    this.onResults = onResults;
     this.send = send;
     this.sendAll = sendAll;
     this.now = now;
@@ -446,6 +451,12 @@ export class Parties {
     for (const id of party.gone.keys()) if (song.playing.has(id)) party.gone.set(id, this.now());
     s.results = [...s.results.filter((r) => r.songIndex !== song.index), { songIndex: song.index, lines }];
     s.phase = 'results';
+    if (s.mode)
+      this.onResults(
+        s.mode,
+        lines,
+        s.members.filter((m) => !m.eliminated).map((m) => m.id),
+      );
     this.share(party);
   }
 
