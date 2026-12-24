@@ -137,3 +137,13 @@ describe('calibration from before the game kept where it was made', () => {
     expect(normalizeSettings({ offsetMs: 40, calibratedOn: null }).calibratedOn).toBeNull();
   });
 });
+
+describe('songs analyzed at once', () => {
+  it('is two by default, also for settings stored before the option existed, and stays within one to four', () => {
+    expect(normalizeSettings({}).analyzeAtOnce).toBe(2);
+    expect(normalizeSettings({ analyzeAtOnce: 3 }).analyzeAtOnce).toBe(3);
+    expect(normalizeSettings({ analyzeAtOnce: 0 }).analyzeAtOnce).toBe(2);
+    expect(normalizeSettings({ analyzeAtOnce: 40 }).analyzeAtOnce).toBe(4);
+    expect(normalizeSettings({ analyzeAtOnce: 'many' as unknown as number }).analyzeAtOnce).toBe(2);
+  });
+});

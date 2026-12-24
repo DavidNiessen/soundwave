@@ -66,6 +66,19 @@ export function isHandheld(): boolean {
   return nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(nav.userAgent);
 }
 
+/** The most songs the player can have analyzed at once. */
+export const MOST_AT_ONCE = 4;
+
+/**
+ * How many songs this device can analyze at once. Only a graphics card in a computer's browser (or
+ * the Windows app) has the room: a processor already gives one song all its cores, phones and
+ * WebKit close a page that takes the memory of two, and the app's own models run one song's
+ * segment at a time.
+ */
+export function mostAtOnce(device: AnalysisDevice | null): number {
+  return device === 'gpu' && !onWebKit() && !isHandheld() ? MOST_AT_ONCE : 1;
+}
+
 export function analysisDevice(): Promise<AnalysisDevice> {
   cached ??= detect();
   return cached;

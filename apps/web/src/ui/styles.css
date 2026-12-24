@@ -785,7 +785,8 @@ img.cover {
 .scene.from-boot .page-head {
   animation-duration: 0s;
 }
-.scene.from-boot .page-head > :not(.wordmark) {
+.scene.from-boot .page-head > :not(.wordmark, .home-lead),
+.scene.from-boot .home-lead > :not(.wordmark) {
   animation: fade-in 0.45s var(--ease) 0.36s backwards;
 }
 .scene.from-boot .home-body > .page-title {
@@ -6403,6 +6404,77 @@ a.btn {
   width: 1rem;
   height: 1rem;
   color: var(--act-text);
+}
+/* While songs are being analyzed: how far they are, along the foot of the button that lists them. */
+.analysis-btn {
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.analysis-btn .row-meter > span {
+  background: var(--act-text);
+}
+.analysis-count {
+  color: var(--act-text);
+  font-variant-numeric: tabular-nums;
+}
+/* The word goes where the head is short of room, and a picture says it. */
+.home-lead {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+@media (max-width: 1360px) {
+  .analysis-btn .analysis-word {
+    display: none;
+  }
+  .btn.analysis-btn > svg.lucide {
+    display: block;
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+}
+@media (max-width: 1100px) {
+  .home-lead:has(.analysis-btn) .wordmark {
+    font-size: 0;
+  }
+}
+@media (max-width: 480px) {
+  .home-head:has(.analysis-btn) {
+    column-gap: 0.5rem;
+  }
+  .home-lead {
+    gap: 0;
+  }
+  .home-head .analysis-btn {
+    gap: 0.25rem;
+    padding-inline: 0.4rem;
+  }
+}
+.analysis-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  flex: 1;
+}
+.analysis-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  align-content: start;
+  gap: 0.6rem;
+  min-height: 0;
+  /* Room for the focus ring, which the scrolling edge would cut. */
+  padding: 0.3rem;
+  overflow: hidden auto;
+}
+.analysis-list .pick-row.waiting {
+  color: var(--ink-2);
+}
+.pick-row .row-meter > span {
+  background: var(--act-text);
 }
 .export-more {
   color: var(--ink-3);

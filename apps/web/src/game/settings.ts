@@ -1,3 +1,4 @@
+import { MOST_AT_ONCE } from '../analysis/separation/support';
 import { normalizeBindings, type BindingOverrides } from '../input/bindings';
 import type { GlyphStyle, PadInput } from '../input/pads';
 import { isLaneColours, type LaneColours, type LaneLook } from '../render/tilePalette';
@@ -97,6 +98,8 @@ export interface Settings {
   shareLibrary: boolean;
   /** The servers already asked whether to share this player's songs, by address. */
   shareAsked: string[];
+  /** How many songs are analyzed at once, on a device that can do several (see mostAtOnce in analysis/separation/support.ts). */
+  analyzeAtOnce: number;
   /** The output device the offset was last calibrated on ('' for the system default), or null: never calibrated. */
   calibratedOn: string | null;
   /** Which volume defaults the stored volumes have been brought up to (not shown; see normalizeSettings). */
@@ -192,6 +195,7 @@ export const DEFAULT_SETTINGS: Settings = {
   streamQuality: 'high',
   shareLibrary: false,
   shareAsked: [],
+  analyzeAtOnce: 2,
   calibratedOn: null,
   volumeDefaults: VOLUME_DEFAULTS,
 };
@@ -251,6 +255,7 @@ export function normalizeSettings(raw: Partial<Settings>): Settings {
   if (s.streamQuality !== 'high' && s.streamQuality !== 'medium' && s.streamQuality !== 'low') s.streamQuality = 'high';
   delete (s as unknown as { keepPartySongs?: boolean }).keepPartySongs;
   s.shareLibrary = s.shareLibrary === true;
+  s.analyzeAtOnce = Math.min(MOST_AT_ONCE, Math.max(1, Math.round(Number(s.analyzeAtOnce)) || DEFAULT_SETTINGS.analyzeAtOnce));
   s.shareAsked = Array.isArray(s.shareAsked) ? s.shareAsked.filter((x): x is string => typeof x === 'string').slice(-50) : [];
   // Settings from before the game kept where the offset was set: an offset already set came from a
   // calibration on the output used then.
