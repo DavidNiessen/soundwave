@@ -7,12 +7,15 @@
  * been analyzed, a guide to what the game heard in this part. Pure canvas: the controller decides
  * what is shown and handles all input.
  */
-import { PHRASE_KIND, tileColour, type TileBand } from '../render/tilePalette';
+import { laneHex, PHRASE_KIND, tileColour, type LaneLook, type TileBand } from '../render/tilePalette';
 import type { ChartDoc, DocNote } from './doc';
 import type { EditorGrid, Snap } from './grid';
 import type { Peaks } from './peaks';
 
-export const LANE_HEX = ['#3ddc5a', '#ff3b4e', '#ffd23d', '#3a8bff', '#ff8a1f'];
+/** The lanes' colours and shapes, as the player has them (see `setLook`). */
+let LANE_HEX = laneHex('standard');
+let colours: LaneLook['colours'] = 'standard';
+let shapes = false;
 
 const INK = '#ffffff';
 const LIT = '#ffffff';
@@ -95,13 +98,15 @@ const mix = (hex: string, with_: string, k: number) => {
   const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
   return `rgb(${ch(16)} ${ch(8)} ${ch(0)})`;
 };
-const LANE_RIM = LANE_HEX.map((c) => mix(c, '#ffffff', 0.55));
-const LANE_LOW = LANE_HEX.map((c) => mix(c, '#1b1433', 0.27));
+const lowOf = (hex: string[]) => hex.map((c) => mix(c, '#1b1433', 0.27));
+const rimOf = (hex: string[]) => hex.map((c) => mix(c, '#ffffff', 0.55));
+let LANE_LOW = lowOf(LANE_HEX);
+let LANE_RIM = rimOf(LANE_HEX);
 
 /** A colour of the highway's tiles (see tilePalette), as red, green and blue 0..255. */
 type Rgb = [number, number, number];
 const tile = (n: DocNote, b: TileBand): Rgb => {
-  const c = tileColour(n.phrase >= 0 ? PHRASE_KIND : n.lane, b);
+  const c = tileColour(n.phrase >= 0 ? PHRASE_KIND : n.lane, b, colours);
   return [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 };
 const blend = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -110,6 +115,15 @@ const css = (a: Rgb, alpha = 1) => `rgb(${a.map((v) => Math.round(Math.min(255, 
 const WHITE: Rgb = [255, 255, 255];
 
 export class EditorView {
+  /** The lanes' colours and shapes. One editor is open at a time, so they are kept once for all it draws. */
+  setLook(look: LaneLook) {
+    colours = look.colours;
+    shapes = look.shapes;
+    LANE_HEX = laneHex(colours);
+    LANE_LOW = lowOf(LANE_HEX);
+    LANE_RIM = rimOf(LANE_HEX);
+  }
+
   private readonly g: CanvasRenderingContext2D;
   private lay: Layout = {
     w: 0,
@@ -595,6 +609,7 @@ export class EditorView {
     g.strokeStyle = phrase ? LANE_HEX[n.lane] : 'rgb(255 255 255 / 0.5)';
     g.lineWidth = 2;
     g.stroke();
+    if (shapes) this.drawShape(n.lane, cx, cy, L.noteH * 0.3);
     if (selected) {
       g.shadowColor = 'rgb(0 0 0 / 0.6)';
       g.shadowBlur = 8;
@@ -606,6 +621,51 @@ export class EditorView {
       g.shadowBlur = 0;
       g.shadowOffsetY = 0;
     }
+  }
+
+  /** A lane's shape as the highway has it (see laneShapes in Highway.ts), white in a dark line. */
+  private drawShape(lane: number, x: number, y: number, r: number) {
+    const { g } = this;
+    const outline = (points: [number, number][]) => points.forEach(([px, py]) => g.lineTo(x + px * r, y + py * r));
+    g.beginPath();
+    if (lane === 0) g.arc(x, y, r * 0.86, 0, Math.PI * 2);
+    else if (lane === 1)
+      outline([
+        [0, -1.04],
+        [0.9, 0.52],
+        [-0.9, 0.52],
+      ]);
+    else if (lane === 2) g.rect(x - r * 0.76, y - r * 0.76, r * 1.52, r * 1.52);
+    else if (lane === 3) {
+      const [a, b] = [0.3, 0.98];
+      outline([
+        [-a, -b],
+        [a, -b],
+        [a, -a],
+        [b, -a],
+        [b, a],
+        [a, a],
+        [a, b],
+        [-a, b],
+        [-a, a],
+        [-b, a],
+        [-b, -a],
+        [-a, -a],
+      ]);
+    } else
+      outline([
+        [0, -1.07],
+        [1.07, 0],
+        [0, 1.07],
+        [-1.07, 0],
+      ]);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.lineWidth = r * 0.7;
+    g.strokeStyle = '#0b0a14';
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.fill();
   }
 
   /** The strips beside the deck: the waveform on the left, the guide on the right. */

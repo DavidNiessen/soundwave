@@ -9,6 +9,7 @@ import {
   type JoinRequest,
 } from '../app/discord';
 import { findStage, stageVenue } from '../game/stages';
+import { laneHex } from '../render/tilePalette';
 import { setActiveStage } from '../render/stage/showStage';
 import { analysisHold } from '../analysis/hold';
 import { analysisManager, canPlay } from '../analysis/manager';
@@ -53,7 +54,7 @@ import {
   type Pick,
   type ThinParts,
 } from '../game/setlist';
-import { loadSettings, saveSettings, type DisplayMode, type Settings } from '../game/settings';
+import { laneLook, loadSettings, saveSettings, type DisplayMode, type Settings } from '../game/settings';
 import { getInputMode, installInputMode, setInputMode, usesFocus } from '../input/inputMode';
 import { EDIT_EVENT, focusStart, focusStartSettled, installMenuNav } from '../input/menuNav';
 import { followOutputDevice, muteWhileUnfocused } from '../audio/output';
@@ -108,6 +109,7 @@ import { InstallAppCard, UpdateCard } from './AppUpdates';
 import { checkForUpdates, updates } from '../app/updates';
 import { PlayScreen } from './PlayScreen';
 import { ReplayScreen } from './ReplayScreen';
+import { runDetail, type RunDetail } from '../game/runDetail';
 import { ResultsScreen, SummaryScreen, type SetResult } from './ResultsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StageBackdrop } from './StageBackdrop';
@@ -423,6 +425,10 @@ export function App() {
     return () => window.removeEventListener('mousedown', press);
   }, [windowed]);
   useEffect(() => document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale)), [settings.uiScale]);
+  // The lanes' colours, wherever the page shows one (a key cap, a lane's label).
+  useEffect(() => {
+    laneHex(settings.laneColours).forEach((c, i) => document.documentElement.style.setProperty(`--lane-${i}`, c));
+  }, [settings.laneColours]);
   // Motion: the player's choice, or the system's when they left it alone.
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1064,6 +1070,7 @@ export function App() {
                 song: { channels: songSamples(buffer).channels.map((c) => c.slice()), sampleRate: buffer.sampleRate },
                 music: video.music && !silent,
                 trackSpeed: settings.trackSpeed,
+                lanes: laneLook(settings),
                 graphics: VIDEO_GRAPHICS,
                 uiScale: settings.uiScale,
                 backdrop: await videoBackdrop(findStage(settings.stage, settings.stage.active)),
@@ -1352,8 +1359,14 @@ export function App() {
   };
 
   const finish = async (run: Run, results: Results, inputs?: ReplayInputs) => {
+    const song = run.songs[run.index];
     const best = await keepScore(run, results, inputs);
-    setView({ name: 'results', run: withResult(run, { song: run.songs[run.index], results, best }) });
+    let detail: RunDetail | undefined;
+    if (inputs) {
+      const heard = await analysisManager.analysis(song.id).catch(() => undefined);
+      detail = runDetail(run.charts[run.index], inputs, heard?.sections);
+    }
+    setView({ name: 'results', run: withResult(run, { song, results, best, detail }) });
   };
 
   /* Playing together ------------------------------------------------------------------------ */
@@ -2070,9 +2083,11 @@ export function App() {
         }}
         onSkip={more ? () => void playAt(withResult(run, { song, results: null }), run.index + 1) : undefined}
         // A test play keeps no score: it goes back to the editor with how it went.
-        onFinish={(r, inputs) =>
-          partyRun ? finishPartySong(run, r, inputs) : run.test ? setView({ ...run.test.back, tested: r }) : void finish(run, r, inputs)
-        }
+        onFinish={(r, inputs) => {
+          if (partyRun) finishPartySong(run, r, inputs);
+          else if (run.test) setView({ ...run.test.back, tested: r });
+          else void finish(run, r, inputs);
+        }}
         avatars={avatarsFor(run.charts[run.index].part)}
         together={
           partyRun
@@ -2223,6 +2238,7 @@ export function App() {
           results={r.results!}
           part={run.charts[run.index].part}
           best={r.best}
+          detail={r.detail}
           position={run.index + 1}
           total={run.songs.length}
           next={run.songs[run.index + 1]}

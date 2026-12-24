@@ -14,6 +14,7 @@ import { confirmInput } from '../input/pads';
 import { PART_ICON, PART_LABEL, Stars } from './icons';
 import { Seg } from './Seg';
 import { keysOf } from '../input/bindings';
+import { clock, sectionAccuracy, timingWords, type RunDetail } from '../game/runDetail';
 import { useStageCovered } from './useStageCovered';
 import { FitTitle } from './FitTitle';
 import { posterTitle } from './posterTitle';
@@ -24,6 +25,8 @@ export interface SetResult {
   results: Results | null;
   /** The best score before this run, when there was one. */
   best?: number;
+  /** Its timing and sections, read from the run. */
+  detail?: RunDetail;
 }
 
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduced';
@@ -60,6 +63,7 @@ interface Props {
   /** The part it was played on: that band member stands beside the score. */
   part: Part;
   best?: number;
+  detail?: RunDetail;
   /** Position in the set, from 1, and its size. */
   position: number;
   total: number;
@@ -84,6 +88,7 @@ export function ResultsScreen({
   results: r,
   part,
   best,
+  detail,
   position,
   total,
   next,
@@ -182,43 +187,47 @@ export function ResultsScreen({
           )}
         </header>
         <div className="results-body">
-          <section className="results-main" aria-label="Result">
-            <p className="run-tag">
-              {subtitle}
-              {newBest && <b>New best</b>}
-              {isGold(r.stars) && <b className="gold">Gold stars</b>}
-              {r.fullCombo && <b className="gold">Full combo</b>}
-            </p>
-            <FitTitle as="h1" className="results-title" title={song.title} artist={song.artist} />
-            <p className="results-artist">{song.artist}</p>
-            <div className="results-score num" role="img" aria-label={`Score ${r.score.toLocaleString()}`}>
-              {score.value.toLocaleString()}
-            </div>
-            <div className="results-line">
-              <Stars n={r.stars} className="results-stars" />
-              {best !== undefined && (
-                <span>{newBest ? `${(r.score - best).toLocaleString()} more than before` : `Your best is ${best.toLocaleString()}`}</span>
-              )}
-            </div>
-          </section>
-
-          <dl className="results-stats" aria-label="Details">
-            {(
-              [
-                ['Accuracy', `${Math.round(r.accuracy * 100)}%`],
-                ['Longest streak', r.bestStreak],
-                ['Perfect', r.counts.perfect],
-                ['Great', r.counts.great],
-                ['Good', r.counts.good],
-                ['Missed', r.counts.miss],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
+          <div className="results-told">
+            <section className="results-main" aria-label="Result">
+              <p className="run-tag">
+                {subtitle}
+                {newBest && <b>New best</b>}
+                {isGold(r.stars) && <b className="gold">Gold stars</b>}
+                {r.fullCombo && <b className="gold">Full combo</b>}
+              </p>
+              <FitTitle as="h1" className="results-title" title={song.title} artist={song.artist} />
+              <p className="results-artist">{song.artist}</p>
+              <div className="results-score num" role="img" aria-label={`Score ${r.score.toLocaleString()}`}>
+                {score.value.toLocaleString()}
               </div>
-            ))}
-          </dl>
+              <div className="results-line">
+                <Stars n={r.stars} className="results-stars" />
+                {best !== undefined && (
+                  <span>{newBest ? `${(r.score - best).toLocaleString()} more than before` : `Your best is ${best.toLocaleString()}`}</span>
+                )}
+              </div>
+            </section>
+
+            <dl className="results-stats" aria-label="Details">
+              {(
+                [
+                  ['Accuracy', `${Math.round(r.accuracy * 100)}%`],
+                  ['Longest streak', r.bestStreak],
+                  ['Perfect', r.counts.perfect],
+                  ['Great', r.counts.great],
+                  ['Good', r.counts.good],
+                  ['Missed', r.counts.miss],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {detail && <RunDetails detail={detail} />}
+          </div>
 
           <div className="results-foot">
             {next && <SongCard song={next} accuracy={nextBest} />}
@@ -251,6 +260,61 @@ export function ResultsScreen({
         </div>
       </div>
     </>
+  );
+}
+
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+/** Whether the presses came early or late, and how each section of the song went. */
+function RunDetails({ detail }: { detail: RunDetail }) {
+  const { timing, sections } = detail;
+  const worst = sections.length > 1 && detail.worst !== undefined ? sections[detail.worst] : undefined;
+  const most = timing ? Math.max(...timing.bins) : 1;
+  if (!timing && sections.length < 2) return null;
+  return (
+    <div className="results-detail">
+      {timing && (
+        <section className="run-timing" aria-label="Your timing">
+          <h2>Your timing</h2>
+          <p className="run-detail-big">{timingWords(timing.medianMs)}</p>
+          <div className="run-bins" aria-hidden>
+            {timing.bins.map((n, i) => (
+              <i key={i} className={i === (timing.bins.length - 1) / 2 ? 'mid' : undefined} style={{ ['--h' as string]: n / most }} />
+            ))}
+          </div>
+          <p className="run-ends" aria-hidden>
+            <span>Early</span>
+            <span>Late</span>
+          </p>
+        </section>
+      )}
+      {sections.length > 1 && (
+        <section className="run-sections" aria-label="Accuracy by section">
+          <h2>{worst ? 'Your worst section' : 'Every section'}</h2>
+          <p className="run-detail-big">
+            {worst ? `${clock(worst.start)} to ${clock(worst.end)}, ${percent(sectionAccuracy(worst))}` : 'Not a note missed'}
+          </p>
+          <ol className="run-bars">
+            {sections.map((s) => {
+              const words = `${clock(s.start)} to ${clock(s.end)}: ${percent(sectionAccuracy(s))}, ${s.hits} of ${s.notes} notes`;
+              return (
+                <li
+                  key={s.start}
+                  className={s === worst ? 'worst' : undefined}
+                  style={{ ['--h' as string]: sectionAccuracy(s), flexGrow: s.end - s.start }}
+                  title={words}
+                  aria-label={words}
+                />
+              );
+            })}
+          </ol>
+          <p className="run-ends" aria-hidden>
+            <span>{clock(sections[0].start)}</span>
+            <span>{clock(sections[sections.length - 1].end)}</span>
+          </p>
+        </section>
+      )}
+    </div>
   );
 }
 

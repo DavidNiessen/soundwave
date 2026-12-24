@@ -94,6 +94,7 @@ export class ReplayPainter {
     this.measure();
     this.highway = new Highway(this.hwCanvas, chart, () => this.layout);
     this.highway.speed = highwaySpeed(job.trackSpeed);
+    this.highway.setLook(job.lanes);
   }
 
   /** Builds everything; `seek` says where to begin. */

@@ -1,5 +1,6 @@
 import { normalizeBindings, type BindingOverrides } from '../input/bindings';
 import type { GlyphStyle, PadInput } from '../input/pads';
+import { isLaneColours, type LaneColours, type LaneLook } from '../render/tilePalette';
 import { DEFAULT_REPLAY_LIMIT, REPLAY_LIMIT } from '../storage/replays';
 import { DEFAULT_GRAPHICS, normalizeGraphics, type GraphicsSettings } from './graphics';
 import { DEFAULT_STAGES, normalizeStages, type StageSettings } from './stages';
@@ -13,6 +14,10 @@ export const isCalibrated = (s: Settings) => s.calibratedOn !== null && s.calibr
 export interface Settings {
   /** How fast the track scrolls, as a multiple of the usual speed (see TRACK_SPEED). */
   trackSpeed: number;
+  /** The five lanes' colours: the usual ones, or a set for players who mix some of them up. */
+  laneColours: LaneColours;
+  /** Each lane's tiles and target carry a shape of their own as well. */
+  laneShapes: boolean;
   /** Audio/visual offset in milliseconds (positive = notes later). */
   offsetMs: number;
   volume: number;
@@ -105,6 +110,9 @@ export interface Settings {
 export const TRACK_SPEED = { min: 0.5, max: 3, step: 0.05 } as const;
 const BASE_SPEED = 9;
 
+/** How the player has the lanes look, for whatever draws them. */
+export const laneLook = (s: Settings): LaneLook => ({ colours: s.laneColours, shapes: s.laneShapes });
+
 /** Highway units per second at a track speed. */
 export const highwaySpeed = (trackSpeed: number) => trackSpeed * BASE_SPEED;
 
@@ -136,6 +144,8 @@ const VOLUME_DEFAULTS = 2;
 
 export const DEFAULT_SETTINGS: Settings = {
   trackSpeed: 1,
+  laneColours: 'standard',
+  laneShapes: false,
   offsetMs: 0,
   volume: 0.9,
   musicVolume: 0.3,
@@ -204,6 +214,8 @@ export function normalizeSettings(raw: Partial<Settings>): Settings {
   const noteSpeed = (raw as { noteSpeed?: unknown }).noteSpeed;
   if (raw.trackSpeed === undefined && typeof noteSpeed === 'number') s.trackSpeed = noteSpeed / BASE_SPEED;
   s.trackSpeed = clampTrackSpeed(Number(s.trackSpeed));
+  if (!isLaneColours(s.laneColours)) s.laneColours = 'standard';
+  s.laneShapes = s.laneShapes === true;
   // The analysis service's switch and address went when the analysis moved into the game.
   for (const old of ['noteSpeed', 'rumbleStrength', 'dualSenseHaptics', 'mlEnabled', 'mlUrl']) delete (s as Record<string, unknown>)[old];
   // Volumes still at the first defaults move to the current ones, once; a choice made after that stays.
