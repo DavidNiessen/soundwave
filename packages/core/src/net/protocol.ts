@@ -547,6 +547,15 @@ export interface RankLine {
   shared: boolean;
 }
 
+/** `GET /boards/:songId`: one of a song's boards, with how many players have runs on it and its highest score. */
+export interface SongBoardEntry {
+  chartId: string;
+  part: Part;
+  difficulty: Difficulty;
+  players: number;
+  top: number;
+}
+
 /** `GET /boards/:songId/:chartId/:part/:difficulty`: the best run of each player, best first. */
 export interface Board {
   lines: RankLine[];
