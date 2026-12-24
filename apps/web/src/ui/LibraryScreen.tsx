@@ -365,6 +365,8 @@ export function LibraryScreen({
       label: 'Song details',
       icon: Info,
       ...keysOf('library.details'),
+      // A controller has no button for it unless the player gives it one: there it is in the options.
+      bar: hints.mode !== 'pad' || !!keysOf('library.details').pad,
       disabled: !current,
       run: () => current && onDetails(current),
     },
