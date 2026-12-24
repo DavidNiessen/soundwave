@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Chart } from '@soundwave/core/chart/types';
 import { GameSession } from '@soundwave/core/game/GameSession';
-import { mistakeAt, percentThrough } from '../src/game/noMiss';
+import { mistakeAt, noMissKey, percentThrough, toggled } from '../src/game/noMiss';
 
 const chart = {
   part: 'lead',
@@ -64,5 +64,14 @@ describe('No Miss', () => {
     expect(percentThrough(0.999)).toBe(99);
     expect(percentThrough(1)).toBe(100);
     expect(percentThrough(0.734)).toBe(73);
+  });
+  it('goes on and off by itself, beside Speed Up', () => {
+    expect(toggled([], 'speed-up')).toEqual(['speed-up']);
+    expect(toggled(['speed-up'], 'no-miss')).toEqual(['no-miss', 'speed-up']);
+    expect(toggled(['no-miss', 'speed-up'], 'no-miss')).toEqual(['speed-up']);
+  });
+  it('keeps a record of its own with Speed Up on', () => {
+    expect(noMissKey('song:lead:easy', ['no-miss'])).toBe('song:lead:easy');
+    expect(noMissKey('song:lead:easy', ['no-miss', 'speed-up'])).not.toBe('song:lead:easy');
   });
 });

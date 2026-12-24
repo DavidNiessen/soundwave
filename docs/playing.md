@@ -26,7 +26,9 @@ Controllers (Xbox, PlayStation 4 and 5, Nintendo Switch and most others) work in
 
 The button beside the difficulties (`M`, or the right trigger) opens the game modes. **Standard** plays the song through, whatever you miss. **No Miss** ends the song at the first miss: a note not played, or a press with no note there. Letting a held note go early is forgiven. The screen then says how far you came and how far you ever came, and `R` starts again after a short countdown; your furthest run is marked on the song’s timeline while you play. A run that reaches the end counts like any other: its score, replay and place on a server’s boards are kept. One that ends in a miss keeps only how far it came. **Speed Up** starts the song at its own speed and makes it 5% faster after every eight bars or so without a mistake, up to 1.5 times. A mistake is the same as in No Miss, but costs only the next step: the song never slows down again. The music gets higher as it gets faster, and the timing gets tighter with it. The speed stands beside your score, and the top speed you finished a song at is kept for each part and difficulty. The score counts like any other, and the replay plays at the song’s own speed.
 
-The mode stays as you left it, and parties and test plays are always played by the standard rules.
+No Miss and Speed Up can be on together: the song gets faster as you play, and the first mistake ends it. How far you came is then kept apart from plain No Miss runs. Choosing Standard switches both off.
+
+The choice stays as you left it, and parties and test plays are always played by the standard rules.
 
 ## Replays
 

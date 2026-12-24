@@ -4,7 +4,7 @@ import { analysisManager } from '../analysis/manager';
 import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { partAmong, partFor, songParts, type Pick, type ThinParts } from '../game/setlist';
-import { runKey, noMissRecord, percentThrough, type GameMode } from '../game/noMiss';
+import { noMissKey, noMissRecord, percentThrough, runKey, type Modifier } from '../game/noMiss';
 import { PadGlyph } from '../input/glyphs';
 import { TAB_EVENT } from '../input/menuNav';
 import { confirmInput } from '../input/pads';
@@ -32,8 +32,9 @@ interface Props {
   scores: BestScore[];
   settings: Settings;
   onPick(pick: Pick): void;
-  mode: GameMode;
-  onMode(mode: GameMode): void;
+  /** What changes the rules of the set. */
+  modifiers: Modifier[];
+  onModifiers(modifiers: Modifier[]): void;
   onStart(): void;
   onBack(): void;
   onSettings(): void;
@@ -46,7 +47,7 @@ type Counts = Record<string, Partial<Record<Part, number>> | undefined>;
 const PART_STUFF: Record<Part, string> = { vocals: 'vocals', lead: 'lead instrument', bass: 'bass', drums: 'drums' };
 
 /** Ready up: who to play, how hard, and the button that starts the set. */
-export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode, onMode, onStart, onBack, onSettings }: Props) {
+export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, modifiers, onModifiers, onStart, onBack, onSettings }: Props) {
   const hints = useHints(settings);
   const [counts, setCounts] = useState<Counts>({});
   const [modeOpen, setModeOpen] = useState(false);
@@ -115,13 +116,13 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode,
 
   // The records in the game modes, for a set of one (each song of a longer set has its own).
   const key = songs.length === 1 ? runKey(songs[0].id, part, pick.difficulty) : undefined;
-  const furthest = key ? noMissRecord(key).best : undefined;
+  const furthest = key ? noMissRecord(noMissKey(key, modifiers)).best : undefined;
   const fastest = key ? topSpeed(key) : undefined;
-  const modeCaption = {
-    standard: 'Change the rules',
+  const captions: Record<Modifier, string> = {
     'no-miss': !furthest ? 'One miss ends the song' : furthest >= 1 ? 'Played to the end' : `Best run ${percentThrough(furthest)}%`,
     'speed-up': fastest ? `Top speed ${speedLabel(fastest)}` : 'Clean playing speeds it up',
-  }[mode];
+  };
+  const modeNames = modifiers.length ? modifiers.map((m) => MODE_LABEL[m]) : ['Standard'];
 
   useActions([
     { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack },
@@ -262,15 +263,23 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode,
 
             <button
               type="button"
-              className={`mode-button ${mode === 'standard' ? '' : 'on'}`}
+              className={`mode-button ${modifiers.length ? 'on' : ''}`}
               aria-haspopup="dialog"
-              aria-label={`Game mode: ${MODE_LABEL[mode]}`}
+              aria-label={`Game mode: ${modeNames.join(' and ')}`}
               data-action="mode"
               onClick={() => setModeOpen(true)}
             >
               <span className="mode-button-text">
-                <span className="mode-button-name">{MODE_LABEL[mode]}</span>
-                <span className="mode-button-cap">{modeCaption}</span>
+                {modeNames.map((name, i) => (
+                  <span key={name} className="mode-button-name">
+                    {i > 0 && '+ '}
+                    {name}
+                  </span>
+                ))}
+                {/* With several on, their names take the room; the records are in the drawer. */}
+                {modifiers.length < 2 && (
+                  <span className="mode-button-cap">{modifiers.length ? captions[modifiers[0]] : 'Change the rules'}</span>
+                )}
               </span>
               <Hint {...keysOf('lobby.mode')} {...hints} />
             </button>
@@ -288,11 +297,11 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode,
       </div>
       {modeOpen && (
         <ModeDrawer
-          mode={mode}
+          modifiers={modifiers}
           accuracy={bestOn(part)}
           furthest={furthest}
           fastest={fastest}
-          onMode={onMode}
+          onModifiers={onModifiers}
           onClose={() => setModeOpen(false)}
         />
       )}

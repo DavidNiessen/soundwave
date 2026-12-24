@@ -208,7 +208,10 @@ export function PlayScreen({
     ctrl.onOut = (at) => {
       if (!noMiss) return;
       const before = addNoMissRun(noMiss, at);
-      outTimer = window.setTimeout(() => setOut({ at, best: before.best, tries: before.tries + 1 }), OUT_DELAY);
+      outTimer = window.setTimeout(
+        () => setOut({ at, best: before.best, tries: before.tries + 1, speed: speedUp ? ctrl.playbackRate : undefined }),
+        OUT_DELAY,
+      );
     };
     ctrlRef.current = ctrl;
     const party = togetherRef.current;

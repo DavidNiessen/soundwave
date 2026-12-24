@@ -13422,6 +13422,14 @@ button.color-own {
   letter-spacing: -0.02em;
   text-transform: uppercase;
 }
+.mode-title span {
+  margin-left: 0.6rem;
+  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .mode-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -13442,7 +13450,14 @@ button.color-own {
   position: absolute;
   left: 1.4rem;
   bottom: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   font-weight: 700;
+}
+.mode-record svg {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 .mode-art {
   position: absolute;
@@ -13466,6 +13481,10 @@ button.color-own {
   stroke-dasharray: 7 6;
 }
 @media (max-width: 640px) {
+  .mode-title span {
+    display: block;
+    margin: 0.4rem 0 0;
+  }
   .mode-row {
     grid-template-columns: minmax(0, 1fr);
   }

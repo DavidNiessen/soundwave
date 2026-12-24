@@ -6,9 +6,15 @@ import type { Chart, Difficulty, Part } from '@soundwave/core/chart/types';
 import type { GameEvent } from '@soundwave/core/game/GameSession';
 import { WINDOWS } from '@soundwave/core/game/judge';
 
-/** How a set is played: the standard rules, No Miss (here) or Speed Up (see speedUp). */
-export type GameMode = 'standard' | 'no-miss' | 'speed-up';
-const MODES: GameMode[] = ['standard', 'no-miss', 'speed-up'];
+/**
+ * What changes the rules a set is played by: No Miss (here) and Speed Up (see speedUp). Any of them
+ * can be on together; with none on, the standard rules hold.
+ */
+export type Modifier = 'no-miss' | 'speed-up';
+const MODIFIERS: Modifier[] = ['no-miss', 'speed-up'];
+
+/** `on` with `m` switched on or off, always in the same order. */
+export const toggled = (on: Modifier[], m: Modifier) => MODIFIERS.filter((x) => on.includes(x) !== (x === m));
 
 /**
  * The song time of the mistake `e` tells of, or null when it is none: what ends a No Miss run, and
@@ -38,6 +44,9 @@ const KEY = 'soundwave.no-miss';
 const MODE_KEY = 'soundwave.game-mode';
 /** What a song's records in the game modes are kept under: each part and difficulty has its own. */
 export const runKey = (songId: string, part: Part, difficulty: Difficulty) => `${songId}:${part}:${difficulty}`;
+
+/** Where a No Miss run's record is kept: coming as far while the song speeds up is a record of its own. */
+export const noMissKey = (key: string, modifiers: Modifier[]) => (modifiers.includes('speed-up') ? `${key}:speed-up` : key);
 
 function load(): Record<string, NoMissRecord> {
   try {
@@ -71,17 +80,19 @@ export function addNoMissRun(key: string, at: number): NoMissRecord {
 /** A share of the song in whole percent; never 100 for a run that did not reach the end. */
 export const percentThrough = (at: number) => (at >= 1 ? 100 : Math.min(99, Math.max(0, Math.floor(at * 100))));
 
-export function loadGameMode(): GameMode {
+/** The modifiers chosen last (kept as their names with commas between; anything else counts as none). */
+export function loadModifiers(): Modifier[] {
   try {
-    return MODES.find((m) => m === localStorage.getItem(MODE_KEY)) ?? 'standard';
+    const saved = (localStorage.getItem(MODE_KEY) ?? '').split(',');
+    return MODIFIERS.filter((m) => saved.includes(m));
   } catch {
-    return 'standard';
+    return [];
   }
 }
 
-export function saveGameMode(mode: GameMode) {
+export function saveModifiers(modifiers: Modifier[]) {
   try {
-    localStorage.setItem(MODE_KEY, mode);
+    localStorage.setItem(MODE_KEY, modifiers.join(','));
   } catch {
     /* storage unavailable */
   }

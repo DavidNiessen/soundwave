@@ -1,13 +1,15 @@
-import { ListChecks } from 'lucide-react';
+import { Check, ListChecks } from 'lucide-react';
 import { useRef } from 'react';
-import { percentThrough, type GameMode } from '../game/noMiss';
+import { percentThrough, toggled, type Modifier } from '../game/noMiss';
 import { speedLabel, TOP_SPEED } from '../game/speedUp';
 import { keysOf } from '../input/bindings';
 import { Dialog } from './Dialog';
+import { ICON_STROKE } from './icons';
 
-export const MODE_LABEL: Record<GameMode, string> = { standard: 'Standard', 'no-miss': 'No Miss', 'speed-up': 'Speed Up' };
+type Mode = 'standard' | Modifier;
+export const MODE_LABEL: Record<Mode, string> = { standard: 'Standard', 'no-miss': 'No Miss', 'speed-up': 'Speed Up' };
 
-const MODES: { id: GameMode; rule: string }[] = [
+const MODES: { id: Mode; rule: string }[] = [
   { id: 'standard', rule: 'A miss breaks your streak, and the song plays on.' },
   { id: 'no-miss', rule: 'One miss and the song is over. A press with no note there counts too.' },
   { id: 'speed-up', rule: `Eight bars without a mistake and the song gets faster, up to ${TOP_SPEED}×.` },
@@ -28,7 +30,7 @@ const FAST = [
  * A rule as a picture made of notes: one missed and the rest played on, the one that broke and
  * nothing after it, or notes that come faster and faster.
  */
-function ModeArt({ mode }: { mode: GameMode }) {
+function ModeArt({ mode }: { mode: Mode }) {
   return (
     <svg className="mode-art" viewBox="0 0 300 290" aria-hidden>
       {mode === 'speed-up' &&
@@ -58,21 +60,24 @@ function ModeArt({ mode }: { mode: GameMode }) {
 }
 
 interface Props {
-  mode: GameMode;
+  modifiers: Modifier[];
   /** The best accuracy on the chosen part and difficulty (undefined: not played). */
   accuracy: number | undefined;
-  /** The furthest No Miss run, 0..1 (undefined for a set of several songs, where each has its own). */
+  /** The furthest No Miss run, with Speed Up when that is on too, 0..1 (undefined for a set of several songs, where each has its own). */
   furthest: number | undefined;
   /** The top speed a Speed Up run was finished at (0: none; undefined for a set, as above). */
   fastest: number | undefined;
-  onMode(mode: GameMode): void;
+  onModifiers(modifiers: Modifier[]): void;
   onClose(): void;
 }
 
-/** The rules a set is played by, in a drawer over Ready up: a press on one takes it and closes the drawer. */
-export function ModeDrawer({ mode, accuracy, furthest, fastest, onMode, onClose }: Props) {
+/**
+ * The rules a set is played by, in a drawer over Ready up. Modifiers go on and off by themselves, so
+ * the drawer stays open; Standard is what is left with none on, and a press on it clears them.
+ */
+export function ModeDrawer({ modifiers, accuracy, furthest, fastest, onModifiers, onClose }: Props) {
   const closeRef = useRef<() => void>(() => {});
-  const record = (id: GameMode) => {
+  const record = (id: Mode) => {
     if (id === 'standard') return accuracy === undefined ? 'Not played yet' : `Best accuracy ${Math.round(accuracy * 100)}%`;
     if (id === 'speed-up') {
       if (fastest === undefined) return 'Each song of the set starts at its own speed';
@@ -81,16 +86,20 @@ export function ModeDrawer({ mode, accuracy, furthest, fastest, onMode, onClose 
     if (furthest === undefined) return 'Each song of the set starts over by itself';
     return furthest >= 1 ? 'Played to the end' : furthest > 0 ? `Best run ${percentThrough(furthest)}%` : 'Not played yet';
   };
+  const isOn = (id: Mode) => (id === 'standard' ? modifiers.length === 0 : modifiers.includes(id));
+  // Where the focus starts; it stays put as modifiers go on and off.
+  const first = useRef(modifiers[0] ?? 'standard').current;
   return (
     <Dialog
       title="Game mode"
       className="mode-drawer"
       onClose={onClose}
+      closeLabel="Done"
       // The key that opened the drawer closes it too.
       actions={[
         {
           id: 'mode-close',
-          label: 'Close',
+          label: 'Done',
           icon: ListChecks,
           ...keysOf('lobby.mode'),
           sfx: 'back',
@@ -103,26 +112,27 @@ export function ModeDrawer({ mode, accuracy, furthest, fastest, onMode, onClose 
         closeRef.current = close;
         return (
           <>
-            <h2 className="mode-title">Game mode</h2>
-            <div className="mode-row" role="radiogroup" aria-label="Game mode">
+            <h2 className="mode-title">
+              Game mode <span>No Miss and Speed Up can both be on.</span>
+            </h2>
+            <div className="mode-row" role="group" aria-label="Game mode">
               {MODES.map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  className={`poster mode-poster ${m.id === mode ? 'lit' : ''}`}
-                  role="radio"
-                  aria-checked={m.id === mode}
-                  data-autofocus={m.id === mode ? '' : undefined}
-                  onClick={() => {
-                    onMode(m.id);
-                    close();
-                  }}
+                  className={`poster mode-poster ${isOn(m.id) ? 'lit' : ''}`}
+                  aria-pressed={isOn(m.id)}
+                  data-autofocus={m.id === first ? '' : undefined}
+                  onClick={() => onModifiers(m.id === 'standard' ? [] : toggled(modifiers, m.id))}
                 >
                   <span className="tile-text">
                     <span className="tile-title">{MODE_LABEL[m.id]}</span>
                     <span className="tile-cap">{m.rule}</span>
                   </span>
-                  <span className="mode-record">{record(m.id)}</span>
+                  <span className="mode-record">
+                    {isOn(m.id) && <Check strokeWidth={ICON_STROKE} aria-hidden />}
+                    {record(m.id)}
+                  </span>
                   <ModeArt mode={m.id} />
                 </button>
               ))}

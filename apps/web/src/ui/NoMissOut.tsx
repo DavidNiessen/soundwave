@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { percentThrough } from '../game/noMiss';
+import { speedLabel } from '../game/speedUp';
 import { keysOf } from '../input/bindings';
 import { focusStart } from '../input/menuNav';
 import { backInput } from '../input/pads';
@@ -10,6 +11,8 @@ export interface OutRun {
   at: number;
   best: number;
   tries: number;
+  /** How fast the song had become, with Speed Up on too. */
+  speed?: number;
 }
 
 interface Props {
@@ -48,6 +51,7 @@ export function NoMissOut({ run, song, set, hints, onAgain, onSkip, onLeave }: P
       <div className="out-body" role="dialog" aria-modal="true" aria-label={`Out at ${at} percent`}>
         <p className="out-song">
           {song}, try {run.tries}
+          {run.speed !== undefined && `, at ${speedLabel(run.speed)}`}
         </p>
         <h2 className="out-title">
           Out at <b>{at}%</b>
