@@ -1,5 +1,5 @@
 /**
- * The library backup: every song, best score, replay, setting and stage file in one file, to move the game to
+ * The library backup: every song, best score, finished song, replay, setting and stage file in one file, to move the game to
  * another computer or keep it safe.
  *
  * The file is laid out like a song file (packages/core/src/storage/soundwaveFile.ts): a 12-byte header, then
@@ -18,6 +18,8 @@
  *           chunks).
  *     PREF  UTF-8 JSON: the game's stored preferences, { [storage key]: stored string }.
  *     SCOR  UTF-8 JSON: the best scores, as the database keeps them.
+ *     HIST  UTF-8 JSON: every song finished (src/storage/plays.ts), which the player's progress is
+ *           worked out from. Backups from before there was a history have none.
  *     RPLY  repeated. A saved replay's file (src/storage/replays.ts): its result, the chart it was
  *           played on and the run. Backups from before replays have none; readers that do not know
  *           the chunk pass it by.
@@ -34,6 +36,8 @@ import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '@soundwave/core
 import { GOLD_STARS } from '@soundwave/core/game/scoring';
 import { getReplay, getSong, listAllScores, listReplays, listSongs, putReplay, submitScore, type BestScore } from './db';
 import { readReplay, writeReplay } from './replays';
+import type { Play } from '../game/progress';
+import { addPlays, cleanPlays, fillFromLibrary, listPlays } from './plays';
 import { listMedia, restoreMedia, type StageMedia } from './stageMedia';
 import { readSongPackage, songFile, storeSongPackage } from './songFile';
 
@@ -143,6 +147,8 @@ export interface BackupInput {
   createdAt: number;
   preferences: Record<string, string>;
   scores: unknown[];
+  /** Every song finished (absent: none). */
+  plays?: Play[];
   /** Each song's .soundwave file, or how to get it (fetched only when its turn comes). */
   songs: (Blob | (() => Promise<Blob>))[];
   /** Each saved replay's file, or how to get it (absent: none). */
@@ -194,6 +200,7 @@ export async function packBackup(b: BackupInput, onSong?: (done: number) => void
   parts.push(...(await chunk('INFO', json({ createdAt: b.createdAt, songs: b.songs.length, replays: replays.length }))));
   parts.push(...(await chunk('PREF', json(b.preferences))));
   parts.push(...(await chunk('SCOR', json(b.scores))));
+  if (b.plays?.length) parts.push(...(await chunk('HIST', json(b.plays))));
   for (const r of replays) parts.push(...(await chunk('RPLY', r)));
   for (const m of b.media ?? []) parts.push(...(await chunk('MDIA', mediaPayload(m))));
   for (let i = 0; i < b.songs.length; i++) {
@@ -220,6 +227,7 @@ export async function writeBackup(onProgress?: (p: BackupProgress) => void): Pro
       createdAt: Date.now(),
       preferences: readPreferences(),
       scores: await listAllScores().catch(() => []),
+      plays: await listPlays().catch(() => []),
       songs,
       replays,
       media: await listMedia(),
@@ -289,11 +297,14 @@ const isPart = (v: unknown): v is Part => PARTS.includes(v as Part);
 const isDifficulty = (v: unknown): v is Difficulty => DIFFICULTIES.includes(v as Difficulty);
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-function cleanScores(raw: unknown): Omit<BestScore, 'key' | 'date'>[] {
+/** A best score as a backup holds it: ones from the game itself say when they were played. */
+type SavedScore = Omit<BestScore, 'key' | 'date'> & { date?: number };
+
+function cleanScores(raw: unknown): SavedScore[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((s) => {
     if (!s || typeof s !== 'object') return [];
-    const { songId, part, difficulty, score, stars, accuracy, fullCombo } = s as Record<string, unknown>;
+    const { songId, part, difficulty, score, stars, accuracy, fullCombo, date } = s as Record<string, unknown>;
     if (
       typeof songId !== 'string' ||
       songId.length > 200 ||
@@ -313,6 +324,7 @@ function cleanScores(raw: unknown): Omit<BestScore, 'key' | 'date'>[] {
         stars: Math.min(GOLD_STARS, Math.max(0, Math.round(stars))),
         accuracy: Math.min(1, Math.max(0, accuracy)),
         fullCombo: fullCombo === true,
+        ...(finite(date) && date > 0 ? { date } : {}),
       },
     ];
   });
@@ -336,7 +348,8 @@ export interface BackupContents {
   replays: Blob[];
   /** The stages' videos and pictures. */
   media: StageMedia[];
-  scores: Omit<BestScore, 'key' | 'date'>[];
+  scores: SavedScore[];
+  plays: Play[];
   preferences: Record<string, string>;
 }
 
@@ -372,6 +385,12 @@ export async function readBackup(file: Blob): Promise<BackupContents> {
       await smallJson(
         file,
         refs.find((r) => r.type === 'SCOR'),
+      ),
+    ),
+    plays: cleanPlays(
+      await smallJson(
+        file,
+        refs.find((r) => r.type === 'HIST'),
       ),
     ),
     preferences: cleanPreferences(
@@ -438,6 +457,13 @@ export async function restoreBackup(b: BackupContents, onProgress?: (p: BackupPr
   for (const s of b.scores) {
     if (!here.has(s.songId)) here.set(s.songId, !!(await getSong(s.songId).catch(() => undefined)));
     if (here.get(s.songId)) await submitScore(s).catch(() => {});
+  }
+  // The history, then whatever the scores and replays say that it does not (all of it, for a backup without one).
+  try {
+    await addPlays(b.plays);
+    await fillFromLibrary(true);
+  } catch (e) {
+    console.warn('could not restore the history from the backup', e);
   }
   try {
     for (const [k, v] of Object.entries(b.preferences)) localStorage.setItem(k, v);

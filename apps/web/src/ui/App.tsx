@@ -108,6 +108,9 @@ import { InstallAppCard, UpdateCard } from './AppUpdates';
 import { checkForUpdates, updates } from '../app/updates';
 import { PlayScreen } from './PlayScreen';
 import { ReplayScreen } from './ReplayScreen';
+import { progressOf, reachedBy, type Play } from '../game/progress';
+import { addPlays, listPlays, newPlayId } from '../storage/plays';
+import { ProgressScreen } from './ProgressScreen';
 import { ResultsScreen, SummaryScreen, type SetResult } from './ResultsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StageBackdrop } from './StageBackdrop';
@@ -204,6 +207,8 @@ type View =
   | { name: 'party' }
   /** The server's leaderboards and shared replays; `from`: where Back returns to (Play together, unless opened from the main menu). */
   | { name: 'boards'; from?: 'home' }
+  /** The player's history, streaks and milestones. */
+  | { name: 'progress' }
   /** The server's admin page, for its owner and moderators. */
   | { name: 'admin' }
   | { name: 'settings'; back: View }
@@ -240,6 +245,7 @@ const DEPTH: Record<View['name'], number> = {
   lobby: 2,
   party: 2,
   boards: 3,
+  progress: 1,
   admin: 3,
   editor: 2,
   play: 3,
@@ -271,6 +277,8 @@ export function App() {
   const [scores, setScores] = useState<BestScore[]>([]);
   /** The saved replays, newest first. */
   const [replays, setReplays] = useState<ReplayMeta[]>([]);
+  /** Every song finished, the latest first (null until it is read). */
+  const [plays, setPlays] = useState<Play[] | null>(null);
   /** What has come back from storage since the game opened. */
   const [loaded, setLoaded] = useState({ songs: false, scores: false });
   /** The first screen waits for the library, so it arrives whole instead of filling in piece by piece. */
@@ -465,11 +473,21 @@ export function App() {
     }
   }, []);
 
+  const refreshPlays = useCallback(async () => {
+    try {
+      setPlays(await listPlays());
+    } catch {
+      /* the history is best-effort: without it the page says nothing was played */
+      setPlays((p) => p ?? []);
+    }
+  }, []);
+
   useEffect(() => {
     void refresh();
     void refreshScores();
     void refreshReplays();
-  }, [refresh, refreshScores, refreshReplays]);
+    void refreshPlays();
+  }, [refresh, refreshScores, refreshReplays, refreshPlays]);
 
   // Every song is separated into stems before it is charted. The model for that is fetched once,
   // the first time the game opens on a device that can run it.
@@ -1230,6 +1248,45 @@ export function App() {
     }
   };
 
+  /** Writes a finished song into the player's history, and says which milestones it reached. */
+  const keepPlay = async (run: Run, results: Results) => {
+    // A song let run without a note hit is not one played.
+    if (results.score <= 0) return;
+    const song = run.songs[run.index];
+    const chart = run.charts[run.index];
+    const date = Date.now();
+    const { counts } = results;
+    const parts = run.parts?.[run.index] ?? songParts(song.id, thin);
+    const play: Play = {
+      id: newPlayId(date),
+      date,
+      songId: song.id,
+      title: song.title,
+      artist: song.artist,
+      part: chart.part,
+      difficulty: chart.difficulty,
+      score: results.score,
+      stars: results.stars,
+      accuracy: results.accuracy,
+      fullCombo: results.fullCombo,
+      bestStreak: results.bestStreak,
+      hits: counts.perfect + counts.great + counts.good,
+      seconds: song.duration || chart.duration,
+      mode: run.party?.mode ?? 'solo',
+      ...(parts.length ? { parts } : {}),
+    };
+    try {
+      await addPlays([play]);
+      const all = await listPlays();
+      setPlays(all);
+      const reached = reachedBy(progressOf(all), play.id);
+      if (reached.length)
+        notify.success(`${reached.length === 1 ? 'Milestone' : `${reached.length} milestones`}: ${reached.map((r) => r.goal).join(', ')}`);
+    } catch {
+      /* the history is best-effort, as the scores are */
+    }
+  };
+
   /** Keeps a finished song's score, and its replay when replays are kept. Resolves to the best score before it. */
   const keepScore = async (run: Run, results: Results, inputs?: ReplayInputs) => {
     const song = run.songs[run.index];
@@ -1248,6 +1305,7 @@ export function App() {
     } catch {
       /* scores are best-effort */
     }
+    void keepPlay(run, results);
     // A song held only for a party leaves with it, so its replay could never be watched.
     if (inputs && settingsRef.current.replays && byIdRef.current.has(song.id))
       void saveReplay(song, run.charts[run.index], results, inputs, best, run.party?.mode ?? 'solo');
@@ -2213,6 +2271,16 @@ export function App() {
           onBack={goOnline}
         />
       );
+    } else if (view.name === 'progress') {
+      screen = (
+        <ProgressScreen
+          plays={plays}
+          songs={byId}
+          settings={settings}
+          onPlay={(id) => openSet([id], 'home')}
+          onBack={() => setView({ name: 'home' })}
+        />
+      );
     } else if (view.name === 'results') {
       const { run } = view;
       const r = run.results[run.index];
@@ -2290,6 +2358,7 @@ export function App() {
           replays={replays}
           replayActions={replayActions}
           onSettings={() => setView({ name: 'settings', back: view })}
+          onProgress={() => setView({ name: 'progress' })}
           onStages={(stage) => updateSettings({ ...settings, stage })}
           onExit={canExit() ? () => setExitAsk(true) : undefined}
           update={update.state === 'available' ? update.version : undefined}

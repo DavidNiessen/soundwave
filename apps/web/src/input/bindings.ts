@@ -103,6 +103,8 @@ export const COMMANDS: Command[] = [
     { id: 'home.install', label: 'Get the app', key: 'KeyI' },
     // No controller button: the shoulder buttons reach the tab, and the Stage tab's New stage has this one.
     { id: 'home.together', label: 'Online tab', key: 'KeyT' },
+    // No controller button either: its button in the menu's head is reached with the stick.
+    { id: 'home.progress', label: 'Your progress', key: 'KeyP' },
     { id: 'home.replayKeep', label: 'Keep a replay', key: 'KeyK', pad: 'b8' },
     { id: 'home.replayExport', label: 'Export a replay’s video', key: 'KeyV', pad: 'b11' },
   ]),
@@ -369,7 +371,7 @@ export const MODIFIER_CODES = new Set([
 /** Whether a command works in an area (its own, or one it also works in). */
 const isIn = (c: Command, area: Area) => c.area === area || !!c.also?.includes(area);
 /** The main menu's own shortcuts, which every tab keeps (the Stage tab without Settings). */
-const HOME_ALWAYS = new Set(['home.together', 'home.settings', 'home.update', 'home.install']);
+const HOME_ALWAYS = new Set(['home.together', 'home.progress', 'home.settings', 'home.update', 'home.install']);
 const always = (c: Command) => HOME_ALWAYS.has(c.id);
 /**
  * The shortcuts that answer at the same time, screen by screen: two of them on one input is a clash,

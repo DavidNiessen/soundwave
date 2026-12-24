@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Play } from '../src/game/progress';
 import { BackupError, packBackup, preferenceKeys, readBackup } from '../src/storage/backup';
 import { readSoundwave, writeSoundwave } from '@soundwave/core/storage/soundwaveFile';
 import { readReplay, writeReplay, type Replay } from '../src/storage/replays';
@@ -36,7 +37,7 @@ describe('library backups', () => {
     expect((await readSoundwave(b.songs[1])).meta.title).toBe('Two');
     expect(new Uint8Array(await b.songs[0].arrayBuffer())).toEqual(new Uint8Array(await songs[0].arrayBuffer()));
     expect(b.scores).toEqual([
-      { songId: 'abc', part: 'drums', difficulty: 'hard', score: 12345, stars: 4, accuracy: 0.9, fullCombo: false },
+      { songId: 'abc', part: 'drums', difficulty: 'hard', score: 12345, stars: 4, accuracy: 0.9, fullCombo: false, date: 1 },
     ]);
     expect(b.preferences).toEqual({ 'soundwave.settings.v1': '{"volume":0.5}', 'soundwave.setlist': '["abc"]' });
   });
@@ -54,10 +55,38 @@ describe('library backups', () => {
     expect((await readBackup(file)).preferences).toEqual({ 'soundwave.home-tab': 'sets' });
   });
 
+  it('carry the history, without entries that are not well formed', async () => {
+    const play: Play = {
+      id: 'play-1',
+      date: 1_700_000_000_000,
+      songId: 'abc',
+      title: 'One',
+      artist: 'Test',
+      part: 'drums',
+      difficulty: 'hard',
+      score: 12345,
+      stars: 4,
+      accuracy: 0.9,
+      fullCombo: false,
+      bestStreak: 40,
+      hits: 200,
+      seconds: 180,
+      mode: 'versus',
+      parts: ['bass', 'drums'],
+    };
+    const bad = [{ ...play, id: 7 }, { ...play, part: 'kazoo' }, { ...play, date: 'today' }, null] as unknown as Play[];
+    const file = await packBackup({ createdAt: 1, preferences: {}, scores: [], songs: [], plays: [play, ...bad] });
+    expect((await readBackup(file)).plays).toEqual([play]);
+    const older = await packBackup({ createdAt: 1, preferences: {}, scores: [], songs: [] });
+    expect((await readBackup(older)).plays).toEqual([]);
+  });
+
   it('drop scores that are not well formed', async () => {
     const bad = [{ ...score, part: 'kazoo' }, { ...score, score: 'lots' }, { ...score, stars: 99, accuracy: 3 }, null];
     const b = await readBackup(await packBackup({ createdAt: 1, preferences: {}, scores: bad, songs: [] }));
-    expect(b.scores).toEqual([{ songId: 'abc', part: 'drums', difficulty: 'hard', score: 12345, stars: 6, accuracy: 1, fullCombo: false }]);
+    expect(b.scores).toEqual([
+      { songId: 'abc', part: 'drums', difficulty: 'hard', score: 12345, stars: 6, accuracy: 1, fullCombo: false, date: 1 },
+    ]);
   });
 
   it('turn down song files, damaged backups and backups from a newer version', async () => {

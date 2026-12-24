@@ -10,6 +10,7 @@ import {
   Upload,
   Globe,
   Download,
+  Medal,
   MonitorDown,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react';
@@ -73,6 +74,8 @@ interface Props {
   replays: ReplayMeta[];
   replayActions: ReplayActions;
   onSettings(): void;
+  /** Opens the player's history, streaks and milestones. */
+  onProgress(): void;
   /** The player's stages changed in the Stage tab. */
   onStages(next: Settings['stage']): void;
   /** Asks whether to close the game (absent where the game cannot close itself, as in a browser tab). */
@@ -160,6 +163,7 @@ export function HomeScreen({
   replays,
   replayActions,
   onSettings,
+  onProgress,
   onStages,
   onExit,
   update,
@@ -257,6 +261,7 @@ export function HomeScreen({
       run: () => pickTab('online'),
     },
     { id: 'settings', label: 'Settings', icon: SettingsIcon, ...keysOf('home.settings'), bar: false, run: onSettings },
+    { id: 'progress', label: 'Progress', icon: Medal, ...keysOf('home.progress'), bar: false, run: onProgress },
     ...(update
       ? [{ id: 'update', label: `Update to ${update}`, icon: Download, ...keysOf('home.update'), bar: false, run: onUpdate }]
       : []),
@@ -397,6 +402,7 @@ export function HomeScreen({
           {tab === 'edit' && headBtn('new', 'New track', 'home.new', () => setPicks((n) => n + 1))}
           {tab === 'stage' && !stage.editing && headBtn('new-stage', 'New stage', 'stages.new', stage.add)}
           {tab === 'online' && account && headBtn('party-account', account, 'party.signOut', () => setAccountPresses((n) => n + 1))}
+          {((tab === 'play' && !empty) || tab === 'replays') && headBtn('progress', 'Progress', 'home.progress', onProgress)}
           {headBtn('settings', 'Settings', 'home.settings', onSettings)}
         </div>
       </header>
