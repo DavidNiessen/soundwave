@@ -9,6 +9,7 @@ import {
   type JoinRequest,
 } from '../app/discord';
 import { findStage, stageVenue } from '../game/stages';
+import { laneHex } from '../render/tilePalette';
 import { setActiveStage } from '../render/stage/showStage';
 import { analysisHold } from '../analysis/hold';
 import { analysisManager, canPlay } from '../analysis/manager';
@@ -53,7 +54,7 @@ import {
   type Pick,
   type ThinParts,
 } from '../game/setlist';
-import { loadSettings, saveSettings, type DisplayMode, type Settings } from '../game/settings';
+import { laneLook, loadSettings, saveSettings, type DisplayMode, type Settings } from '../game/settings';
 import { getInputMode, installInputMode, setInputMode, usesFocus } from '../input/inputMode';
 import { EDIT_EVENT, focusStart, focusStartSettled, installMenuNav } from '../input/menuNav';
 import { followOutputDevice, muteWhileUnfocused } from '../audio/output';
@@ -108,6 +109,7 @@ import { InstallAppCard, UpdateCard } from './AppUpdates';
 import { checkForUpdates, updates } from '../app/updates';
 import { PlayScreen } from './PlayScreen';
 import { ReplayScreen } from './ReplayScreen';
+import { runDetail, sectionChart, type RunDetail } from '../game/runDetail';
 import { ResultsScreen, SummaryScreen, type SetResult } from './ResultsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StageBackdrop } from './StageBackdrop';
@@ -164,6 +166,8 @@ interface Run {
   lobby: LobbyView;
   /** A chart played from the track editor: where to go back to, and where in the song it starts. */
   test?: { back: EditorView; startAt: number };
+  /** One section of a song just played, to practice: the run whose result it goes back to, and where the section starts. */
+  practice?: { back: Run; startAt: number };
   /** A song played with a party: which of its set, and when it starts (performance.now ms). */
   /** A party's song: its place in the party's run, when it starts, and the mode it is played in (taken at the start, as the party may change mode before the song is saved). */
   party?: { songIndex: number; at: number; mode: 'versus' | 'showdown' };
@@ -423,6 +427,10 @@ export function App() {
     return () => window.removeEventListener('mousedown', press);
   }, [windowed]);
   useEffect(() => document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale)), [settings.uiScale]);
+  // The lanes' colours, wherever the page shows one (a key cap, a lane's label).
+  useEffect(() => {
+    laneHex(settings.laneColours).forEach((c, i) => document.documentElement.style.setProperty(`--lane-${i}`, c));
+  }, [settings.laneColours]);
   // Motion: the player's choice, or the system's when they left it alone.
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1064,6 +1072,7 @@ export function App() {
                 song: { channels: songSamples(buffer).channels.map((c) => c.slice()), sampleRate: buffer.sampleRate },
                 music: video.music && !silent,
                 trackSpeed: settings.trackSpeed,
+                lanes: laneLook(settings),
                 graphics: VIDEO_GRAPHICS,
                 uiScale: settings.uiScale,
                 backdrop: await videoBackdrop(findStage(settings.stage, settings.stage.active)),
@@ -1184,6 +1193,31 @@ export function App() {
       },
       0,
     );
+  };
+
+  /** Plays the section of a finished song that went worst, on its own; the result comes back when it ends. */
+  const practiceWorst = (run: Run) => {
+    const result = run.results[run.index];
+    const section = result.detail?.sections[result.detail.worst ?? -1];
+    if (!section) return;
+    menuPulse('launch');
+    void playAt(
+      {
+        songs: [run.songs[run.index]],
+        charts: [sectionChart(run.charts[run.index], section)],
+        index: 0,
+        results: [],
+        pick: run.pick,
+        lobby: run.lobby,
+        practice: { back: withResult(run, { ...result, seen: true }), startAt: section.start },
+      },
+      0,
+    );
+  };
+  /** Back from practicing a section to the song's result, with how the section went this time (null: it was left). */
+  const donePracticing = (back: Run, results: Results | null) => {
+    const result = back.results[back.index];
+    setView({ name: 'results', run: results ? withResult(back, { ...result, practiced: results.accuracy }) : back });
   };
 
   const withResult = (run: Run, result: SetResult): Run => {
@@ -1352,8 +1386,14 @@ export function App() {
   };
 
   const finish = async (run: Run, results: Results, inputs?: ReplayInputs) => {
+    const song = run.songs[run.index];
     const best = await keepScore(run, results, inputs);
-    setView({ name: 'results', run: withResult(run, { song: run.songs[run.index], results, best }) });
+    let detail: RunDetail | undefined;
+    if (inputs) {
+      const heard = await analysisManager.analysis(song.id).catch(() => undefined);
+      detail = runDetail(run.charts[run.index], inputs, heard?.sections);
+    }
+    setView({ name: 'results', run: withResult(run, { song, results, best, detail }) });
   };
 
   /* Playing together ------------------------------------------------------------------------ */
@@ -1978,7 +2018,13 @@ export function App() {
         const { run } = view;
         const part = run.charts[run.index].part;
         const what = `${PART_LABEL[part]} · ${DIFFICULTY_LABEL[run.pick.difficulty]}`;
-        const where = run.test ? 'Test play' : run.songs.length > 1 ? `Song ${run.index + 1} of ${run.songs.length}` : '';
+        const where = run.test
+          ? 'Test play'
+          : run.practice
+            ? 'Practicing a section'
+            : run.songs.length > 1
+              ? `Song ${run.index + 1} of ${run.songs.length}`
+              : '';
         return showScene({
           details: named(run.songs[run.index]),
           state: where ? `${what} · ${where}` : what,
@@ -2056,7 +2102,8 @@ export function App() {
         total={partyRun ? (onlineState.party?.set.length ?? 1) : run.songs.length}
         buffer={view.buffer}
         chart={run.charts[run.index]}
-        startAt={run.test?.startAt}
+        startAt={run.test?.startAt ?? run.practice?.startAt}
+        practice={!!run.practice}
         settings={settings}
         onSettings={() => setSongSettings(true)}
         settingsOpen={songSettings}
@@ -2065,14 +2112,18 @@ export function App() {
           if (partyRun) online.quit(partyRun.songIndex);
           if (partyRun) setView({ name: 'party' });
           else if (run.test) setView(run.test.back);
+          else if (run.practice) donePracticing(run.practice.back, null);
           // To the songs, not to the screen that would start this one again.
           else backToPicking(run);
         }}
         onSkip={more ? () => void playAt(withResult(run, { song, results: null }), run.index + 1) : undefined}
-        // A test play keeps no score: it goes back to the editor with how it went.
-        onFinish={(r, inputs) =>
-          partyRun ? finishPartySong(run, r, inputs) : run.test ? setView({ ...run.test.back, tested: r }) : void finish(run, r, inputs)
-        }
+        // A test play and a practiced section keep no score: they go back to where they came from with how it went.
+        onFinish={(r, inputs) => {
+          if (partyRun) finishPartySong(run, r, inputs);
+          else if (run.test) setView({ ...run.test.back, tested: r });
+          else if (run.practice) donePracticing(run.practice.back, r);
+          else void finish(run, r, inputs);
+        }}
         avatars={avatarsFor(run.charts[run.index].part)}
         together={
           partyRun
@@ -2223,6 +2274,10 @@ export function App() {
           results={r.results!}
           part={run.charts[run.index].part}
           best={r.best}
+          detail={r.detail}
+          practiced={r.practiced}
+          seen={r.seen}
+          onPractice={() => practiceWorst(run)}
           position={run.index + 1}
           total={run.songs.length}
           next={run.songs[run.index + 1]}

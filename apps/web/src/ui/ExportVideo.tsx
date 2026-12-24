@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Chart } from '@soundwave/core/chart/types';
 import { VIDEO_GRAPHICS } from '../game/graphics';
 import type { ReplayInputs } from '@soundwave/core/game/replay';
-import type { Settings } from '../game/settings';
+import { laneLook, type Settings } from '../game/settings';
 import {
   QUALITY_FPS,
   videoBytes,
@@ -477,6 +477,7 @@ function Preview({
             // Without its sound: decoding a song takes longer than everything else here.
             song: { channels: [new Float32Array(Math.ceil((run.chart.duration + 1) * 8000))], sampleRate: 8000 },
             trackSpeed: p.trackSpeed,
+            lanes: laneLook(p),
             graphics: VIDEO_GRAPHICS,
             uiScale: p.uiScale,
             backdrop: run.backdrop,

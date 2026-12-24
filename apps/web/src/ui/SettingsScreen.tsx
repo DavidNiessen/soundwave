@@ -60,6 +60,7 @@ function updateButton(u: UpdateStatus, upToDate: boolean): string {
       return 'Check now';
   }
 }
+import { laneHex } from '../render/tilePalette';
 import { useSlide } from './useSlide';
 import { useStageCovered } from './useStageCovered';
 import { notify } from './notify';
@@ -130,7 +131,7 @@ const LAYOUT: Record<Group, { topics: Topic[]; sections: { title: string; more?:
   playing: {
     topics: ['game'],
     sections: [
-      { title: 'Notes', ids: ['trackSpeed'] },
+      { title: 'Notes', ids: ['trackSpeed', 'laneColours', 'laneShapes'] },
       { title: 'Timing', ids: ['calibrate', 'offsetMs'] },
       { title: 'Replays', ids: ['replays', 'replayLimit', 'deleteReplays'] },
     ],
@@ -217,7 +218,7 @@ const RESERVED = new Set(['Escape', 'Enter', 'Tab']);
 
 /** The settings that Restore defaults puts back, page by page. */
 const FIELDS: Record<Page, readonly (keyof Settings)[]> = {
-  playing: ['trackSpeed', 'offsetMs', 'replays', 'replayLimit'],
+  playing: ['trackSpeed', 'laneColours', 'laneShapes', 'offsetMs', 'replays', 'replayLimit'],
   controls: [
     ...(['keys4', 'keys5', 'overdriveKey', 'pad4', 'pad5', 'padOverdrive', 'glyphs', 'touchHaptics', 'touchOverdriveSide'] as const),
     ...(['rumble', 'rumbleHits', 'rumbleMisses', 'rumbleSustains', 'rumbleOverdrive', 'ps5Haptics', 'lightbar'] as const),
@@ -249,7 +250,7 @@ interface Base {
   disabled?: boolean;
 }
 export type Row =
-  | (Base & { kind: 'choice'; value: string; options: Option[]; set(v: string): void })
+  | (Base & { kind: 'choice'; value: string; options: Option[]; set(v: string): void; /** What the choice looks like. */ art?: ReactNode })
   | (Base & { kind: 'slider'; value: number; min: number; max: number; step: number; format(v: number): string; set(v: number): void })
   | (Base & { kind: 'action'; button: string; run(): void; note?: ReactNode; danger?: boolean; /** Worth doing now. */ main?: boolean })
   | (Base & { kind: 'keys'; caps: Cap[]; /** One cap per lane, not a key, a button and a mouse button. */ lanes?: boolean })
@@ -1398,6 +1399,27 @@ function buildRows(tab: Topic, c: Ctx): Section[] {
             format: (v) => `${v.toFixed(2)}x`,
             set: (v) => set({ trackSpeed: clampTrackSpeed(v) }),
           },
+          {
+            kind: 'choice',
+            id: 'laneColours',
+            label: 'Lane colours',
+            help: '',
+            value: s.laneColours,
+            options: [
+              { value: 'standard', label: 'Standard', help: 'Green, red, yellow, blue and orange.' },
+              { value: 'redGreen', label: 'Red-green', help: 'Five colours that stay apart if you mix up red and green.' },
+              { value: 'blueYellow', label: 'Blue-yellow', help: 'Five colours that stay apart if you mix up blue and yellow.' },
+            ],
+            art: <LaneSwatches colours={s.laneColours} shapes={s.laneShapes} />,
+            set: (v) => set({ laneColours: v as Settings['laneColours'] }),
+          },
+          toggle(
+            'laneShapes',
+            'Lane shapes',
+            'Every note also carries its lane’s shape: a dot, a triangle, a square, a cross or a diamond.',
+            s.laneShapes,
+            (v) => set({ laneShapes: v }),
+          ),
         ],
       },
       {
@@ -2099,6 +2121,7 @@ export function RowView({
         {query ? <Lit text={row.help} query={query} long /> : row.help}
         {chosen && `${row.help ? ' ' : ''}${chosen}`}
       </p>
+      {row.kind === 'choice' && row.art}
     </div>
   );
 
@@ -2357,6 +2380,33 @@ function Lit({ text, query, long }: { text: string; query: string; long?: boolea
 }
 
 /** The library has no player of its own: three covers, fanned out. */
+/** Each lane's shape, as the highway draws it: a dot, a triangle, a square, a cross and a diamond. */
+const LANE_MARKS = [
+  <circle key="dot" cx="20" cy="9" r="4" />,
+  <path key="triangle" d="M20 4.2 24.4 11.8H15.6Z" />,
+  <rect key="square" x="16.4" y="5.4" width="7.2" height="7.2" />,
+  <path key="cross" d="M18.5 4.4h3v3.1h3.1v3h-3.1v3.1h-3v-3.1h-3.1v-3h3.1Z" />,
+  <path key="diamond" d="M20 4l5 5-5 5-5-5Z" />,
+];
+
+/** The five lanes as notes, in the colours chosen, with their shapes when those are on. */
+function LaneSwatches({ colours, shapes }: { colours: Settings['laneColours']; shapes: boolean }) {
+  return (
+    <span className="lane-swatches" aria-hidden>
+      {laneHex(colours).map((c, i) => (
+        <svg key={c} viewBox="0 0 40 18">
+          <rect x="1" y="1" width="38" height="16" rx="6" fill={c} stroke="#fff" strokeOpacity="0.6" strokeWidth="1.5" />
+          {shapes && (
+            <g fill="#fff" stroke="#0b0a14" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">
+              {LANE_MARKS[i]}
+            </g>
+          )}
+        </svg>
+      ))}
+    </span>
+  );
+}
+
 function CoverFan() {
   return (
     <span className="set-covers" aria-hidden>

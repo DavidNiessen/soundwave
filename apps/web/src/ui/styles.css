@@ -5010,6 +5010,85 @@ input.text {
   line-height: 1;
   letter-spacing: -0.02em;
 }
+/* What the run says beyond its numbers: the timing of the presses, and the song section by section. */
+.results-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 2rem;
+  width: min(40rem, 100%);
+}
+.results-detail > section {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.results-detail > .run-sections {
+  flex: 2.2 1 17rem;
+}
+.results-detail h2 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.run-detail-big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.7rem;
+  margin: 0.3rem 0 0.6rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.run-detail-big b {
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.94rem;
+  letter-spacing: 0;
+}
+.run-bins,
+.run-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 2.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-bins > i {
+  flex: 1;
+  height: max(3px, calc(var(--h) * 100%));
+  border-radius: 2px;
+  background: rgb(11 10 15 / 0.42);
+}
+/* The beat itself. */
+.run-bins > .mid {
+  background: var(--ink);
+}
+/* A section is as wide as it is long; its ink rises with its accuracy, on a pale column of the whole. */
+.run-bars > li {
+  flex: 1 1 0;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(to top, rgb(11 10 15 / 0.55) calc(var(--h) * 100%), rgb(11 10 15 / 0.14) 0);
+}
+.run-bars > .worst {
+  background: linear-gradient(to top, var(--ink) calc(var(--h) * 100%), rgb(11 10 15 / 0.14) 0);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.run-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.4rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .results-foot {
   display: flex;
   align-items: flex-end;
@@ -5032,7 +5111,7 @@ input.text {
   gap: 0.5rem;
 }
 .results-buttons .btn.big {
-  width: 15.6rem;
+  min-width: 15.6rem;
   min-height: 2.9rem;
   font-size: 1.06rem;
 }
@@ -5265,6 +5344,109 @@ input.text {
   }
   .results-score {
     font-size: 4rem;
+  }
+}
+/* One song's result says a lot: what does not fit is scrolled to, while the way on stays in view below it. */
+.results-told {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.results-told > *,
+.results-foot {
+  flex: none;
+}
+/* Where the window is not tall enough for all of it, the score is smaller and the columns are lower. */
+@media (max-height: 1100px) and (min-width: 641px) {
+  .page.results:not(.summary) .results-body {
+    gap: clamp(0.5rem, 1.6vh, 1rem);
+    padding: 0.6rem 0;
+  }
+  .page.results:not(.summary) .results-score {
+    font-size: min(12.4vw, 17vh);
+  }
+  .results-artist {
+    margin-bottom: 0.8rem;
+  }
+  .results-stats {
+    padding: 0.7rem 0;
+  }
+  .results-detail :is(.run-bins, .run-bars) {
+    height: 1.7rem;
+  }
+  .results-foot > .song-card {
+    width: 5.6rem;
+  }
+}
+@media (max-height: 1100px) and (min-width: 1000px) {
+  /* The heading stands beside what it names. */
+  .results-detail > section {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 0.7rem;
+  }
+  .results-detail .run-detail-big {
+    font-size: 1.12rem;
+  }
+  .results-detail :is(.run-bins, .run-bars, .run-ends) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-height: 840px) and (min-width: 641px) {
+  .page.results:not(.summary) .results-title {
+    margin-top: 0.5rem;
+    font-size: 1.7rem;
+  }
+  .page.results:not(.summary) .results-score {
+    font-size: min(12.4vw, 11vh);
+  }
+  .results-artist {
+    margin-bottom: 0.6rem;
+  }
+  .page.results:not(.summary) .results-line {
+    margin-top: 1rem;
+  }
+  .results-stats {
+    padding: 0.5rem 0;
+  }
+  .results-stats dd {
+    font-size: 1.6rem;
+  }
+  /* The words above say where the worst section is, and which way the presses lean. */
+  .run-ends {
+    display: none;
+  }
+  .results-foot > .song-card {
+    display: none;
+  }
+}
+/* A phone on its side has no room for two parts: all of it scrolls together. */
+@media (max-height: 560px) and (min-width: 641px) {
+  .page.results:not(.summary) .results-body {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .results-told {
+    flex: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 640px) {
+  .results-foot > .song-card {
+    display: none;
+  }
+  .results-next {
+    flex: 1;
+    min-width: 0;
+  }
+  .results-buttons .btn.big {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 }
 @media (max-height: 560px) and (min-width: 641px) {
@@ -9913,6 +10095,15 @@ button.color-own {
   align-items: center;
   gap: 0.25rem 0.55rem;
   color: var(--ink);
+}
+/* The five lanes as notes, under the choice of their colours. */
+.lane-swatches {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+.lane-swatches svg {
+  width: 2.5rem;
 }
 .set-row .set-help {
   display: block;

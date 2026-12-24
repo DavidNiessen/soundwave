@@ -129,6 +129,7 @@ export const COMMANDS: Command[] = [
   ]),
   ...cmd('results', [
     { id: 'results.retry', label: 'Play again', key: 'KeyR', pad: 'b3' },
+    { id: 'results.practice', label: 'Practice your worst section', key: 'KeyS', pad: 'b10' },
     { id: 'results.part', label: 'Next song: next part', key: 'KeyP', pad: 'b2' },
     { id: 'results.part1', label: 'Next song: vocals', key: 'Digit1' },
     { id: 'results.part2', label: 'Next song: lead', key: 'Digit2' },
