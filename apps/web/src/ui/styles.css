@@ -13424,7 +13424,7 @@ button.color-own {
 }
 .mode-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
 }
 .mode-poster {
@@ -13456,6 +13456,10 @@ button.color-own {
   stroke-width: 4;
   stroke-linejoin: round;
 }
+.mode-art .trail {
+  opacity: 0.45;
+  stroke: none;
+}
 .mode-art .gone {
   fill: none;
   stroke: currentColor;
@@ -13477,6 +13481,44 @@ button.color-own {
     margin-bottom: 0.6rem;
     font-size: 1.4rem;
   }
+  /* Three side by side on a phone: the picture gives way to the words. */
+  .mode-poster .tile-text {
+    max-width: 66%;
+    padding-left: 1rem;
+  }
+  .mode-record {
+    left: 1rem;
+  }
+  .mode-art {
+    right: 0.8rem;
+    max-width: 27%;
+  }
+}
+
+/* How fast a Speed Up run plays now, between the score and the time left. */
+.hud-speed {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 5.25rem;
+  background: var(--panel-hud);
+  color: var(--ink-hud);
+  font-size: 1.37rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.hud-speed .up {
+  animation: speed-up 0.45s var(--ease);
+}
+@keyframes speed-up {
+  from {
+    color: var(--act);
+    transform: scale(1.5);
+  }
+}
+:root[data-input='touch'] .hud-speed {
+  width: 4rem;
+  font-size: 1.12rem;
 }
 
 /* The furthest No Miss run, marked on the song's timeline. */

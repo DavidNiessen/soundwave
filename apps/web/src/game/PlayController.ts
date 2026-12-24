@@ -6,7 +6,8 @@ import { keepSongStage, songStageWaits, takeSongStage } from '../render/stage/so
 import type { Avatars } from '../render/stage/Stage';
 import type { RingPlace, RingSeat } from '../render/aurora/ring';
 import { FramePace } from './framePace';
-import { noMissEnd, RESUME_GRACE } from './noMiss';
+import { mistakeAt, RESUME_GRACE } from './noMiss';
+import { SpeedUp } from './speedUp';
 import { resolveGraphics, type GraphicsSettings } from './graphics';
 import { GameSession, PHRASE_REWARD, type Results } from '@soundwave/core/game/GameSession';
 import {
@@ -73,7 +74,7 @@ export class PlayController {
   private readonly recorder: ReplayRecorder | null = null;
   /** The recorded run being played back (absent while a song is played). */
   private readonly playback: ReplayPlayback | null = null;
-  /** A replay's playback speed. */
+  /** Playback speed: as set in a replay, or as far as a Speed Up run has come. */
   private rate = 1;
   private unwire: () => void = () => {};
   /** Song time from the audio graph rather than the speakers (see AudioEngine.graphTime): a video is recorded. */
@@ -211,6 +212,10 @@ export class PlayController {
   private effects: Effect[] = [];
   /** The first miss ends the run (see game/noMiss). */
   private readonly noMiss: boolean;
+  /** The song gets faster after every stretch without a mistake (see game/speedUp); null in other runs. */
+  private readonly speedUp: SpeedUp | null;
+  /** A Speed Up run got faster: the speed it plays at now. */
+  onSpeed: ((rate: number) => void) | null = null;
   /** Song time of the miss that ends this run, once there was one. */
   private outAt: number | null = null;
   /** Presses without a note up to this song time are let off (the stretch a resume plays again). */
@@ -233,11 +238,13 @@ export class PlayController {
     /**
      * `graphClock`: follow the audio graph's clock instead of what the speakers play (recording a
      * video). `avatars`: the players' looks for the band on stage. `ring`: a Showdown's players,
-     * on a ring of podiums in place of the band. `noMiss`: the first miss ends the run.
+     * on a ring of podiums in place of the band. `noMiss`: the first miss ends the run. `speedUp`:
+     * the song gets faster the longer it is played without a mistake.
      */
-    options: { graphClock?: boolean; avatars?: Avatars; ring?: RingSeat[]; noMiss?: boolean } = {},
+    options: { graphClock?: boolean; avatars?: Avatars; ring?: RingSeat[]; noMiss?: boolean; speedUp?: boolean } = {},
   ) {
     this.noMiss = !!options.noMiss;
+    this.speedUp = options.speedUp ? new SpeedUp(chart) : null;
     this.graphClock = !!options.graphClock;
     this.avatars = options.avatars;
     this.ring = options.ring;
@@ -349,9 +356,11 @@ export class PlayController {
     const chart = this.chart;
     this.highway.attach(this.session);
     this.unwire = this.session.on((e) => {
-      if (this.noMiss && this.outAt === null) {
+      if (this.noMiss || this.speedUp) {
         const { counts, time } = this.session;
-        this.outAt = noMissEnd(e, chart, time, counts.perfect + counts.great + counts.good > 0, this.forgiven);
+        const at = mistakeAt(e, chart, time, counts.perfect + counts.great + counts.good > 0, this.forgiven);
+        if (at !== null) this.speedUp?.mistake(at);
+        if (this.noMiss) this.outAt ??= at;
       }
       const fb = feedbackFor(e);
       if (fb) {
@@ -648,12 +657,12 @@ export class PlayController {
       return;
     }
     if (this.phase !== 'paused') return;
-    // Rewind slightly so the player can re-enter the groove.
-    const at = Math.max(this.startAt - LEAD_IN, this.engine.time() - 1.5);
+    // Rewind slightly so the player can re-enter the groove (as long at any speed).
+    const at = Math.max(this.startAt - LEAD_IN, this.engine.time() - 1.5 * this.rate);
     this.forgiven = Math.max(this.forgiven, this.engine.time() + RESUME_GRACE);
     this.recorder!.dropHolds(this.engine.time());
     this.recorder!.rewind(at);
-    await this.engine.play(at, 0.05);
+    await this.engine.play(at, 0.05, this.rate);
     this.highway.reset();
     this.lastCount = -1;
     this.show.from(at);
@@ -719,6 +728,15 @@ export class PlayController {
     if (!this.playback || rate === this.rate) return;
     this.rate = rate;
     if (this.phase === 'playing') await this.engine.play(this.now(), 0.02, rate);
+  }
+
+  /** A stretch of a Speed Up run was played without a mistake: the music goes on faster from here. */
+  private faster(rate: number) {
+    this.rate = rate;
+    this.engine.setRate(rate);
+    this.lastFeedback = { text: 'FASTER', kind: 'od', at: this.clock };
+    this.hudWriter.feedback('FASTER', 'od');
+    this.onSpeed?.(rate);
   }
 
   /** The miss that ends a No Miss run: everything stands still where it happened. */
@@ -804,6 +822,7 @@ export class PlayController {
         // score shown live is the score the run is judged again to.
         if (this.effects.length) this.applyEffects(t);
         this.recorder!.update(t);
+        if (this.speedUp?.reach(t)) this.faster(this.speedUp.rate);
       }
       // Acted on here rather than as it happens: a miss is told of from the middle of judging.
       if (this.outAt !== null) this.endRun(this.outAt);

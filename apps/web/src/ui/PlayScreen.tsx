@@ -10,6 +10,7 @@ import type { Results } from '@soundwave/core/game/GameSession';
 import type { ReplayInputs } from '@soundwave/core/game/replay';
 import { AGAIN_LEAD_IN, FINALE_SECONDS, PlayController, type PlayPhase } from '../game/PlayController';
 import { addNoMissRun, noMissRecord } from '../game/noMiss';
+import { addSpeedRun } from '../game/speedUp';
 import type { Settings } from '../game/settings';
 import { useInputMode } from '../input/inputMode';
 import { focusStart } from '../input/menuNav';
@@ -41,7 +42,8 @@ interface Props {
   startAt?: number;
   settings: Settings;
   /** The song is over: how it went, and the run as recorded (for its replay). */
-  onFinish(r: Results, inputs?: ReplayInputs): void;
+  /** `speed`: how fast a Speed Up run had become. */
+  onFinish(r: Results, inputs?: ReplayInputs, speed?: number): void;
   /** Leaves the song for the next one in the set (absent on the last song). */
   onSkip?(): void;
   /** Opens the settings over the pause menu; `settingsOpen` says they are showing. */
@@ -52,6 +54,8 @@ interface Props {
   avatars?: Avatars;
   /** Played as a No Miss run: the key its record is kept under (see game/noMiss). */
   noMiss?: string;
+  /** Played as a Speed Up run: the key its top speed is kept under (see game/speedUp). */
+  speedUp?: string;
   /**
    * Played with a party: the song starts at the party's moment `at` (performance.now ms), the
    * score goes out ten times a second, and the party's board stands beside the highway. Nobody
@@ -97,6 +101,7 @@ export function PlayScreen({
   onQuit,
   avatars,
   noMiss,
+  speedUp,
   together,
 }: Props) {
   const togetherRef = useRef(together);
@@ -128,6 +133,8 @@ export function PlayScreen({
   const [out, setOut] = useState<OutRun | null>(null);
   /** The furthest No Miss run before this one, for the mark on the timeline. */
   const [best, setBest] = useState(() => (noMiss ? noMissRecord(noMiss).best : 0));
+  /** How fast a Speed Up run plays now. */
+  const [speed, setSpeed] = useState(1);
   const boltsRef = useRef<HTMLDivElement>(null);
   const [hit, setHit] = useState<HitNote | null>(null);
   const [fired, setFired] = useState<StrikeNote | null>(null);
@@ -147,7 +154,7 @@ export function PlayScreen({
       hudRefs(hudRef.current!),
       stageRef.current!,
       undefined,
-      { avatars: avatarsRef.current, ring: togetherRef.current?.showdown?.ring, noMiss: !!noMiss },
+      { avatars: avatarsRef.current, ring: togetherRef.current?.showdown?.ring, noMiss: !!noMiss, speedUp: !!speedUp },
     );
     let prev: PlayPhase = 'countdown';
     // Discord shows the time left, or that the song is paused or over (src/app/discord.ts). The
@@ -186,8 +193,16 @@ export function PlayScreen({
     let finishTimer = 0;
     ctrl.onFinish = (r, inputs) => {
       if (noMiss) addNoMissRun(noMiss, 1);
+      const reached = speedUp ? ctrl.playbackRate : undefined;
+      if (speedUp && reached) addSpeedRun(speedUp, reached);
       playSfx('finale');
-      finishTimer = window.setTimeout(() => finishRef.current(r, inputs), FINALE_SECONDS * 1000);
+      finishTimer = window.setTimeout(() => finishRef.current(r, inputs, reached), FINALE_SECONDS * 1000);
+    };
+    setSpeed(1);
+    ctrl.onSpeed = (rate) => {
+      setSpeed(rate);
+      // The song is over sooner now.
+      showSong({ phase: 'playing', left: ctrl.songLeft });
     };
     let outTimer = 0;
     ctrl.onOut = (at) => {
@@ -220,7 +235,7 @@ export function PlayScreen({
       ctrlRef.current = null;
       showSong(null);
     };
-  }, [buffer, chart, startAt, run, noMiss]);
+  }, [buffer, chart, startAt, run, noMiss, speedUp]);
 
   /**
    * Showdown: the overdrive button asks the server whom to strike when this player has someone to
@@ -453,6 +468,7 @@ export function PlayScreen({
           onPause={() => ctrlRef.current?.pause()}
           showdown={together?.showdown && { ...together.showdown, fired }}
           noMiss={noMiss ? { best } : undefined}
+          speed={speedUp ? speed : undefined}
         />
       </div>
       {together?.board}

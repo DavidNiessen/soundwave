@@ -6,17 +6,19 @@ import type { Chart, Difficulty, Part } from '@soundwave/core/chart/types';
 import type { GameEvent } from '@soundwave/core/game/GameSession';
 import { WINDOWS } from '@soundwave/core/game/judge';
 
-export type GameMode = 'standard' | 'no-miss';
+/** How a set is played: the standard rules, No Miss (here) or Speed Up (see speedUp). */
+export type GameMode = 'standard' | 'no-miss' | 'speed-up';
+const MODES: GameMode[] = ['standard', 'no-miss', 'speed-up'];
 
 /**
- * The song time at which `e` ends a No Miss run, or null when the run goes on. A note not played
- * ends it, and so does a press with no note there (or the lanes could be mashed). Letting a held
- * note go early or late is forgiven, as it is for a full combo, and so are presses before the first
+ * The song time of the mistake `e` tells of, or null when it is none: what ends a No Miss run, and
+ * costs a Speed Up run its next step. A note not played is one, and so is a press with no note there
+ * (or the lanes could be mashed). Letting a held note go early or late is forgiven, as it is for a full combo, and so are presses before the first
  * note is hit. `now` is the song time of the event; `forgiven` the time up to which a press without
  * a note is let off: resuming winds the song back over notes already hit, and playing them along
- * again must not end the run.
+ * again is no mistake.
  */
-export function noMissEnd(e: GameEvent, chart: Chart, now: number, started: boolean, forgiven = -Infinity): number | null {
+export function mistakeAt(e: GameEvent, chart: Chart, now: number, started: boolean, forgiven = -Infinity): number | null {
   if (e.type === 'miss') return chart.notes[e.noteIndex].t;
   if (e.type === 'ghost' && started && now > forgiven) return now;
   return null;
@@ -34,7 +36,8 @@ export interface NoMissRecord {
 
 const KEY = 'soundwave.no-miss';
 const MODE_KEY = 'soundwave.game-mode';
-export const noMissKey = (songId: string, part: Part, difficulty: Difficulty) => `${songId}:${part}:${difficulty}`;
+/** What a song's records in the game modes are kept under: each part and difficulty has its own. */
+export const runKey = (songId: string, part: Part, difficulty: Difficulty) => `${songId}:${part}:${difficulty}`;
 
 function load(): Record<string, NoMissRecord> {
   try {
@@ -70,7 +73,7 @@ export const percentThrough = (at: number) => (at >= 1 ? 100 : Math.min(99, Math
 
 export function loadGameMode(): GameMode {
   try {
-    return localStorage.getItem(MODE_KEY) === 'no-miss' ? 'no-miss' : 'standard';
+    return MODES.find((m) => m === localStorage.getItem(MODE_KEY)) ?? 'standard';
   } catch {
     return 'standard';
   }

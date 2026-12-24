@@ -1,4 +1,5 @@
 import { startNativeOutput, type NativeOutput } from './native/nativeOutput';
+import { SongClock } from './songClock';
 
 /** Whether this is the desktop app, which plays the sound itself (src/audio/native/). */
 const inApp = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -20,9 +21,8 @@ export class AudioEngine {
   readonly master: GainNode;
   private source: AudioBufferSourceNode | null = null;
   private buffer: AudioBuffer | null = null;
-  /** Context time (scheduling clock) at which song time `startSong` plays. */
-  private startCtxTime = 0;
-  private startSong = 0;
+  /** Which song time plays at which context time (scheduling clock). */
+  private readonly clock = new SongClock();
   /** Playback speed (1 = normal). Pitch changes with speed. */
   private rate = 1;
   private pausedAt = 0;
@@ -94,7 +94,7 @@ export class AudioEngine {
 
   /**
    * Starts playback so that song time `from` is heard `delay` seconds from now. Negative `from` =
-   * lead-in. `rate` slows down or speeds up playback (debugging); song time follows it.
+   * lead-in. `rate` slows down or speeds up playback; song time follows it.
    */
   async play(from = this.pausedAt, delay = 0.1, rate = 1) {
     if (!this.buffer) return;
@@ -107,8 +107,7 @@ export class AudioEngine {
     src.connect(this.tap);
     const startAt = this.ctx.currentTime + delay;
     this.rate = rate;
-    this.startCtxTime = startAt;
-    this.startSong = from;
+    this.clock.start(startAt, from, rate);
     if (from >= 0) src.start(startAt, from);
     else src.start(startAt - from / rate, 0);
     src.onended = () => {
@@ -122,6 +121,16 @@ export class AudioEngine {
     };
     this.source = src;
     this.playing = true;
+  }
+
+  /** Changes the speed of the song as it plays, without a gap in the sound. */
+  setRate(rate: number) {
+    if (!this.playing || !this.source || rate === this.rate) return;
+    // A moment ahead, so that the audio thread has not passed it yet and the clock changes with it.
+    const at = this.ctx.currentTime + 0.02;
+    this.source.playbackRate.setValueAtTime(rate, at);
+    this.clock.change(at, rate);
+    this.rate = rate;
   }
 
   /** Jumps to song time t, keeping the current play/pause state and speed. */
@@ -207,7 +216,7 @@ export class AudioEngine {
 
   /** Scheduling-clock time (AudioContext.currentTime domain) at which song time `t` plays. */
   contextTimeFor(t: number) {
-    return this.startCtxTime + (t - this.startSong) / this.rate;
+    return this.clock.contextAt(t);
   }
 
   /**
@@ -216,13 +225,14 @@ export class AudioEngine {
    */
   graphTime() {
     if (!this.playing) return this.pausedAt;
-    return this.startSong + (this.ctx.currentTime - this.startCtxTime) * this.rate;
+    return this.clock.songAt(this.ctx.currentTime);
   }
 
   /** Song time in seconds as heard by the player at `perfNow` (defaults to now). */
   time(perfNow?: number) {
     if (!this.playing) return this.pausedAt;
-    return this.startSong + (this.heardContextTime(perfNow) - this.startCtxTime) * this.rate - this.offset;
+    // The offset is real time, so at another speed it is that much more or less of the song.
+    return this.clock.songAt(this.heardContextTime(perfNow) - this.offset);
   }
 
   /** The sound of a run that ended (see `windDown`), until it is silent or something else plays. */

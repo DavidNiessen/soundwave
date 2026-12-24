@@ -37,7 +37,7 @@ import {
   onMac,
   toggledMode,
 } from '../game/displayMode';
-import { loadGameMode, noMissKey, saveGameMode, type GameMode } from '../game/noMiss';
+import { loadGameMode, runKey, saveGameMode, type GameMode } from '../game/noMiss';
 import {
   loadPick,
   loadSetlist,
@@ -1360,9 +1360,9 @@ export function App() {
     });
   };
 
-  const finish = async (run: Run, results: Results, inputs?: ReplayInputs) => {
+  const finish = async (run: Run, results: Results, inputs?: ReplayInputs, speed?: number) => {
     const best = await keepScore(run, results, inputs);
-    setView({ name: 'results', run: withResult(run, { song: run.songs[run.index], results, best }) });
+    setView({ name: 'results', run: withResult(run, { song: run.songs[run.index], results, best, speed }) });
   };
 
   /* Playing together ------------------------------------------------------------------------ */
@@ -2079,11 +2079,16 @@ export function App() {
         }}
         onSkip={more ? () => void playAt(withResult(run, { song, results: null }), run.index + 1) : undefined}
         // A test play keeps no score: it goes back to the editor with how it went.
-        onFinish={(r, inputs) =>
-          partyRun ? finishPartySong(run, r, inputs) : run.test ? setView({ ...run.test.back, tested: r }) : void finish(run, r, inputs)
+        onFinish={(r, inputs, speed) =>
+          partyRun
+            ? finishPartySong(run, r, inputs)
+            : run.test
+              ? setView({ ...run.test.back, tested: r })
+              : void finish(run, r, inputs, speed)
         }
         avatars={avatarsFor(run.charts[run.index].part)}
-        noMiss={run.mode === 'no-miss' ? noMissKey(song.id, run.charts[run.index].part, run.charts[run.index].difficulty) : undefined}
+        noMiss={run.mode === 'no-miss' ? runKey(song.id, run.charts[run.index].part, run.charts[run.index].difficulty) : undefined}
+        speedUp={run.mode === 'speed-up' ? runKey(song.id, run.charts[run.index].part, run.charts[run.index].difficulty) : undefined}
         together={
           partyRun
             ? {
@@ -2234,6 +2239,7 @@ export function App() {
           subtitle={subtitle(run)}
           results={r.results!}
           noMiss={run.mode === 'no-miss'}
+          speed={r.speed}
           part={run.charts[run.index].part}
           best={r.best}
           position={run.index + 1}

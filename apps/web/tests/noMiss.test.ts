@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Chart } from '@soundwave/core/chart/types';
 import { GameSession } from '@soundwave/core/game/GameSession';
-import { noMissEnd, percentThrough } from '../src/game/noMiss';
+import { mistakeAt, percentThrough } from '../src/game/noMiss';
 
 const chart = {
   part: 'lead',
@@ -21,7 +21,7 @@ const chart = {
 function run(play: (s: GameSession) => void, forgiven?: number) {
   const s = new GameSession(chart);
   let out: number | null = null;
-  s.on((e) => (out ??= noMissEnd(e, chart, s.time, s.counts.perfect + s.counts.great + s.counts.good > 0, forgiven)));
+  s.on((e) => (out ??= mistakeAt(e, chart, s.time, s.counts.perfect + s.counts.great + s.counts.good > 0, forgiven)));
   play(s);
   return out;
 }

@@ -1,6 +1,7 @@
 import { Lock, Pause, Zap } from 'lucide-react';
 import type { Chart } from '@soundwave/core/chart/types';
 import type { HudRefs } from '../game/hudWriter';
+import { speedLabel } from '../game/speedUp';
 import { keyLabel, type Settings } from '../game/settings';
 import { PadGlyph } from '../input/glyphs';
 import { useInputMode } from '../input/inputMode';
@@ -29,6 +30,8 @@ interface Props {
   showdown?: ShowdownHudProps;
   /** A No Miss run: the furthest one so far (0..1) is marked on the timeline. */
   noMiss?: { best: number };
+  /** A Speed Up run: how fast the song plays now (1 = its own speed). */
+  speed?: number;
 }
 
 /**
@@ -37,7 +40,20 @@ interface Props {
  * deck's foot, where the eyes already are, the tag for each note and the break countdown. The controller fills it in (see
  * `hudRefs`); React only lays it out.
  */
-export function PlayHud({ title, cover, coverUrl, position, total, chart, settings, onPause, replay = false, showdown, noMiss }: Props) {
+export function PlayHud({
+  title,
+  cover,
+  coverUrl,
+  position,
+  total,
+  chart,
+  settings,
+  onPause,
+  replay = false,
+  showdown,
+  noMiss,
+  speed,
+}: Props) {
   const mode = useInputMode();
   const style = useGlyphStyle(settings.glyphs);
   const keys = chart.lanes === 5 ? settings.keys5 : settings.keys4;
@@ -64,11 +80,20 @@ export function PlayHud({ title, cover, coverUrl, position, total, chart, settin
               {PART_LABEL[chart.part]}, {DIFFICULTY_LABEL[chart.difficulty]}
               {total > 1 && ` (${position} of ${total})`}
               {noMiss && ', No Miss'}
+              {speed !== undefined && ', Speed Up'}
             </span>
           </span>
           <span className="hud-score" data-hud="score">
             0
           </span>
+          {speed !== undefined && (
+            <span className="hud-speed" role="status" aria-label={`Speed ${speedLabel(speed)}`}>
+              {/* A new number each time, so that it pops. */}
+              <b key={speed} className={speed > 1 ? 'up' : ''}>
+                {speedLabel(speed)}
+              </b>
+            </span>
+          )}
           <span className="hud-remaining" data-hud="remaining" aria-hidden />
         </div>
         <div className="hud-timeline" data-hud="timeline" aria-hidden>

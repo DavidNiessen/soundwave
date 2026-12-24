@@ -1,24 +1,44 @@
 import { ListChecks } from 'lucide-react';
 import { useRef } from 'react';
 import { percentThrough, type GameMode } from '../game/noMiss';
+import { speedLabel, TOP_SPEED } from '../game/speedUp';
 import { keysOf } from '../input/bindings';
 import { Dialog } from './Dialog';
 
-export const MODE_LABEL: Record<GameMode, string> = { standard: 'Standard', 'no-miss': 'No Miss' };
+export const MODE_LABEL: Record<GameMode, string> = { standard: 'Standard', 'no-miss': 'No Miss', 'speed-up': 'Speed Up' };
 
 const MODES: { id: GameMode; rule: string }[] = [
   { id: 'standard', rule: 'A miss breaks your streak, and the song plays on.' },
   { id: 'no-miss', rule: 'One miss and the song is over. A press with no note there counts too.' },
+  { id: 'speed-up', rule: `Eight bars without a mistake and the song gets faster, up to ${TOP_SPEED}×.` },
 ];
 
 /** The notes in the pictures: lane, and height from the bottom up. */
 const NOTES = [0, 2, 1, 3, 0, 2].map((lane, i) => ({ lane, x: 30 + lane * 62, y: 258 - i * 48 }));
 
-/** A rule as a picture made of notes: one missed and the rest played on, or the one that broke and nothing after it. */
+/** Speed Up's notes: each comes faster than the one below it, with a longer trail and more room. */
+const FAST = [
+  { lane: 0, y: 264, trail: 0 },
+  { lane: 2, y: 218, trail: 22 },
+  { lane: 1, y: 158, trail: 48 },
+  { lane: 3, y: 84, trail: 78 },
+];
+
+/**
+ * A rule as a picture made of notes: one missed and the rest played on, the one that broke and
+ * nothing after it, or notes that come faster and faster.
+ */
 function ModeArt({ mode }: { mode: GameMode }) {
   return (
     <svg className="mode-art" viewBox="0 0 300 290" aria-hidden>
-      {NOTES.map(({ lane, x, y }, i) => {
+      {mode === 'speed-up' &&
+        FAST.map(({ lane, y, trail }) => (
+          <g key={lane} style={{ fill: `var(--lane-${lane})` }}>
+            {trail > 0 && <rect className="trail" x={42 + lane * 62} y={y - trail} width="30" height={trail + 8} rx="8" />}
+            <rect x={30 + lane * 62} y={y} width="54" height="20" rx="10" />
+          </g>
+        ))}
+      {(mode === 'speed-up' ? [] : NOTES).map(({ lane, x, y }, i) => {
         const fill = { fill: `var(--lane-${lane})` };
         if (mode === 'standard')
           return (
@@ -43,15 +63,21 @@ interface Props {
   accuracy: number | undefined;
   /** The furthest No Miss run, 0..1 (undefined for a set of several songs, where each has its own). */
   furthest: number | undefined;
+  /** The top speed a Speed Up run was finished at (0: none; undefined for a set, as above). */
+  fastest: number | undefined;
   onMode(mode: GameMode): void;
   onClose(): void;
 }
 
 /** The rules a set is played by, in a drawer over Ready up: a press on one takes it and closes the drawer. */
-export function ModeDrawer({ mode, accuracy, furthest, onMode, onClose }: Props) {
+export function ModeDrawer({ mode, accuracy, furthest, fastest, onMode, onClose }: Props) {
   const closeRef = useRef<() => void>(() => {});
   const record = (id: GameMode) => {
     if (id === 'standard') return accuracy === undefined ? 'Not played yet' : `Best accuracy ${Math.round(accuracy * 100)}%`;
+    if (id === 'speed-up') {
+      if (fastest === undefined) return 'Each song of the set starts at its own speed';
+      return fastest ? `Top speed ${speedLabel(fastest)}` : 'Not finished yet';
+    }
     if (furthest === undefined) return 'Each song of the set starts over by itself';
     return furthest >= 1 ? 'Played to the end' : furthest > 0 ? `Best run ${percentThrough(furthest)}%` : 'Not played yet';
   };

@@ -4,7 +4,7 @@ import { analysisManager } from '../analysis/manager';
 import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { partAmong, partFor, songParts, type Pick, type ThinParts } from '../game/setlist';
-import { noMissKey, noMissRecord, percentThrough, type GameMode } from '../game/noMiss';
+import { runKey, noMissRecord, percentThrough, type GameMode } from '../game/noMiss';
 import { PadGlyph } from '../input/glyphs';
 import { TAB_EVENT } from '../input/menuNav';
 import { confirmInput } from '../input/pads';
@@ -15,6 +15,7 @@ import { Hint, useActions, useHints } from './actions';
 import { HoldButton } from './HoldButton';
 import { DIFFICULTY_LABEL, PART_ICON, PART_LABEL } from './icons';
 import { Figure, Grooves, Hex } from './MatchArt';
+import { speedLabel, topSpeed } from '../game/speedUp';
 import { MODE_LABEL, ModeDrawer } from './ModeDrawer';
 import { PageHead } from './PageHead';
 import { useLean } from './useLean';
@@ -112,16 +113,15 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode,
     onPick({ ...pick, difficulty: DIFFICULTIES[(DIFFICULTIES.indexOf(pick.difficulty) + 1) % DIFFICULTIES.length] });
   };
 
-  const noMiss = mode === 'no-miss';
-  // How far the song was played without a miss, for a set of one (each song of a longer set has its own).
-  const furthest = songs.length === 1 ? noMissRecord(noMissKey(songs[0].id, part, pick.difficulty)).best : undefined;
-  const modeCaption = !noMiss
-    ? 'Change the rules'
-    : !furthest
-      ? 'One miss ends the song'
-      : furthest >= 1
-        ? 'Played to the end'
-        : `Best run ${percentThrough(furthest)}%`;
+  // The records in the game modes, for a set of one (each song of a longer set has its own).
+  const key = songs.length === 1 ? runKey(songs[0].id, part, pick.difficulty) : undefined;
+  const furthest = key ? noMissRecord(key).best : undefined;
+  const fastest = key ? topSpeed(key) : undefined;
+  const modeCaption = {
+    standard: 'Change the rules',
+    'no-miss': !furthest ? 'One miss ends the song' : furthest >= 1 ? 'Played to the end' : `Best run ${percentThrough(furthest)}%`,
+    'speed-up': fastest ? `Top speed ${speedLabel(fastest)}` : 'Clean playing speeds it up',
+  }[mode];
 
   useActions([
     { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack },
@@ -262,7 +262,7 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode,
 
             <button
               type="button"
-              className={`mode-button ${noMiss ? 'on' : ''}`}
+              className={`mode-button ${mode === 'standard' ? '' : 'on'}`}
               aria-haspopup="dialog"
               aria-label={`Game mode: ${MODE_LABEL[mode]}`}
               data-action="mode"
@@ -287,7 +287,14 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, mode,
         </section>
       </div>
       {modeOpen && (
-        <ModeDrawer mode={mode} accuracy={bestOn(part)} furthest={furthest} onMode={onMode} onClose={() => setModeOpen(false)} />
+        <ModeDrawer
+          mode={mode}
+          accuracy={bestOn(part)}
+          furthest={furthest}
+          fastest={fastest}
+          onMode={onMode}
+          onClose={() => setModeOpen(false)}
+        />
       )}
     </div>
   );
