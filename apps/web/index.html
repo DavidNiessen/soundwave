@@ -14,6 +14,21 @@
     <!-- The loading screen: drawn by the page itself, before any script or stylesheet has arrived.
          src/ui/boot.ts moves its progress line and takes it away once the game and its stage are ready. -->
     <style>
+      /* The game's typeface, carried inside the page (?inline), so the words are there from the first
+         frame. A family of its own: the game's stylesheet declares Bai Jamjuree again, as files still
+         to be fetched, and would take the words away until those had arrived. */
+      @font-face {
+        font-family: 'Boot';
+        font-weight: 600;
+        font-display: block;
+        src: url('../../packages/brand/fonts/bai-jamjuree/bai-jamjuree-latin-600-normal.woff2?inline') format('woff2');
+      }
+      @font-face {
+        font-family: 'Boot';
+        font-weight: 700;
+        font-display: block;
+        src: url('../../packages/brand/fonts/bai-jamjuree/bai-jamjuree-latin-700-normal.woff2?inline') format('woff2');
+      }
       html,
       body {
         margin: 0;
@@ -33,7 +48,7 @@
         box-sizing: border-box;
         color: #0b0a0f;
         font:
-          600 16px/1.35 'Bai Jamjuree',
+          600 16px/1.35 'Boot',
           system-ui,
           sans-serif;
         user-select: none;
@@ -158,16 +173,6 @@
         min-height: 1.35em;
         font-size: 1.06rem;
         font-weight: 700;
-      }
-      /* The words wait for the game's typeface (see bootFonts). */
-      .boot-word,
-      .boot-step {
-        opacity: 0;
-        transition: opacity 0.4s ease;
-      }
-      .fonts .boot-word,
-      .fonts .boot-step {
-        opacity: 1;
       }
 
       /* Calm motion: the record stands still. */

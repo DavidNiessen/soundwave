@@ -558,7 +558,7 @@ The one screen where the player makes something. Its tools stand at the right, t
 
 ### Loading screen
 
-Drawn by the page itself (`index.html`, its own small stylesheet), so it is there before any script: a bright scene with a record cropped at the right, turning, the wordmark large at the lower left, a line that fills and one sentence that says what is loading. The words wait for the typeface. It stays until the library, the scores and the chart statuses are there (after 8 seconds the game opens without what has not come); the stage is not waited for. Then the word flies to its place in the menu. With calm motion the record stands still.
+Drawn by the page itself (`index.html`, its own small stylesheet), so it is there before any script: a bright scene with a record cropped at the right, turning, the wordmark large at the lower left, a line that fills and one sentence that says what is loading. The words are there from the first frame, in the game's typeface, which the page carries itself. It stays until the library, the scores and the chart statuses are there (after 8 seconds the game opens without what has not come); the stage is not waited for. Then the word flies to its place in the menu. With calm motion the record stands still.
 
 ### Motion
 
