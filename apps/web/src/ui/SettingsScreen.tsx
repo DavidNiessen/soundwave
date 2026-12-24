@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, RotateCcw, Search, Timer, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { stemModel, type ModelStatus } from '../analysis/separation/model';
-import type { AnalysisDevice } from '../analysis/separation/support';
+import { MOST_AT_ONCE, mostAtOnce, type AnalysisDevice } from '../analysis/separation/support';
 import { allowOutputList, canPickOutput, listOutputs, type OutputList } from '../audio/output';
 import { playSfx } from '../audio/sfx';
 import { fullscreenShortcut, inDesktopApp, onMac } from '../game/displayMode';
@@ -182,7 +182,7 @@ const LAYOUT: Record<Group, { topics: Topic[]; sections: { title: string; more?:
     sections: [
       { title: 'Updates', ids: ['version', 'checkForUpdates', 'checkUpdates'] },
       { title: 'Move my library', ids: ['exportLibrary', 'importLibrary'] },
-      { title: 'Getting songs ready', ids: ['stemModel', 'analysisDevice'] },
+      { title: 'Getting songs ready', ids: ['analyzeAtOnce', 'stemModel', 'analysisDevice'] },
       { title: 'Start over', more: true, ids: ['deleteEverything'] },
     ],
   },
@@ -226,7 +226,7 @@ const FIELDS: Record<Page, readonly (keyof Settings)[]> = {
   sound: ['volume', 'musicVolume', 'sfxVolume', 'songPreviews', 'muteUnfocused', 'outputDevice', 'outputDeviceName'],
   picture: ['graphics', 'displayMode', 'uiScale', 'motion'],
   online: ['postScores', 'shareRuns', 'discordJoin', 'discordStatus', 'shareSongs', 'shareLibrary', 'serverSongs', 'streamQuality'],
-  library: ['checkUpdates'],
+  library: ['checkUpdates', 'analyzeAtOnce'],
 };
 
 interface Option {
@@ -1885,6 +1885,24 @@ function buildRows(tab: Topic, c: Ctx): Section[] {
     {
       title: 'Song analysis',
       rows: [
+        {
+          kind: 'slider',
+          id: 'analyzeAtOnce',
+          label: 'Songs analyzed at once',
+          help:
+            mostAtOnce(c.device) > 1
+              ? 'Gets a pile of new songs done sooner. Each needs about 3 GB of your graphics card’s memory: two suit a card with 8 GB. More than fit make every song slower.'
+              : c.device === null
+                ? 'Checking what this device can do.'
+                : 'Several at once needs a graphics card with memory to spare. This device analyzes one song after the other.',
+          disabled: mostAtOnce(c.device) === 1,
+          value: Math.min(s.analyzeAtOnce, mostAtOnce(c.device)),
+          min: 1,
+          max: MOST_AT_ONCE,
+          step: 1,
+          format: (v) => `${v} ${v === 1 ? 'song' : 'songs'}`,
+          set: (v) => set({ analyzeAtOnce: v }),
+        },
         // A button only while there is something to press it for.
         m.state === 'absent' || m.state === 'error'
           ? {

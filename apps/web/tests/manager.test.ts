@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AnalysisHold } from '../src/analysis/hold';
-import { AnalysisManager, DIED, type Assist, type LocalAnalyzer } from '../src/analysis/manager';
+import { AnalysisManager, DIED, DIED_TOGETHER, type Assist, type LocalAnalyzer } from '../src/analysis/manager';
 import type { StemAnalyzer } from '../src/analysis/separation/analyzer';
 import { ANALYSIS_VERSION, type AnalysisResult } from '@soundwave/analysis/types';
 import type { SongEdits } from '../src/editor/edits';
@@ -215,6 +215,91 @@ describe('AnalysisManager', () => {
   });
 });
 
+describe('several songs at once', () => {
+  /** An analyzer whose songs end when the test says so. */
+  const byHand = () => {
+    const under = new Map<string, { end(): void; fail(message: string): void; signal: AbortSignal }>();
+    const started: string[] = [];
+    const local: LocalAnalyzer = (id, onProgress, signal) =>
+      new Promise((resolve, reject) => {
+        started.push(id);
+        onProgress({ step: 'rhythm', progress: 0.5 });
+        under.set(id, { end: () => resolve(result()), fail: (m) => reject(new Error(m)), signal });
+      });
+    return { local, under, started };
+  };
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await tick();
+  };
+
+  it('analyzes one song after the other unless told otherwise', async () => {
+    const { local, under, started } = byHand();
+    const m = new AnalysisManager(local);
+    for (const id of ['a', 'b']) m.enqueue(id);
+    await settle();
+    expect(started).toEqual(['a']);
+    under.get('a')!.end();
+    await settle();
+    expect(started).toEqual(['a', 'b']);
+  });
+
+  it('runs as many as set, starts the next as one ends, and follows a changed setting', async () => {
+    const { local, under, started } = byHand();
+    const m = new AnalysisManager(local);
+    m.setAtOnce(2);
+    for (const id of ['a', 'b', 'c', 'd', 'e']) m.enqueue(id);
+    await settle();
+    expect(m.work()).toEqual({ running: ['a', 'b'], queued: ['c', 'd', 'e'] });
+    under.get('b')!.end();
+    await settle();
+    expect(started).toEqual(['a', 'b', 'c']);
+    expect(m.snapshot().b.state).toBe('ready');
+    m.setAtOnce(3);
+    await settle();
+    expect(started).toEqual(['a', 'b', 'c', 'd']);
+    // Fewer: those under way go on, and nothing new starts until there is room.
+    m.setAtOnce(1);
+    under.get('a')!.end();
+    under.get('c')!.end();
+    await settle();
+    expect(m.work()).toEqual({ running: ['d'], queued: ['e'] });
+  });
+
+  it('cancels only the song that is cancelled, and gives its place to the next', async () => {
+    const { local, under } = byHand();
+    const m = new AnalysisManager(local);
+    m.setAtOnce(2);
+    for (const id of ['a', 'b', 'c']) m.enqueue(id);
+    await settle();
+    m.cancel('a');
+    expect(under.get('a')!.signal.aborted).toBe(true);
+    expect(under.get('b')!.signal.aborted).toBe(false);
+    under.get('a')!.fail('cancelled');
+    await settle();
+    expect(m.snapshot().a.state).toBe('idle');
+    expect(m.work().running).toEqual(['b', 'c']);
+  });
+
+  it('tries a song that failed beside others once more by itself, then says why', async () => {
+    const { local, under, started } = byHand();
+    const m = new AnalysisManager(local);
+    m.setAtOnce(2);
+    for (const id of ['a', 'b', 'c']) m.enqueue(id);
+    await settle();
+    under.get('a')!.fail('out of memory');
+    await settle();
+    // It waits for the one beside it, and no other song starts meanwhile.
+    expect(m.work()).toEqual({ running: ['b'], queued: ['a', 'c'] });
+    under.get('b')!.end();
+    await settle();
+    expect(m.work()).toEqual({ running: ['a'], queued: ['c'] });
+    under.get('a')!.fail('out of memory');
+    await settle();
+    expect(m.snapshot().a).toMatchObject({ state: 'error', error: 'out of memory' });
+    expect(started).toEqual(['a', 'b', 'a', 'c']);
+  });
+});
+
 describe('AnalysisManager after the analysis version is raised', () => {
   const ownGrid: SongEdits = {
     version: 1,
@@ -296,8 +381,8 @@ describe('AnalysisManager after the analysis version is raised', () => {
 describe('a page that closed while analyzing', () => {
   /** What the page keeps across reloads (localStorage in the game). */
   const store = () => {
-    let kept: string | null = null;
-    return { read: () => kept, write: (id: string | null) => void (kept = id) };
+    let kept: string[] = [];
+    return { read: () => kept, write: (ids: string[]) => void (kept = ids) };
   };
   const env = (running: ReturnType<typeof store>) => ({ olderAnalyses: async () => [], canAnalyze: async () => true, running });
 
@@ -309,7 +394,7 @@ describe('a page that closed while analyzing', () => {
     await first.check('song', true);
     await tick();
     expect(first.snapshot().song?.state).toBe('analyzing');
-    expect(running.read()).toBe('song');
+    expect(running.read()).toEqual(['song']);
 
     // The page opens again: the song it closed on says why, and no song starts by itself.
     const second = new AnalysisManager(() => (calls++, Promise.resolve(result())), null, env(running));
@@ -330,7 +415,7 @@ describe('a page that closed while analyzing', () => {
     third.enqueue('other');
     for (let i = 0; i < 5 && third.snapshot().other?.state !== 'ready'; i++) await tick();
     expect(third.snapshot().other?.state).toBe('ready');
-    expect(running.read()).toBeNull();
+    expect(running.read()).toEqual([]);
     await third.check('new', true);
     for (let i = 0; i < 5 && third.snapshot().new?.state !== 'ready'; i++) await tick();
     expect(third.snapshot().new?.state).toBe('ready');
@@ -341,6 +426,26 @@ describe('a page that closed while analyzing', () => {
     const m = new AnalysisManager(() => Promise.reject(new Error('no')), null, env(running));
     m.enqueue('song');
     for (let i = 0; i < 5 && m.snapshot().song?.state !== 'error'; i++) await tick();
-    expect(running.read()).toBeNull();
+    expect(running.read()).toEqual([]);
+  });
+
+  it('notes every song under way, and gets one through by itself before several run again', async () => {
+    const running = store();
+    const first = new AnalysisManager(() => new Promise<AnalysisResult>(() => {}), null, env(running));
+    first.setAtOnce(2);
+    for (const id of ['a', 'b', 'c']) first.enqueue(id);
+    expect(running.read()).toEqual(['a', 'b']);
+
+    const ends: (() => void)[] = [];
+    const second = new AnalysisManager(() => new Promise((resolve) => ends.push(() => resolve(result()))), null, env(running));
+    second.setAtOnce(2);
+    await second.check('a', true);
+    expect(second.snapshot().a).toMatchObject({ state: 'error', error: DIED_TOGETHER });
+    for (const id of ['a', 'b', 'c']) second.enqueue(id);
+    await tick();
+    expect(second.work()).toEqual({ running: ['a'], queued: ['b', 'c'] });
+    ends[0]();
+    for (let i = 0; i < 5; i++) await tick();
+    expect(second.work()).toEqual({ running: ['b', 'c'], queued: [] });
   });
 });

@@ -39,6 +39,8 @@ const DOING: Record<string, string> = {
   Transcribing: 'Listening for the notes',
   Charting: 'Writing the charts',
 };
+/** What the analysis is doing with a song, from its step. */
+export const stepText = (step: string | undefined) => DOING[step ?? ''] ?? step ?? 'Getting started';
 /** The three things the player can follow: before the step that starts the next one, it is under way. */
 const STAGES: [string, string, string[]][] = [
   ['Separate the parts', 'Parts separated', ['Finding the beat', 'Reading chords', 'Transcribing', 'Charting']],
@@ -65,7 +67,7 @@ function rowState(a: Adding, s: SongStatus | undefined): { text: string; end?: s
     if (s.noNotes) return { text: 'No notes were found, so it cannot be played' };
     return { text: a.had ? 'Already in your library' : 'Ready to play', end: '100%' };
   }
-  if (s?.state === 'analyzing') return { text: 'Analyzing', end: `${percent(s)}%` };
+  if (s?.state === 'analyzing') return { text: stepText(s.step), end: `${percent(s)}%` };
   if (s?.state === 'error') return { text: s.error ?? 'The analysis failed' };
   if (working(s)) return { text: 'Waiting' };
   return { text: 'Not analyzed' };
@@ -137,7 +139,7 @@ export function AddSongs({
       ? 'Reading the file'
       : s?.state !== 'analyzing'
         ? 'Getting started'
-        : [DOING[s?.step ?? ''] ?? s?.step ?? 'Getting started', left !== null ? timeLeft(left) : null].filter(Boolean).join('. ')
+        : [stepText(s?.step), left !== null ? timeLeft(left) : null].filter(Boolean).join('. ')
     : done
       ? done === 1
         ? 'It is in your library'
@@ -196,6 +198,11 @@ export function AddSongs({
                       <span className="two-sub">{row.text}</span>
                     </span>
                     {row.end && <b className="add-percent">{row.end}</b>}
+                    {st(a)?.state === 'analyzing' && (
+                      <span className="meter row-meter" aria-hidden>
+                        <span style={{ width: `${percent(st(a))}%` }} />
+                      </span>
+                    )}
                   </div>
                 );
               })}

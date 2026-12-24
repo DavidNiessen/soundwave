@@ -13,7 +13,7 @@ import { setActiveStage } from '../render/stage/showStage';
 import { analysisHold } from '../analysis/hold';
 import { analysisManager, canPlay } from '../analysis/manager';
 import { stemModel } from '../analysis/separation/model';
-import { analysisDevice, isHandheld, type AnalysisDevice } from '../analysis/separation/support';
+import { analysisDevice, isHandheld, mostAtOnce, type AnalysisDevice } from '../analysis/separation/support';
 import { getEngine } from '../audio/engine';
 import { ACCEPTED, isAudioFile, readSongFile } from '../audio/importSong';
 import { menuMusicStatus, setMenuMusic, setMusicVolume } from '../audio/menuMusic';
@@ -100,6 +100,7 @@ import { forgetPlace } from './listPlace';
 import { LibraryScreen, type SongStatus } from './LibraryScreen';
 import { LobbyScreen } from './LobbyScreen';
 import { warmSongStage } from '../render/stage/songStage';
+import { AnalysisPage } from './AnalysisProgress';
 import { AddSongs, type Adding } from './AddSongs';
 import { bootDone, bootStep } from './boot';
 import { MenuBackground } from './MenuBackground';
@@ -495,6 +496,9 @@ export function App() {
   }, [model]);
 
   const hints = useHints(settings);
+  const atOnce = Math.min(settings.analyzeAtOnce, mostAtOnce(device));
+  // Before the songs are looked at below, so the first ones already start together.
+  useEffect(() => analysisManager.setAtOnce(atOnce), [atOnce]);
   const analysisStatus = useSyncExternalStore(analysisManager.subscribe, analysisManager.snapshot);
   const status: Record<string, SongStatus> = analysisStatus;
 
@@ -604,6 +608,8 @@ export function App() {
   /** The files added last, for the page that shows how far each one is. */
   const [adding, setAdding] = useState<Adding[]>([]);
   const [addPage, setAddPage] = useState(false);
+  /** The page of the songs being analyzed. */
+  const [analysisPage, setAnalysisPage] = useState(false);
   const addPageRef = useRef(addPage);
   addPageRef.current = addPage;
   const addingKey = useRef(0);
@@ -856,6 +862,10 @@ export function App() {
   // Files dropped anywhere on a menu are imported.
   const [dragging, setDragging] = useState(false);
   const inMenus = view.name !== 'play' && view.name !== 'replay' && view.name !== 'export';
+  // A party's song can start over the page: it is not there again afterwards.
+  useEffect(() => {
+    if (!inMenus) setAnalysisPage(false);
+  }, [inMenus]);
   // The stage of the next song is built here, while the player is still choosing: once the menus have
   // theirs and a moment has passed, so neither the entrance nor a change of settings pays for it.
   const choosing = booted && stageReady && inMenus && view.name !== 'editor' && view.name !== 'settings';
@@ -2138,6 +2148,7 @@ export function App() {
           gathering={gathering}
           onBack={view.from === 'party' ? () => setView({ name: 'party' }) : goHome}
           onAdd={addSongs}
+          onAnalysis={() => setAnalysisPage(true)}
           actions={songActions}
           server={
             onlineState.account && (serverSharing || server.list.length > 0)
@@ -2277,6 +2288,7 @@ export function App() {
           }}
           inParty={!!onlineState.party}
           onAdd={addSongs}
+          onAnalysis={() => setAnalysisPage(true)}
           tracks={{
             device,
             previewing: heard,
@@ -2350,6 +2362,19 @@ export function App() {
               setAddPage(false);
               setView({ name: 'library' });
             }}
+          />
+        )}
+        {analysisPage && (
+          <AnalysisPage
+            songs={byId}
+            settings={settings}
+            atOnce={atOnce}
+            most={mostAtOnce(device)}
+            onSong={(song) => {
+              setAnalysisPage(false);
+              setSheet(song);
+            }}
+            onClose={() => setAnalysisPage(false)}
           />
         )}
         {askBackup && (

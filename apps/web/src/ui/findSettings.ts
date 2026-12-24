@@ -79,6 +79,7 @@ const ALSO: Record<string, string> = {
   exportLibrary: 'export backup transfer move copy',
   importLibrary: 'import restore transfer move load',
   stemModel: 'model demucs download analysis',
+  analyzeAtOnce: 'parallel concurrent simultaneous analysis gpu queue several faster',
   analysisDevice: 'gpu cpu analysis slow',
   deleteEverything: 'reset factory clear erase remove wipe',
 };
