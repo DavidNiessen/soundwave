@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Chart, Note } from '@soundwave/core/chart/types';
 import { GameSession } from '@soundwave/core/game/GameSession';
 import { ReplayRecorder, replayResults } from '@soundwave/core/game/replay';
-import { clock, runDetail, sectionAccuracy, sectionChart, timingWords } from '../src/game/runDetail';
+import { clock, runDetail, sectionAccuracy, timingWords } from '../src/game/runDetail';
 
 /** 80 seconds of one note every half second, in turn on four lanes. */
 function chartOf(notes?: Note[]): Chart {
@@ -150,36 +150,6 @@ describe('the sections of a run', () => {
     );
     expect(d.worst).toBeUndefined();
     expect(d.timing).toBeUndefined();
-  });
-});
-
-describe('a section to practice', () => {
-  it('has the notes the section was measured on, so before and after compare', () => {
-    const chart = chartOf();
-    const { sections } = runDetail(
-      chart,
-      play(
-        chart,
-        () => 0,
-        (n) => n.t < 10,
-      ),
-      FOUND,
-    );
-    for (const s of sections) {
-      const cut = sectionChart(chart, s);
-      expect(cut.notes).toHaveLength(s.notes);
-      expect(cut.duration).toBe(s.end);
-    }
-  });
-
-  it('ends a hold that runs past it', () => {
-    const chart = chartOf([
-      { t: 5, lane: 0, dur: 0, phrase: -1 },
-      { t: 19, lane: 1, dur: 4, release: true, phrase: -1 },
-    ]);
-    const cut = sectionChart(chart, { start: 0, end: 20 });
-    expect(cut.notes[1]).toMatchObject({ dur: 1, release: false });
-    expect(chart.notes[1].dur).toBe(4);
   });
 });
 

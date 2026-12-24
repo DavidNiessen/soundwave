@@ -27,7 +27,7 @@ export interface RunDetail {
   /** Missing when too few notes were hit to say anything about them. */
   timing?: RunTiming;
   sections: RunSection[];
-  /** The section to practice: the one with the largest share of its notes missed. Missing when none was. */
+  /** The section that went worst: the one with the largest share of its notes missed. Missing when none was. */
   worst?: number;
 }
 
@@ -126,19 +126,4 @@ export function runDetail(chart: Chart, inputs: ReplayInputs, found: readonly { 
     timing = { medianMs: median(deltas) * 1000, bins };
   }
   return { timing, sections, worst };
-}
-
-/**
- * The chart cut down to one section, to practice it. It keeps the song's own times; a hold that
- * runs on past the section ends with it.
- */
-export function sectionChart(chart: Chart, s: Pick<RunSection, 'start' | 'end'>): Chart {
-  const last = s.end >= chart.duration;
-  return {
-    ...chart,
-    duration: s.end,
-    notes: chart.notes
-      .filter((n) => n.t >= s.start && (n.t < s.end || last))
-      .map((n) => (n.t + n.dur > s.end && !last ? { ...n, dur: Math.max(0, s.end - n.t), release: false } : n)),
-  };
 }

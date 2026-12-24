@@ -197,7 +197,6 @@ export class PlayController {
   /** A Showdown's players on the stage's ring, and the board's places as last heard. */
   private readonly ring: RingSeat[] | undefined;
   private places: RingPlace[] | null = null;
-  private readonly practice: boolean;
   /**
    * What playing together does to this run for a while, in song time: Showdown's Drain caps the
    * multiplier and its Fog hazes the far highway.
@@ -220,15 +219,13 @@ export class PlayController {
     /**
      * `graphClock`: follow the audio graph's clock instead of what the speakers play (recording a
      * video). `avatars`: the players' looks for the band on stage. `ring`: a Showdown's players,
-     * on a ring of podiums in place of the band. `practice`: one section of the song, which stops
-     * where its chart does, without a finale, instead of playing on to the song's end.
+     * on a ring of podiums in place of the band.
      */
-    options: { graphClock?: boolean; avatars?: Avatars; ring?: RingSeat[]; practice?: boolean } = {},
+    options: { graphClock?: boolean; avatars?: Avatars; ring?: RingSeat[] } = {},
   ) {
     this.graphClock = !!options.graphClock;
     this.avatars = options.avatars;
     this.ring = options.ring;
-    this.practice = !!options.practice;
     engine.load(buffer);
     engine.offset = settings.offsetMs / 1000;
     engine.volume = settings.volume;
@@ -708,8 +705,7 @@ export class PlayController {
     if (this.playback) this.playback.finish();
     else this.recorder!.end();
     this.setPhase('finished');
-    if (this.practice) this.engine.pause();
-    else this.stage?.finale(FINALE_SECONDS);
+    this.stage?.finale(FINALE_SECONDS);
     // The score of record is the run judged again from its inputs alone. Live, an input can reach
     // the session after a frame has already moved past its time, and be judged a few milliseconds
     // off; judged again, every input is taken at its own time, as a replay or a server would.
@@ -777,7 +773,7 @@ export class PlayController {
         if (this.effects.length) this.applyEffects(t);
         this.recorder!.update(t);
       }
-      if (t > this.chart.duration + 0.5 && (this.practice || t > this.engine.duration)) this.finish();
+      if (t > this.chart.duration + 0.5 && t > this.engine.duration) this.finish();
     }
 
     const f = this.show.frame(t, now, this.session.overdriveActive, !!this.stage);

@@ -36,8 +36,6 @@ interface Props {
   chart: Chart;
   /** Song time to start at, in seconds (a chart test-played from the middle of the song). */
   startAt?: number;
-  /** One section of the song, played on its own: it ends with its chart, and no score is kept. */
-  practice?: boolean;
   settings: Settings;
   /** The song is over: how it went, and the run as recorded (for its replay). */
   onFinish(r: Results, inputs?: ReplayInputs): void;
@@ -83,7 +81,6 @@ export function PlayScreen({
   buffer,
   chart,
   startAt = 0,
-  practice = false,
   settings,
   onFinish,
   onSkip,
@@ -137,7 +134,7 @@ export function PlayScreen({
       hudRefs(hudRef.current!),
       stageRef.current!,
       undefined,
-      { avatars: avatarsRef.current, ring: togetherRef.current?.showdown?.ring, practice },
+      { avatars: avatarsRef.current, ring: togetherRef.current?.showdown?.ring },
     );
     let prev: PlayPhase = 'countdown';
     // Discord shows the time left, or that the song is paused or over (src/app/discord.ts). The
@@ -175,7 +172,6 @@ export function PlayScreen({
     // before the result comes up. Leaving in that time cancels it.
     let finishTimer = 0;
     ctrl.onFinish = (r, inputs) => {
-      if (practice) return finishRef.current(r, inputs);
       playSfx('finale');
       finishTimer = window.setTimeout(() => finishRef.current(r, inputs), FINALE_SECONDS * 1000);
     };
@@ -203,7 +199,7 @@ export function PlayScreen({
       ctrlRef.current = null;
       showSong(null);
     };
-  }, [buffer, chart, startAt, practice, run]);
+  }, [buffer, chart, startAt, run]);
 
   /**
    * Showdown: the overdrive button asks the server whom to strike when this player has someone to
@@ -372,13 +368,11 @@ export function PlayScreen({
 
   const set = total > 1;
   const question = {
-    restart: practice
-      ? { title: 'Restart the section?', hint: 'It starts from its first note again.', yes: 'Restart section' }
-      : {
-          title: 'Restart the song?',
-          hint: 'This run and its score are thrown away, and the song starts from the top.',
-          yes: 'Restart song',
-        },
+    restart: {
+      title: 'Restart the song?',
+      hint: 'This run and its score are thrown away, and the song starts from the top.',
+      yes: 'Restart song',
+    },
     skip: { title: 'Skip this song?', hint: 'It gets no score, and the next song in the set starts.', yes: 'Skip to next song' },
     leave: together
       ? {
@@ -386,15 +380,13 @@ export function PlayScreen({
           hint: 'You get no score for it and go back to the party, which plays on. You can join the next song.',
           yes: 'Leave the song',
         }
-      : practice
-        ? { title: 'Stop practicing?', hint: 'You go back to the result of the song, which stays as it was.', yes: 'Stop practicing' }
-        : set
-          ? {
-              title: 'Leave the set?',
-              hint: 'The set ends here and this song gets no score. The songs you finished keep theirs.',
-              yes: 'Leave the set',
-            }
-          : { title: 'Leave the song?', hint: 'This run and its score are thrown away.', yes: 'Leave the song' },
+      : set
+        ? {
+            title: 'Leave the set?',
+            hint: 'The set ends here and this song gets no score. The songs you finished keep theirs.',
+            yes: 'Leave the set',
+          }
+        : { title: 'Leave the song?', hint: 'This run and its score are thrown away.', yes: 'Leave the song' },
   }[ask ?? 'restart'];
   const confirm = () => {
     const what = ask;
@@ -468,7 +460,7 @@ export function PlayScreen({
             {!together && (
               <button type="button" className="btn wide" onClick={() => setAsk('restart')}>
                 <RotateCcw strokeWidth={ICON_STROKE} aria-hidden />
-                {practice ? 'Restart section' : 'Restart song'}
+                Restart song
               </button>
             )}
             <button type="button" className="btn wide" data-opens="settings" onClick={onSettings}>
@@ -483,7 +475,7 @@ export function PlayScreen({
             )}
             <button type="button" className="btn wide" data-sfx="back" onClick={() => setAsk('leave')}>
               <LogOut strokeWidth={ICON_STROKE} aria-hidden />
-              {practice ? 'Stop practicing' : total > 1 && !together ? 'Leave the set' : 'Leave the song'}
+              {total > 1 && !together ? 'Leave the set' : 'Leave the song'}
             </button>
           </div>
         </div>

@@ -5041,14 +5041,6 @@ input.text {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.run-detail-big b {
-  padding: 0.2rem 0.5rem;
-  border-radius: 0.4rem;
-  background: var(--ink);
-  color: #fff;
-  font-size: 0.94rem;
-  letter-spacing: 0;
-}
 .run-bins,
 .run-bars {
   display: flex;

@@ -1,4 +1,4 @@
-import { ArrowRight, Film, Flag, Home, ListMusic, Repeat, Target } from 'lucide-react';
+import { ArrowRight, Film, Flag, Home, ListMusic, Repeat } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { playSfx } from '../audio/sfx';
 import { PARTS, type Part } from '@soundwave/core/chart/types';
@@ -27,10 +27,6 @@ export interface SetResult {
   best?: number;
   /** Its timing and sections, read from the run. */
   detail?: RunDetail;
-  /** How the worst section went when it was last practiced (0..1). */
-  practiced?: number;
-  /** The result has been shown before: it comes back without its count and its stamps. */
-  seen?: boolean;
 }
 
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduced';
@@ -39,9 +35,9 @@ const reducedMotion = () => document.documentElement.dataset.motion === 'reduced
  * Counts from 0 to `target` with an exponential ease-out (instantly with reduced motion), and says
  * whether it is still counting; `finish` jumps to the end.
  */
-function useCountUp(target: number, ms = 1300, delay = 0, still = false) {
-  const [value, setValue] = useState(() => (still || reducedMotion() ? target : 0));
-  const [done, setDone] = useState(() => still || reducedMotion());
+function useCountUp(target: number, ms = 1300, delay = 0) {
+  const [value, setValue] = useState(() => (reducedMotion() ? target : 0));
+  const [done, setDone] = useState(reducedMotion);
   useEffect(() => {
     if (done) return setValue(target);
     let raf = 0;
@@ -68,10 +64,6 @@ interface Props {
   part: Part;
   best?: number;
   detail?: RunDetail;
-  practiced?: number;
-  seen?: boolean;
-  /** Plays the worst section on its own. */
-  onPractice(): void;
   /** Position in the set, from 1, and its size. */
   position: number;
   total: number;
@@ -97,9 +89,6 @@ export function ResultsScreen({
   part,
   best,
   detail,
-  practiced,
-  seen = false,
-  onPractice,
   position,
   total,
   next,
@@ -115,8 +104,8 @@ export function ResultsScreen({
   const hints = useHints(settings);
   const newBest = r.score > 0 && (best === undefined || r.score > best);
   useStageCovered();
-  const score = useCountUp(r.score, 1300, 0, seen);
-  const [skipped, setSkipped] = useState(seen);
+  const score = useCountUp(r.score);
+  const [skipped, setSkipped] = useState(false);
   /** A press anywhere shows the whole result at once. */
   const skip = () => {
     if (score.done) return;
@@ -155,9 +144,6 @@ export function ResultsScreen({
     menuPulse('tab-right');
     onNextPart!(nextParts![(nextParts!.indexOf(nextPart!) + 1) % nextParts!.length]);
   };
-  // A song that is all one section is practiced by playing it again.
-  const worst = detail && detail.sections.length > 1 && detail.worst !== undefined ? detail.sections[detail.worst] : undefined;
-  const practiceLabel = practiced === undefined ? 'Practice your worst section' : 'Practice it again';
   const nextLabel = last ? (total > 1 ? 'Set summary' : 'Done') : 'Next song';
   useActions([
     ...(choosing
@@ -175,9 +161,6 @@ export function ResultsScreen({
       : []),
     ...(last ? [] : [{ id: 'end', label: 'End the set', icon: Flag, kbd: 'Escape', sfx: 'back', run: onEnd }]),
     { id: 'retry', label: 'Play again', icon: Repeat, ...keysOf('results.retry'), sfx: 'launch', bar: false, run: onRetry },
-    ...(worst
-      ? [{ id: 'practice', label: practiceLabel, icon: Target, ...keysOf('results.practice'), sfx: 'launch', bar: false, run: onPractice }]
-      : []),
     {
       id: 'next',
       label: nextLabel,
@@ -243,7 +226,7 @@ export function ResultsScreen({
               ))}
             </dl>
 
-            {detail && <RunDetails detail={detail} practiced={practiced} />}
+            {detail && <RunDetails detail={detail} />}
           </div>
 
           <div className="results-foot">
@@ -271,7 +254,6 @@ export function ResultsScreen({
                 hints={hints}
                 go={{ id: 'next', label: nextLabel, sfx: last ? undefined : 'launch', run: onNext }}
                 again={{ id: 'retry', label: 'Play again', sfx: 'launch', run: onRetry }}
-                practice={worst && { id: 'practice', label: practiceLabel, sfx: 'launch', run: onPractice }}
               />
             </div>
           </div>
@@ -284,7 +266,7 @@ export function ResultsScreen({
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 /** Whether the presses came early or late, and how each section of the song went. */
-function RunDetails({ detail, practiced }: { detail: RunDetail; practiced?: number }) {
+function RunDetails({ detail }: { detail: RunDetail }) {
   const { timing, sections } = detail;
   const worst = sections.length > 1 && detail.worst !== undefined ? sections[detail.worst] : undefined;
   const most = timing ? Math.max(...timing.bins) : 1;
@@ -311,7 +293,6 @@ function RunDetails({ detail, practiced }: { detail: RunDetail; practiced?: numb
           <h2>{worst ? 'Your worst section' : 'Every section'}</h2>
           <p className="run-detail-big">
             {worst ? `${clock(worst.start)} to ${clock(worst.end)}, ${percent(sectionAccuracy(worst))}` : 'Not a note missed'}
-            {practiced !== undefined && <b>Practiced: {percent(practiced)}</b>}
           </p>
           <ol className="run-bars">
             {sections.map((s) => {
@@ -345,17 +326,7 @@ interface BigButton {
 }
 
 /** What comes next, where the focus starts, and doing it again. */
-function BigButtons({
-  hints,
-  go,
-  again,
-  practice,
-}: {
-  hints: ReturnType<typeof useHints>;
-  go: BigButton;
-  again: BigButton;
-  practice?: BigButton;
-}) {
+function BigButtons({ hints, go, again }: { hints: ReturnType<typeof useHints>; go: BigButton; again: BigButton }) {
   return (
     <div className="results-buttons">
       <button type="button" className="btn big primary" data-action={go.id} data-sfx={go.sfx} data-autofocus onClick={go.run}>
@@ -366,12 +337,6 @@ function BigButtons({
         {again.label}
         <Hint {...keysOf('results.retry')} {...hints} />
       </button>
-      {practice && (
-        <button type="button" className="btn big dark" data-action={practice.id} data-sfx={practice.sfx} onClick={practice.run}>
-          {practice.label}
-          <Hint {...keysOf('results.practice')} {...hints} />
-        </button>
-      )}
     </div>
   );
 }
