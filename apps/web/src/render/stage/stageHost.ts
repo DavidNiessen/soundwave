@@ -1,6 +1,7 @@
 import { detectGpu } from '../../game/graphics';
 import { loadVenue, watchVenue } from '../aurora/assets';
 import type { RingPlace, RingSeat } from '../aurora/ring';
+import { putPicture } from '../players/stickers';
 import { Stage, type Avatars, type StageCast } from './Stage';
 import type { Beat, FromStage, StageInput, StageRate, ToStage } from './protocol';
 import type { StageLook } from './look';
@@ -151,6 +152,9 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
       case 'visible':
         visible = m.visible;
         wake();
+        return;
+      case 'sticker':
+        putPicture(m.id, m.picture);
         return;
       case 'create':
         void create(m);

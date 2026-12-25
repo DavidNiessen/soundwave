@@ -22,11 +22,18 @@ export type Sfx =
   | 'error'
   | 'add'
   | 'hold'
-  | 'finale';
+  | 'finale'
+  | 'sticker-lift'
+  | 'sticker-stick'
+  | 'sticker-peel'
+  | 'sticker-turn'
+  | 'sticker-flip'
+  | 'sticker-shine';
 
 /**
  * How many takes each effect has on disk (`name-1.ogg` …; a single take is just `name.ogg`).
- * "move" rotates through its takes; "star" picks one by index, each a step higher.
+ * "move" rotates through its takes; "star" picks one by index, each a step higher, and
+ * "sticker-shine" by the finish: silver, gold, holo, glow.
  */
 const TAKES: Record<Sfx, number> = {
   move: 3,
@@ -45,6 +52,12 @@ const TAKES: Record<Sfx, number> = {
   add: 1,
   hold: 1,
   finale: 1,
+  'sticker-lift': 1,
+  'sticker-stick': 3,
+  'sticker-peel': 1,
+  'sticker-turn': 2,
+  'sticker-flip': 1,
+  'sticker-shine': 4,
 };
 
 /** The files are levelled against each other when rendered; this sits them against the music. */
@@ -105,7 +118,7 @@ function graph(): { ctx: AudioContext; out: GainNode } | null {
 }
 
 /** Minimum spacing (s) per effect, so rapid repeats (holding a direction) don't pile up. */
-const SPACING: Partial<Record<Sfx, number>> = { move: 0.045, count: 0.035, tab: 0.06 };
+const SPACING: Partial<Record<Sfx, number>> = { move: 0.045, count: 0.035, tab: 0.06, 'sticker-turn': 0.05, 'sticker-shine': 0.12 };
 
 export function playSfx(name: Sfx, opts: { index?: number } = {}) {
   const g = graph();

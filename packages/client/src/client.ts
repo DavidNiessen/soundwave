@@ -18,12 +18,14 @@ import {
   type Account,
   type ApiError,
   type Avatar,
+  type StuckStickers,
   type Board,
   type SongBoardEntry,
   type BoardLine,
   type RankLine,
   type Run,
   type ScoreSubmission,
+  type ScoreTaken,
   type SharedSong,
   type UserEntry,
   type Online,
@@ -49,6 +51,7 @@ import {
   type WireChart,
 } from '@soundwave/core/net/protocol';
 import type { SoundwaveAnalysis, SoundwaveEdits, SoundwaveMeta } from '@soundwave/core/storage/soundwaveFile';
+import type { Tally } from '@soundwave/core/game/stickers';
 import { identity } from './identity.ts';
 import { wellFormed } from './check.ts';
 
@@ -102,8 +105,10 @@ export interface OnlineState {
   error: string | null;
   /** An invite's code, from a link the player opened or pasted, waiting for the sign-up it lets in. */
   invite: string | null;
-  /** The signed-in player's look on the stage, once loaded (null: they have none). */
-  avatar: Avatar | null;
+  /** The player's look on the stage, as the server has it: null when they chose none, undefined while it has not said. */
+  avatar?: Avatar | null;
+  /** The stickers stuck on, as the server has them: null when none were ever chosen, undefined while it has not said (or is too old to). */
+  stuck?: StuckStickers | null;
   /** The player signed out: the identity waits for them to sign in again, rather than signing in by itself. */
   signedOut: boolean;
 }
@@ -314,7 +319,6 @@ class OnlineClient {
     party: null,
     error: null,
     invite: null,
-    avatar: null,
     signedOut: false,
   };
   private readonly listeners = new Set<() => void>();
@@ -678,7 +682,14 @@ class OnlineClient {
     this.clockAnswers = 0;
     this.heldStart = null;
     this.lastStart = 0;
-    this.set({ status: this.state.server ? 'signed-out' : 'off', account: null, party: null, avatar: null, signedOut: true });
+    this.set({
+      status: this.state.server ? 'signed-out' : 'off',
+      account: null,
+      party: null,
+      avatar: undefined,
+      stuck: undefined,
+      signedOut: true,
+    });
     this.setBoard(null);
   }
 
@@ -708,7 +719,14 @@ class OnlineClient {
 
   /** Sends a finished run to the leaderboards; the server judges it again before it takes it. */
   postScore(sub: ScoreSubmission) {
-    return this.request<{ id: string; rank: number; best: boolean }>('/scores', { body: sub, auth: true });
+    return this.request<ScoreTaken>('/scores', { body: sub, auth: true });
+  }
+  /** What the server has counted of the player's songs, for their stickers; null on a server from before it counted them. */
+  stickers(): Promise<Tally | null> {
+    return this.request<Tally>('/stickers', { auth: true }).catch((e: unknown) => {
+      if (isOlderServer(e)) return null;
+      throw e;
+    });
   }
   /** Every board a song has on the server, for a song whose charts are not on this device. */
   songBoards(song: string) {
@@ -1078,8 +1096,8 @@ class OnlineClient {
           this.pending.push({ type: 'party-join', code: this.waitingParty });
           this.waitingParty = null;
         }
-        void this.request<{ avatar: Avatar | null }>('/me/profile', { auth: true }).then(
-          (r) => this.set({ avatar: r.avatar }),
+        void this.request<{ avatar: Avatar | null; stickers?: StuckStickers | null }>('/me/profile', { auth: true }).then(
+          (r) => this.set({ avatar: r.avatar, stuck: r.stickers }),
           () => {},
         );
         for (const m of this.pending.splice(0)) this.send(m);
@@ -1244,6 +1262,11 @@ class OnlineClient {
   async saveAvatar(avatar: Avatar | null) {
     const r = await this.request<{ avatar: Avatar | null }>('/me/profile', { method: 'PUT', body: { avatar }, auth: true });
     this.set({ avatar: r.avatar });
+  }
+  /** Stores which stickers the player wears where. Others see those the server has counted as earned. */
+  async saveStickers(stickers: StuckStickers) {
+    const r = await this.request<{ stickers: StuckStickers }>('/me/stickers', { method: 'PUT', body: { stickers }, auth: true });
+    this.set({ stuck: r.stickers });
   }
   showdownRotation() {
     return this.request<SetSong[]>('/showdown/rotation', { auth: true });

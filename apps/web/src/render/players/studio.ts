@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import type { Part } from '@soundwave/core/chart/types';
-import type { Avatar } from '@soundwave/core/net/protocol';
+import type { Avatar, CharacterId } from '@soundwave/core/net/protocol';
 import { shared } from '../aurora/shared';
 import { loadFigure, type Figure } from './figure';
 import { Players, wornBy, type Player } from './players';
 import { keyOf } from './roster';
+import { spotsOf } from './spots';
+import { stickerPicture } from './stickers';
 
 /** Someone in a picture: who, at which part, and where they stand, metres right of and behind the middle. */
 export interface Sitter {
@@ -36,6 +38,18 @@ export function frameFor(figure: Figure): Frame {
   const [w, h] = figure.size;
   const scale = Math.min(f.high / (h * (1 - f.cut)), f.wide / w);
   return { w: f.w, h: f.h, scale, x: figure.min[0] + w / 2, y: figure.min[1] + h * f.cut };
+}
+
+/** In place of a sticker's place: the drummer's leg beside the kit, where none goes. */
+export const DRUMMER_LEG = -1;
+
+/** A square close-up of one place for a sticker, with enough round it to see what it is on. */
+export function closeFrame(figure: Figure, spot: number): Frame {
+  const at = spot === DRUMMER_LEG ? [0, 0.34, 0.47, 0, 0.09] : spotsOf(figure.id as CharacterId, figure.part)[spot];
+  if (!at) throw new Error('no such place');
+  const [, x, y, , half] = at;
+  const seen = Math.max(0.42, half * 6.5);
+  return { w: 192, h: 192, scale: 192 / seen, x, y: y - seen / 2 };
 }
 
 /** The band as the menus show it by itself: who is in each picture, and how it is framed. */
@@ -99,6 +113,7 @@ export class Studio {
   /** Gathers the sitters; draw them with the function it gives, at any beat, then `done` with them. */
   async seat(sitters: Sitter[]) {
     const figures = await Promise.all(sitters.map((s) => loadFigure(wornBy(s.look ?? undefined, keyOf(s.part)).character, s.part)));
+    await Promise.all(sitters.flatMap((s) => (s.look?.stickers?.[s.part] ?? []).map(stickerPicture)));
     const players = new Players();
     const scene = new THREE.Scene();
     scene.add(players.group);

@@ -12,6 +12,9 @@ import type { Session } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';
+import { tallyOf } from '@soundwave/core/game/stickers';
+import { Profiles } from '../src/profiles.ts';
+import { Scores } from '../src/scores.ts';
 import { players } from './identity.ts';
 
 let dir = '';
@@ -93,4 +96,46 @@ it('takes a data folder from an earlier build: an owner joins, makes invites, an
   expect(await listed.json()).toMatchObject([
     { title: 'Old song', album: 'Old album', coverHash: createHash('sha256').update(COVER).digest('hex') },
   ]);
+});
+
+it('starts the count for the stickers from the runs an earlier build kept', () => {
+  const old = new Store(':memory:');
+  const first = new Scores(old);
+  old.addUser({ id: 'ana', name: 'ana', pubkey: 'k', role: 'player', created: 0 });
+  const chart = {
+    part: 'lead',
+    difficulty: 'hard',
+    lanes: 4,
+    notes: Array.from({ length: 30 }, (_, i) => ({ t: 1 + i, lane: 0, dur: 0, phrase: -1 })),
+    beats: [],
+    downbeats: [],
+    secondsPerBeat: 0.5,
+    duration: 40,
+  };
+  old.db.prepare('INSERT INTO charts VALUES (?, ?)').run('c', JSON.stringify(chart));
+  old.db
+    .prepare(`INSERT INTO scores VALUES ('r', 'ana', 's', 'c', 'lead', 'hard', 900, 5, 0.9, 25, 0, 1000, 0, 'Song', 'Band', ?, ?)`)
+    .run(new Uint8Array(25).fill(1), new Uint8Array(100));
+  // As it was before stickers: no count at all.
+  old.db.exec('DROP TABLE plays; DROP TABLE feats');
+  expect(first.exportOf(old.userById('ana')!)).toHaveLength(1);
+  const now = new Scores(old);
+  expect(now.stickers.tally('ana').values).toMatchObject({ plays: 1, fiveStars: 1, hits: 25, bestStreak: 25 });
+  // Once: starting again adds nothing.
+  expect(new Scores(old).stickers.tally('ana').values.plays).toBe(1);
+  old.close();
+});
+
+it('keeps the looks of an earlier build when stickers can be worn', () => {
+  const old = new Store(':memory:');
+  old.addUser({ id: 'ana', name: 'ana', pubkey: 'k', role: 'player', created: 0 });
+  old.db.exec('CREATE TABLE profiles (user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, avatar TEXT)');
+  old.db.prepare('INSERT INTO profiles VALUES (?, ?)').run('ana', '{"top":"#ff5a72"}');
+  const profiles = new Profiles(old, () => tallyOf([]));
+  expect(profiles.lookOf('ana')).toEqual({ top: '#ff5a72' });
+  expect(profiles.stuckOf('ana')).toBeNull();
+  profiles.setStuck(old.userById('ana')!, { bass: [{ spot: 0, key: 'm:plays' }] });
+  expect(profiles.avatarOf('ana')).toEqual({ top: '#ff5a72' });
+  expect(profiles.stuckOf('ana')).toEqual({ bass: [{ spot: 0, key: 'm:plays' }] });
+  old.close();
 });

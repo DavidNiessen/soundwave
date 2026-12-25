@@ -110,6 +110,18 @@ import { InstallAppCard, UpdateCard } from './AppUpdates';
 import { checkForUpdates, updates } from '../app/updates';
 import { PlayScreen } from './PlayScreen';
 import { ReplayScreen } from './ReplayScreen';
+import type { Play } from '@soundwave/core/game/progress';
+import { collectionOf, mergeTallies, newlyEarned, tallyOf, wornFrom, type Sticker, type Tally } from '@soundwave/core/game/stickers';
+import { addPlays, listPlays, newPlayId } from '../storage/plays';
+import { StickerInks } from './Sticker';
+import { StickerDrop, type Earned } from './StickerDrop';
+import { StickerHold } from './StickerHold';
+import { keptTally, keepTally } from '../storage/serverTally';
+import { dressed, keptLook, keptStuck } from '../storage/worn';
+import { drawStickersWith } from '../render/players/stickers';
+import { drawSticker } from './stickerPicture';
+import { useOwn } from './useOwn';
+import { YouOver, type You } from './YouRoom';
 import { runDetail, type RunDetail } from '../game/runDetail';
 import { ResultsScreen, SummaryScreen, type SetResult } from './ResultsScreen';
 import { SettingsScreen } from './SettingsScreen';
@@ -207,6 +219,7 @@ type View =
   | { name: 'party' }
   /** The server's leaderboards and shared replays; `from`: where Back returns to (Play together, unless opened from the main menu). */
   | { name: 'boards'; from?: 'home' }
+  /** The player's history, streaks and milestones. */
   /** The server's admin page, for its owner and moderators. */
   | { name: 'admin' }
   | { name: 'settings'; back: View }
@@ -274,6 +287,8 @@ export function App() {
   const [scores, setScores] = useState<BestScore[]>([]);
   /** The saved replays, newest first. */
   const [replays, setReplays] = useState<ReplayMeta[]>([]);
+  /** Every song finished, the latest first (null until it is read). */
+  const [plays, setPlays] = useState<Play[] | null>(null);
   /** What has come back from storage since the game opened. */
   const [loaded, setLoaded] = useState({ songs: false, scores: false });
   /** The first screen waits for the library, so it arrives whole instead of filling in piece by piece. */
@@ -472,11 +487,21 @@ export function App() {
     }
   }, []);
 
+  const refreshPlays = useCallback(async () => {
+    try {
+      setPlays(await listPlays());
+    } catch {
+      /* the history is best-effort: without it the page says nothing was played */
+      setPlays((p) => p ?? []);
+    }
+  }, []);
+
   useEffect(() => {
     void refresh();
     void refreshScores();
     void refreshReplays();
-  }, [refresh, refreshScores, refreshReplays]);
+    void refreshPlays();
+  }, [refresh, refreshScores, refreshReplays, refreshPlays]);
 
   // Every song is separated into stems before it is charted. The model for that is fetched once,
   // the first time the game opens on a device that can run it.
@@ -562,6 +587,56 @@ export function App() {
   }, [byId, held, server.held]);
   /** Per song, the parts it hardly has: they are not offered for playing. */
   const thin: ThinParts = useMemo(() => Object.fromEntries(Object.entries(status).map(([id, s]) => [id, s.thin])), [status]);
+
+  /* Stickers: from this device's history and, signed in, from what the server counted. */
+  const [serverTally, setServerTally] = useState<Tally | null>(keptTally);
+  const accountId = onlineState.account?.id;
+  /** The account whose count is in from its server now (undefined: none is, only one from another time). */
+  const [talliedFor, setTalliedFor] = useState<string>();
+  const refreshTally = useCallback(async () => {
+    const id = online.snapshot().account?.id;
+    if (!id) return null;
+    const tally = await online.stickers().catch(() => undefined);
+    if (tally === undefined || online.snapshot().account?.id !== id) return null;
+    setTalliedFor(tally ? id : undefined);
+    if (tally) {
+      setServerTally(tally);
+      keepTally(tally);
+    }
+    return tally;
+  }, []);
+  useEffect(() => {
+    if (accountId) void refreshTally();
+  }, [accountId, refreshTally]);
+  const tellServer = !!accountId && talliedFor === accountId;
+  const shelf = useMemo(
+    () => songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist, parts: songParts(s.id, thin).length })),
+    [songs, thin],
+  );
+  const stickersOf = useCallback(
+    (all: readonly Play[], server: Tally | null) => collectionOf(mergeTallies(tallyOf(all), server), shelf),
+    [shelf],
+  );
+  const collection = useMemo(() => stickersOf(plays ?? [], serverTally), [stickersOf, plays, serverTally]);
+  const checked = useMemo(
+    () => (tellServer && serverTally ? { server: onlineState.info?.name ?? 'the server', collection: collectionOf(serverTally) } : null),
+    [tellServer, serverTally, onlineState.info?.name],
+  );
+  const stickerRefs = useRef({ serverTally, tellServer });
+  stickerRefs.current = { serverTally, tellServer };
+  /* Who they are and what they wear: kept on this device and, signed in, by the server for the account. */
+  const [look, setLook] = useOwn('look', keptLook, onlineState.avatar, accountId, (l) => online.saveAvatar(l));
+  const [stuck, setStuck] = useOwn('stickers', keptStuck, onlineState.stuck, accountId, (s) => online.saveStickers(s));
+  const worn = useMemo(() => wornFrom(stuck, collection), [stuck, collection]);
+  const myLook = useMemo(() => dressed(look, worn), [look, worn]);
+  /** The sticker about to be put on: the You tab (or the same room over another screen) asks where. */
+  const [toWear, setToWear] = useState<Sticker | null>(null);
+  useEffect(() => drawStickersWith((s) => drawSticker(s, async (id) => (byIdRef.current.get(id) ?? (await getSong(id)))?.cover)), []);
+  /** What the last song earned, shown over its results. */
+  const [earned, setEarned] = useState<Earned[]>([]);
+  /** The stickers in the hand. */
+  const [inHand, setInHand] = useState<{ list: Sticker[]; start: number } | null>(null);
+
   // Songs that were removed leave the setlist with them. A server's song stays while the server has
   // it (streamed, on its way, or kept on this device to stream again); while the server's list has
   // not come yet, its songs are left alone.
@@ -1247,6 +1322,49 @@ export function App() {
     }
   };
 
+  /** Writes a finished song into the player's history, and shows the stickers it earned. */
+  const keepPlay = async (run: Run, results: Results) => {
+    // Read before anything is waited for: a quick server's new count would already have this song in it.
+    const { serverTally: server } = stickerRefs.current;
+    setEarned([]);
+    // A song let run without a note hit is not one played.
+    if (results.score <= 0) return;
+    const song = run.songs[run.index];
+    const chart = run.charts[run.index];
+    const date = Date.now();
+    const { counts } = results;
+    const parts = run.parts?.[run.index] ?? songParts(song.id, thin);
+    const play: Play = {
+      id: newPlayId(date),
+      date,
+      songId: song.id,
+      title: song.title,
+      artist: song.artist,
+      part: chart.part,
+      difficulty: chart.difficulty,
+      score: results.score,
+      stars: results.stars,
+      accuracy: results.accuracy,
+      fullCombo: results.fullCombo,
+      bestStreak: results.bestStreak,
+      hits: counts.perfect + counts.great + counts.good,
+      seconds: song.duration || chart.duration,
+      mode: run.party?.mode ?? 'solo',
+      ...(parts.length ? { parts } : {}),
+    };
+    try {
+      const had = await listPlays();
+      await addPlays([play]);
+      const all = await listPlays();
+      setPlays(all);
+      const found = newlyEarned(stickersOf(had, server), stickersOf(all, server));
+      // The server's secrets can have come first: they stay.
+      setEarned((have) => [...found, ...have.filter((h) => !found.some((f) => f.sticker.key === h.sticker.key))]);
+    } catch {
+      /* the history is best-effort, as the scores are */
+    }
+  };
+
   /** Keeps a finished song's score, and its replay when replays are kept. Resolves to the best score before it. */
   const keepScore = async (run: Run, results: Results, inputs?: ReplayInputs) => {
     const song = run.songs[run.index];
@@ -1265,11 +1383,25 @@ export function App() {
     } catch {
       /* scores are best-effort */
     }
+    void keepPlay(run, results);
     // A song held only for a party leaves with it, so its replay could never be watched.
     if (inputs && settingsRef.current.replays && byIdRef.current.has(song.id))
       void saveReplay(song, run.charts[run.index], results, inputs, best, run.party?.mode ?? 'solo');
     if (inputs) void postRun(run, results, inputs);
     return best;
+  };
+
+  /** The secret stickers only the server can give (a win, a top spot), once it has judged the run. */
+  const findSecrets = async (party: boolean) => {
+    const before = stickerRefs.current.serverTally;
+    // A party's results come when the last player is done, which can be after this run was sent.
+    for (const wait of party ? [0, 5000] : [0]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const now = await refreshTally();
+      if (!now) return;
+      const found = newlyEarned(collectionOf(before ?? tallyOf([])), collectionOf(now)).filter((e) => e.sticker.kind === 'secret');
+      setEarned((have) => [...have, ...found.filter((f) => !have.some((h) => h.sticker.key === f.sticker.key))]);
+    }
   };
 
   /**
@@ -1278,8 +1410,9 @@ export function App() {
    */
   const postRun = async (run: Run, results: Results, inputs: ReplayInputs) => {
     if (!online.snapshot().account || !settingsRef.current.postScores) return;
-    // A Showdown's runs are shaped by the others' hits: they count in the party, not on the song's boards.
-    if (run.party?.mode === 'showdown') return;
+    // A Showdown's runs are shaped by the others' hits: they count for the stickers, not on the song's
+    // boards. A server from before the stickers would put them there.
+    if (run.party?.mode === 'showdown' && !stickerRefs.current.tellServer) return;
     const song = run.songs[run.index];
     try {
       const r = await online.postScore({
@@ -1296,7 +1429,11 @@ export function App() {
           bestStreak: results.bestStreak,
           fullCombo: results.fullCombo,
         },
+        offset: -new Date().getTimezoneOffset(),
+        parts: run.parts?.[run.index] ?? songParts(song.id, thin),
+        ...(run.party ? { mode: run.party.mode } : {}),
       });
+      void findSecrets(!!run.party);
       if (r.best && r.rank) {
         const chart = run.charts[run.index];
         const { part, difficulty } = chart;
@@ -1519,7 +1656,7 @@ export function App() {
 
   /**
    * The band on stage dressed as the players: in a party each member at their part, else the
-   * signed-in player at `part` (the part they play, or would).
+   * player at `part` (the part they play, or would).
    */
   const avatarsFor = (part: Part): Avatars => {
     const out: Avatars = {};
@@ -1527,9 +1664,10 @@ export function App() {
     if (party)
       for (const m of party.members) {
         const at = m.id === onlineState.account?.id ? part : m.part;
-        if (m.avatar && !out[at]) out[at] = m.avatar;
+        const look = m.id === onlineState.account?.id ? (myLook ?? m.avatar) : m.avatar;
+        if (look && !out[at]) out[at] = look;
       }
-    else if (onlineState.account && onlineState.avatar) out[part] = onlineState.avatar;
+    else if (myLook) out[part] = myLook;
     return out;
   };
   /** A Showdown song's players for the stage's ring: everyone still in who has the song, this player on `part`. */
@@ -1539,9 +1677,19 @@ export function App() {
     const song = party?.set[songIndex]?.id ?? '';
     return (party?.members ?? [])
       .filter((m) => !m.eliminated && (m.id === me || m.have.includes(song)))
-      .map((m) =>
-        m.id === me ? { id: m.id, part, avatar: onlineState.avatar ?? m.avatar, me: true } : { id: m.id, part: m.part, avatar: m.avatar },
-      );
+      .map((m) => (m.id === me ? { id: m.id, part, avatar: myLook ?? m.avatar, me: true } : { id: m.id, part: m.part, avatar: m.avatar }));
+  };
+  /** The player for the You tab. */
+  const you: You = {
+    collection,
+    songs: byId,
+    settings,
+    part: pick.part,
+    look,
+    onLook: setLook,
+    stuck,
+    onStuck: setStuck,
+    checked,
   };
   const menuLook = JSON.stringify(avatarsFor(pick.part));
   // The menu's band is dressed the same way.
@@ -1554,7 +1702,7 @@ export function App() {
           .filter((m) => !m.eliminated)
           .map((m): RingSeat => {
             const me = m.id === onlineState.account?.id;
-            const avatar = me ? (onlineState.avatar ?? m.avatar) : m.avatar;
+            const avatar = me ? (myLook ?? m.avatar) : m.avatar;
             return { id: m.id, part: m.part, ...(avatar ? { avatar } : {}), ...(me ? { me } : {}) };
           })
       : null,
@@ -2318,6 +2466,17 @@ export function App() {
           replays={replays}
           replayActions={replayActions}
           onSettings={() => setView({ name: 'settings', back: view })}
+          you={
+            plays && {
+              ...you,
+              plays,
+              hand: toWear,
+              onHand: setToWear,
+              onPick: (list, start) => setInHand({ list, start }),
+              onPlay: (id) => openSet([id], 'home'),
+            }
+          }
+          onYou={() => void refreshTally()}
           onStages={(stage) => updateSettings({ ...settings, stage })}
           onExit={canExit() ? () => setExitAsk(true) : undefined}
           update={update.state === 'available' ? update.version : undefined}
@@ -2601,6 +2760,35 @@ export function App() {
             )}
           </Dialog>
         )}
+        {earned.length > 0 && (view.name === 'results' || view.name === 'summary' || view.name === 'party') && (
+          <StickerDrop
+            key={earned[0].sticker.key + earned[0].sticker.steps}
+            earned={earned}
+            songs={byId}
+            settings={settings}
+            onPick={(start) => {
+              setInHand({ list: earned.map((e) => e.sticker), start });
+              setEarned([]);
+            }}
+            onClose={() => setEarned([])}
+          />
+        )}
+        {inHand && (
+          <StickerHold
+            list={inHand.list}
+            start={inHand.start}
+            songs={byId}
+            settings={settings}
+            checked={checked}
+            onWear={(s) => {
+              setInHand(null);
+              setToWear(s);
+            }}
+            onClose={() => setInHand(null)}
+          />
+        )}
+        {toWear && view.name !== 'home' && <YouOver {...you} first={toWear} onClose={() => setToWear(null)} />}
+        <StickerInks />
         {appCard === 'update' && <UpdateCard settings={settings} onClose={() => setAppCard(null)} />}
         {appCard === 'install' && <InstallAppCard settings={settings} onClose={() => setAppCard(null)} />}
         {typing && <VirtualKeyboard target={typing} settings={settings} onClose={() => setTyping(null)} />}

@@ -19,8 +19,8 @@ Decisions made while building, which override what follows:
   a song list the owner and moderators set (`GET`/`POST /showdown/rotation`). Showdown runs are not posted to the
   leaderboards, since hits shape them. Players level at a cut all stay.
 - **Avatars, as built:** a player picks one of 24 characters (`apps/web/public/players`), who plays every part with that
-  part's instrument, and may give them colours of their own (top, trousers and skirt, instrument finish). The look
-  editor (Play together → Your look) shows them playing, at any part. Stored as `{ character, top, bottom, finish }`,
+  part's instrument, and may give them colours of their own (top, trousers and skirt, instrument finish). The You
+  tab of the main menu shows them playing, at any part, and changes it. Stored as `{ character, top, bottom, finish }`,
   all of them optional (`GET`/`PUT /me/profile`); without a character, the part's own band member stands there. The profile has no line of text: dropped,
   the avatar is enough and free text from players would need moderating.
 - **Ending a party:** the host holds it (the button, or `L`), since it ends the party for everyone; players leave with a
@@ -618,7 +618,7 @@ host/server → client
 - **Leaderboards:** `GET /boards/:songId/:chartId/:part/:difficulty`, `POST /scores`.
 - **Shared songs:** `GET /songs?query=`, `POST /songs`, `GET /songs/:id`.
 - **Covers:** `GET /covers/:songId.jpg`.
-- **Profiles:** `GET /profiles/:id`, `PUT /me/profile`.
+- **Profiles:** `GET /profiles/:id`, `PUT /me/profile`, `PUT /me/stickers`.
 - **Invites:** `POST /invites`, `POST /keys` (owner/moderators).
 - **Replays:** `GET /replays/:scoreId`, `POST /replays` (share), `GET /replays?song=`.
 - **Challenges:** `POST /challenges` (to a friend), `GET /me/challenges`, `GET /weekly`, `PUT /weekly` (owner/moderators).

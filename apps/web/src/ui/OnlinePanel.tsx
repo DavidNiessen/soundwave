@@ -13,7 +13,6 @@ import { REPOSITORY_URL } from '../app/release';
 import { type Role } from '@soundwave/core/net/protocol';
 import { EscHint, Hint, keyName, useActions, useHints, type Action } from './actions';
 import type { Part } from '@soundwave/core/chart/types';
-import { LookEditor } from './AvatarScreen';
 import { Dialog } from './Dialog';
 import { IdentityDialog } from './IdentityDialog';
 import { identity } from '@soundwave/client/identity';
@@ -38,6 +37,8 @@ export interface OnlinePanelProps {
   onBoards(): void;
   /** Opens the admin page (the owner and moderators). */
   onAdmin(): void;
+  /** Goes to the You tab, where the player's look is changed. */
+  onYou(): void;
   /** The part the player plays: their band member stands under the nametag. */
   part: Part;
   /** The main menu's own actions (settings, exit…), kept while this tab declares its own. */
@@ -96,7 +97,7 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
 }
 
 /** Signed in: the party, the server's boards and songs, who is online, and the account. */
-function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, part, accountSignal }: OnlinePanelProps) {
+function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, onYou, base, part, accountSignal }: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   /** The window open over the tab: the account, an invite, or the server's tools. */
@@ -109,9 +110,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
   }, [accountSignal]);
   const [newName, setNewName] = useState(s.account?.name ?? '');
   const [renameNote, setRenameNote] = useState<string | null>(null);
-  /** The page for the player's look is open. */
-  const [look, setLook] = useState(false);
-  const onAvatar = () => setLook(true);
   const mod = s.account!.role !== 'player';
   const party = s.party;
   /** The connection is gone and being tried again: a party cannot be started or joined until it is back. */
@@ -151,49 +149,46 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
   }, [party, onParty]);
   useEffect(() => online.onServerError(() => (asked.current = false)), []);
 
-  useActions(
-    [
-      ...base,
-      {
-        id: 'party-create',
-        label: party ? 'Your party' : 'Start a party',
-        icon: PartyPopper,
-        ...keysOf('party.create'),
-        disabled: !party && away,
-        run: start,
-      },
-      ...(party
-        ? []
-        : [
-            {
-              id: 'party-join',
-              label: 'Join a party',
-              icon: UserPlus,
-              ...keysOf('party.join'),
-              disabled: away,
-              run: () => (code.trim() ? join() : codeInput.current?.focus()),
-            },
-          ]),
-      {
-        id: 'party-account',
-        label: 'Your account',
-        icon: UserRound,
-        ...keysOf('party.signOut'),
-        bar: false,
-        run: () => setModal('account'),
-      },
-      { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), bar: false, run: () => setModal('invite') },
-      { id: 'party-boards', label: 'Leaderboards', icon: Trophy, ...keysOf('party.boards'), bar: false, run: onBoards },
-      { id: 'party-avatar', label: 'Your look', icon: Shirt, ...keysOf('party.avatar'), bar: false, run: onAvatar },
-      ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), bar: false, run: onAdmin }] : []),
-    ],
-    { passive: look },
-  );
+  useActions([
+    ...base,
+    {
+      id: 'party-create',
+      label: party ? 'Your party' : 'Start a party',
+      icon: PartyPopper,
+      ...keysOf('party.create'),
+      disabled: !party && away,
+      run: start,
+    },
+    ...(party
+      ? []
+      : [
+          {
+            id: 'party-join',
+            label: 'Join a party',
+            icon: UserPlus,
+            ...keysOf('party.join'),
+            disabled: away,
+            run: () => (code.trim() ? join() : codeInput.current?.focus()),
+          },
+        ]),
+    {
+      id: 'party-account',
+      label: 'Your account',
+      icon: UserRound,
+      ...keysOf('party.signOut'),
+      bar: false,
+      run: () => setModal('account'),
+    },
+    { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), bar: false, run: () => setModal('invite') },
+    { id: 'party-boards', label: 'Leaderboards', icon: Trophy, ...keysOf('party.boards'), bar: false, run: onBoards },
+    { id: 'party-avatar', label: 'Your look', icon: Shirt, ...keysOf('party.avatar'), bar: false, run: onYou },
+    ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), bar: false, run: onAdmin }] : []),
+  ]);
 
   // Each is a poster as well as a shortcut, so a controller and a finger reach it too.
   const more: [string, string, Who, string, () => void][] = [
     ['party-boards', 'party.boards', 'lead', 'Leaderboards', onBoards],
-    ['party-avatar', 'party.avatar', 'vocals', 'Your look', onAvatar],
+    ['party-avatar', 'party.avatar', 'vocals', 'Your look', onYou],
     ['party-invite', 'party.invite', 'bass', 'Invite friends', () => setModal('invite')],
   ];
   if (mod) more.push(['party-admin', 'party.admin', 'drums', 'Run the server', onAdmin]);
@@ -327,7 +322,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
           </div>
           <OnlineSidebar onBoards={onBoards} />
         </div>
-        {look && <LookEditor part={part} settings={settings} onClose={() => setLook(false)} />}
         {modal === 'account' && (
           <Dialog
             title="Your account"
@@ -358,7 +352,7 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                 icon: Shirt,
                 ...keysOf('party.avatar'),
                 bar: false,
-                run: () => (setModal(null), onAvatar()),
+                run: () => onYou(),
               },
             ]}
           >
@@ -374,7 +368,7 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                       : 'The connection is lost. Trying again…'}
                   </p>
                 </div>
-                <button type="button" className="btn white" data-action="account-look" onClick={() => (setModal(null), onAvatar())}>
+                <button type="button" className="btn white" data-action="account-look" onClick={() => onYou()}>
                   Change your look
                   <Hint {...keysOf('party.avatar')} {...hints} />
                 </button>

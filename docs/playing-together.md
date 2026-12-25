@@ -10,7 +10,7 @@ The **Online** tab of the main menu plays with friends on a Soundwave server. An
 
 Back your identity up when the game asks (or any time in Settings → Online → **Back up my sign-in**): a small file locked with a passphrase you pick. Keep both apart from this device. **I've been here before** → **Open my backup file** on the signed-out Online tab (or **Use a backup** in Settings → Online) on another device or a new installation, and every server signs you in again. Lost it with no backup? An admin of the server can send you a **recovery link**: open it in your game (or paste it under **I've been here before**) and the account takes that game's identity. Rename yourself on a server under your account on the Online tab.
 
-Signed in, the Online tab is your place on the server: start a party (`C`) or join one with its code (like `B7KQX`, `J`), the leaderboards (`G`), your look on stage (`V`, edited right there on your band member), invites, and for the server's owner and moderators the **Admin** page (`M`). Your character stands beside it under your nametag.
+Signed in, the Online tab is your place on the server: start a party (`C`) or join one with its code (like `B7KQX`, `J`), the leaderboards (`G`), your look on stage (`V`, which opens the You tab), invites, and for the server's owner and moderators the **Admin** page (`M`). Your character stands beside it under your nametag.
 
 **Copy invite** (`I`) in a party copies a link that brings a friend all the way in: it opens the game, in the app or the browser, asks a friend who is new to the server for a name, and joins your party, with no code to type. (A server with a password still asks for it, unless an admin or moderator copied the link.) It can also be pasted into the Online tab, under **I was invited** or in the code field. On an invite-only server the link lets friends make an account for a day, so send it to people you want there. **Invite** (`F`) on the Online tab makes a link to the server, which leads into your party too while you are in one.
 
@@ -26,6 +26,14 @@ A party's song is played live with everyone, so it never pauses: the pause menu 
 While you are signed in, every song you finish goes to the server's leaderboards with its run, and the server judges the run again before it takes the score (Settings → Online can switch this off). **Leaderboards** shows the board of each of your songs and of every song on the server, for any part and difficulty, with **Watch** on every run. Your best run on each chart is shared to the server's list of replays by itself, in place of the one before it (Settings → Online → **Share my best runs** switches this off); any other run of yours can be shared, or taken back, from its board.
 
 In the desktop app, Discord friends can join your party from your status, from an invite you post in a chat, or by asking to join (see [Discord status and Join from Discord](#discord-status-and-join-from-discord)).
+
+## Stickers
+
+The stickers you earn ([Your stickers](playing.md#you-your-stickers-and-your-stats)) are counted twice: by your game, from its own history, and by the server you are signed in to, from the runs you send it. Your game's history lies on your computer and could be edited, so the server never takes its word: it counts only runs it has judged again, by its own clock. Some it judges true and still does not count: a run that was sent before (also one with every press shifted a little, also another player's), one that came sooner than its song could have been played, one hit more evenly than a person can, and songs under 30 seconds or 20 notes. A picked-up sticker says whether the server has checked it.
+
+Three of the secret stickers take other players, so only a server can give them. Songs you play signed out, offline or with **Post my scores** switched off count on your device alone. What no server can tell is a program that plays as unevenly, and takes as long, as a person would; a moderator who removes a run takes it out of the player's stickers too.
+
+The stickers you wear are seen by your party. Your game only tells the server which sticker is where; whether you have it, and in which finish, the server says from its own count. One it has not counted is seen by you alone.
 
 ## Running a server
 

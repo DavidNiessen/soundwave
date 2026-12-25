@@ -1,8 +1,12 @@
 /**
  * Players' profiles (docs/specs/online-play.md, 4.2): for now, their avatar: a character and a few
- * colours stored as a small JSON value, not an image.
+ * colours stored as a small JSON value, not an image, and the stickers they wear.
+ *
+ * Of stickers only which one is where is stored. How each looks, and whether others see it at all, is
+ * worked out from the server's own count whenever it is shown: nobody can wear one they did not earn.
  */
-import { AVATAR_COLOR, isCharacter, type Avatar } from '@soundwave/core/net/protocol';
+import { cleanStuck, collectionOf, wornFrom, type Tally } from '@soundwave/core/game/stickers';
+import { AVATAR_COLOR, isCharacter, type Avatar, type StuckStickers } from '@soundwave/core/net/protocol';
 import { Refusal } from './accounts.ts';
 import type { Store, UserRow } from './db.ts';
 
@@ -26,19 +30,48 @@ export function avatar(v: unknown): Avatar | undefined {
 
 export class Profiles {
   private readonly store: Store;
+  private readonly tally: (user: string) => Tally;
 
-  constructor(store: Store) {
+  constructor(store: Store, tally: (user: string) => Tally) {
     this.store = store;
+    this.tally = tally;
     store.db.exec(`CREATE TABLE IF NOT EXISTS profiles (
       user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      avatar TEXT
+      avatar TEXT,
+      stickers TEXT
     )`);
+    // A server from before stickers could be worn.
+    if (!store.columnsOf('profiles').includes('stickers')) store.db.exec('ALTER TABLE profiles ADD COLUMN stickers TEXT');
   }
 
   /** A player's avatar, if they made one. */
   avatarOf(user: string): Avatar | undefined {
     const row = this.store.db.prepare('SELECT avatar FROM profiles WHERE user = ?').get(user) as { avatar: string | null } | undefined;
     return row?.avatar ? avatar(JSON.parse(row.avatar)) : undefined;
+  }
+
+  /** Which stickers a player stuck where, counted here or not; null when they never chose. */
+  stuckOf(user: string): StuckStickers | null {
+    const row = this.store.db.prepare('SELECT stickers FROM profiles WHERE user = ?').get(user) as { stickers: string | null } | undefined;
+    return row?.stickers ? (cleanStuck(JSON.parse(row.stickers)) ?? null) : null;
+  }
+
+  setStuck(user: UserRow, value: unknown): StuckStickers {
+    const stuck = cleanStuck(value);
+    if (!stuck) throw new Refusal(400, 'Those are not stickers: they come as a list for each part.');
+    this.store.db
+      .prepare('INSERT INTO profiles (user, stickers) VALUES (?, ?) ON CONFLICT(user) DO UPDATE SET stickers = excluded.stickers')
+      .run(user.id, JSON.stringify(stuck));
+    return stuck;
+  }
+
+  /** A player as the others see them: their avatar, wearing what the server has counted as earned. */
+  lookOf(user: string): Avatar | undefined {
+    const avatar = this.avatarOf(user);
+    const stuck = this.stuckOf(user);
+    if (!stuck || !Object.keys(stuck).length) return avatar;
+    const stickers = wornFrom(stuck, collectionOf(this.tally(user)));
+    return stickers ? { ...avatar, stickers } : avatar;
   }
 
   /** Stores a player's avatar; null removes it. */

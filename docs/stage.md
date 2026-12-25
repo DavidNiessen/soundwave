@@ -23,6 +23,8 @@ blender -b --factory-startup -P tools/stage/players/build_players.py -- --out ap
 
 It writes one file per character and part, `<id>-<part>.figure`, some 200 KB: the mesh, its colours as a palette, and the loop as one matrix per joint and frame. The game fetches the ones it needs (`apps/web/src/render/players/figure.ts`) and draws each twice (`players.ts`): filled in two tones with dots between them, and a little larger, inside out, as the ink line. A player's own colours change the palette, so nothing is built again for them.
 
+Stickers a player wears are printed on that mesh. After building figures, run `node tools/stage/players/find_spots.mjs` (about a minute): it looks for four places on each that are flat, large and in sight, and writes them to `apps/web/src/render/players/spots.json` as a triangle, a point on it and a size. The game unrolls the surface round such a point (`wrap.ts`) and draws the triangles it finds once more with the sticker on them, on the same joints, so it bends as the cloth does.
+
 To add a character: describe them in `cast.py` or `goofy.py`, build them, add their id to `CHARACTERS` in `packages/core/src/net/protocol.ts` and a portrait to `apps/web/src/ui/players/`.
 
 The menus' pictures of the band, still and moving, are taken from the same figures by `tools/stage/players/pictures.py` (it says how). A player in a look of their own is pictured by the game itself, when needed.

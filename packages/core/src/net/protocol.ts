@@ -301,6 +301,26 @@ export const CHARACTERS = [
 export type CharacterId = (typeof CHARACTERS)[number];
 export const isCharacter = (v: unknown): v is CharacterId => (CHARACTERS as readonly unknown[]).includes(v);
 
+/** Places for stickers on a figure, at each part: what they are is the part's (ui/wearing.ts). */
+export const STICKER_SPOTS = 4;
+/** A sticker stuck on: which one, on which place, and turned by how many degrees. */
+export interface StuckOn {
+  spot: number;
+  key: string;
+  turn?: number;
+}
+/** The same with how it looks, which is whatever its player has earned by now. */
+export interface WornSticker extends StuckOn {
+  finish: 0 | 1 | 2 | 3 | 4;
+  /** The number on it. */
+  label: string;
+  /** A song's own sticker: which song. */
+  name?: string;
+  artist?: string;
+}
+export type StuckStickers = Partial<Record<Part, StuckOn[]>>;
+export type WornStickers = Partial<Record<Part, WornSticker[]>>;
+
 /**
  * A player's look on the stage (spec 4.2): who they are at whatever part they play (their part's
  * own band member when not given), and colours of their own for what that character wears (the
@@ -312,6 +332,8 @@ export interface Avatar {
   bottom?: string;
   /** The instrument's painted body. */
   finish?: string;
+  /** What they wear at each part. Others see the ones the server has counted as earned (PUT /me/stickers). */
+  stickers?: WornStickers;
 }
 export const AVATAR_COLOR = /^#[0-9a-f]{6}$/;
 
@@ -533,6 +555,23 @@ export interface ScoreSubmission {
   result: SongScore;
   /** Share it to the list of replays too, if it beats every run of the player's shared on this chart. */
   share?: boolean;
+  /** For the player's stickers: how far their clock is ahead of UTC (minutes), so a day ends at their midnight. */
+  offset?: number;
+  /** The parts the song has. */
+  parts?: Part[];
+  /** What it was played in, unless alone. A Showdown's runs go on no board. */
+  mode?: PartyMode;
+}
+
+/** The answer to it. */
+export interface ScoreTaken {
+  id: string;
+  /** The player's place on the board (0: it went on none). */
+  rank: number;
+  /** It beats the player's earlier runs there. */
+  best: boolean;
+  /** The server counts it for the player's stickers (`GET /stickers`). */
+  counted: boolean;
 }
 
 export interface RankLine {

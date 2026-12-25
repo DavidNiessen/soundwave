@@ -6,7 +6,8 @@
  * A control can take a direction for itself: every move is first offered to the focused element as
  * a cancelable `nav-move` event (a settings row uses left and right to change its value).
  * Containers marked `data-nav-group` remember their last focused control, so crossing from a list
- * to a side panel and back returns to the same row. `data-nav-skip` keeps a control out of
+ * to a side panel and back returns to the same row; with `data-nav-enter="chosen"` the focus lands on
+ * the chosen one of a row of choices instead, where moving onto a choice picks it. `data-nav-skip` keeps a control out of
  * directional navigation (it stays reachable with Tab). The action bar is kept out that way, as a
  * legend of shortcuts, except on a screen marked `data-nav-bar` (the main menu), where its buttons
  * can be moved onto like any other, and on a screen with no controls of its own.
@@ -239,8 +240,10 @@ export function navMove(dir: Dir, fromPad = false) {
   let target = others[i];
   const group = groupOf(target);
   if (group && group !== groupOf(active)) {
+    const chosen = group.matches('[data-nav-enter="chosen"]') && others.find((el) => group.contains(el) && el.ariaChecked === 'true');
     const last = remembered.get(group);
-    if (last && last.isConnected && others.includes(last)) target = last;
+    if (chosen) target = chosen;
+    else if (last && last.isConnected && others.includes(last)) target = last;
   }
   focusEl(target);
 }

@@ -152,7 +152,10 @@ lists it if it beats what that player shares on that board, in place of the last
 ## Profiles
 
 A player's look on the stage is a character and up to three colours (`GET` and `PUT /me/profile`, body
-`{ avatar: { character, top, bottom, finish } }`, each of them optional but at least one given, `null` for none). Their party sees it at once.
+`{ avatar: { character, top, bottom, finish } }`, each of them optional but at least one given, `null` for none). Their party sees it at once. The stickers they wear are
+kept beside it (`PUT /me/stickers`, body `{ stickers: { lead: [{ spot, key, turn }] } }`, a list per part). The game
+sends no finish and no number: the server works those out from its own count each time a look is shown, and
+leaves out a sticker that count does not have.
 
 ## Showdown
 
@@ -307,10 +310,12 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `GET /me`, `DELETE /me`                             | The signed-in account; delete it and everything with it                             |
 | `GET /me/export`                                    | Everything held about the player: a zip with a README (`application/zip`)           |
 | `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { character?, top?, bottom?, finish? } \| null }`    |
+| `PUT /me/stickers`                                  | The stickers they wear: `{ stickers }`, per part (`GET /me/profile` has them too)   |
 | `GET /presence`                                     | Who is online and what they are doing                                               |
 | `POST /invites`                                     | Make an invite link: `{ uses?, hours? }`                                            |
 | `POST /party/invite`                                | What a link to your party carries: `{ party, invite }` (`invite` may be null)       |
 | `POST /scores`                                      | A finished run, judged again before it is taken; `share` lists it if it is the best |
+| `GET /stickers`                                     | What the server has counted of your songs, for your stickers                        |
 | `GET /boards/top`                                   | The week's top players                                                              |
 | `GET /boards/:songId`                               | The charts of a song that have boards                                               |
 | `GET /boards/:songId/:chartId/:part/:difficulty`    | A board (`?week=1` for this week's)                                                 |

@@ -8,23 +8,28 @@ import type { Studio } from '../render/players/studio';
  * podium): taken from the stage's figures as they are needed, one at a time, and kept. The band as
  * it comes has pictures of its own (MatchArt).
  */
-const KEPT = 40;
+const KEPT = 80;
 const WIDTH = 760;
+/** A close-up of one place on them is a small square. */
+const CLOSE_WIDTH = 192;
 const taken = new Map<string, Promise<string>>();
 const ready = new Map<string, string>();
 let queue: Promise<unknown> = Promise.resolve();
 let studio: Studio | null = null;
 let closing = 0;
 
-const keyOf = (part: Part, look: Avatar) => [part, look.character, look.top, look.bottom, look.finish].join('|');
+const keyOf = (part: Part, look: Avatar, spot?: number) =>
+  [part, spot, look.character, look.top, look.bottom, look.finish, JSON.stringify(look.stickers?.[part])].join('|');
 
-async function take(part: Part, look: Avatar): Promise<string> {
-  const { Studio, frameFor } = await import('../render/players/studio');
+async function take(part: Part, look: Avatar, spot?: number): Promise<string> {
+  const { Studio, closeFrame, frameFor } = await import('../render/players/studio');
   clearTimeout(closing);
   studio ??= new Studio();
   try {
     const sitting = await studio.seat([{ part, look }]);
-    sitting.draw(frameFor(sitting.figures[0]), 0, WIDTH);
+    const [figure] = sitting.figures;
+    if (spot === undefined) sitting.draw(frameFor(figure), 0, WIDTH);
+    else sitting.draw(closeFrame(figure, spot), 0, CLOSE_WIDTH);
     const canvas = studio.canvas;
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
     sitting.done();
@@ -39,11 +44,11 @@ async function take(part: Part, look: Avatar): Promise<string> {
   }
 }
 
-function pictureOf(part: Part, look: Avatar): Promise<string> {
-  const key = keyOf(part, look);
+function pictureOf(part: Part, look: Avatar, spot?: number): Promise<string> {
+  const key = keyOf(part, look, spot);
   let p = taken.get(key);
   if (!p) {
-    p = queue.then(() => take(part, look));
+    p = queue.then(() => take(part, look, spot));
     queue = p.catch(() => undefined);
     taken.set(key, p);
     p.then(
@@ -61,14 +66,17 @@ function pictureOf(part: Part, look: Avatar): Promise<string> {
   return p;
 }
 
-/** The picture of a player in their look: undefined until it is taken, null where it cannot be. */
-export function usePlayerPicture(part: Part, look: Avatar | null | undefined): string | null | undefined {
-  const key = look ? keyOf(part, look) : '';
+/**
+ * The picture of a player in their look, or a close-up of one of their places for a sticker:
+ * undefined until it is taken, null where it cannot be.
+ */
+export function usePlayerPicture(part: Part, look: Avatar | null | undefined, spot?: number): string | null | undefined {
+  const key = look ? keyOf(part, look, spot) : '';
   const [got, setGot] = useState<{ key: string; url: string | null } | null>(null);
   useEffect(() => {
     if (!look || ready.has(key)) return;
     let live = true;
-    pictureOf(part, look).then(
+    pictureOf(part, look, spot).then(
       (url) => live && setGot({ key, url }),
       () => live && setGot({ key, url: null }),
     );
