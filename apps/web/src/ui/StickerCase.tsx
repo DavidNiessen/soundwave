@@ -17,7 +17,7 @@ import {
 import { playSfx } from '../audio/sfx';
 import { keysOf } from '../input/bindings';
 import { getInputMode, usesFocus } from '../input/inputMode';
-import { focusEl, NAV_EVENT, type Dir } from '../input/menuNav';
+import { focusEl, NAV_EVENT, navScope, TAB_EVENT, type Dir } from '../input/menuNav';
 import { confirmInput } from '../input/pads';
 import { menuPulse } from '../input/rumble';
 import type { SongMeta } from '../storage/db';
@@ -137,6 +137,21 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
     el.addEventListener(NAV_EVENT, move);
     return () => el.removeEventListener(NAV_EVENT, move);
   }, []);
+  // The kinds are tabs: the tab keys and the shoulder buttons switch them, unless a sticker is held over them.
+  const kindRef = useRef((_d: number) => {});
+  kindRef.current = (d) => {
+    const to = KINDS[KINDS.findIndex(([k]) => k === kind) + d]?.[0];
+    if (!to || !navScope().contains(grid.current)) return;
+    playSfx('tab');
+    menuPulse(d < 0 ? 'tab-left' : 'tab-right');
+    follow.current = true;
+    show(to);
+  };
+  useEffect(() => {
+    const onTab = (e: Event) => kindRef.current((e as CustomEvent<number>).detail);
+    window.addEventListener(TAB_EVENT, onTab);
+    return () => window.removeEventListener(TAB_EVENT, onTab);
+  }, []);
   const several = pages > 1;
   useActions([
     ...actions,
@@ -148,18 +163,6 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
       bar: false,
       disabled: !s || !isEarned(s.finish),
       run: () => s && onWear(s),
-    },
-    {
-      id: 'sticker-kind',
-      label: 'Other stickers',
-      icon: ChevronRight,
-      ...keysOf('stickers.kind'),
-      bar: false,
-      run: () => {
-        playSfx('tab');
-        follow.current = true;
-        show(KINDS[(KINDS.findIndex(([k]) => k === kind) + 1) % KINDS.length][0]);
-      },
     },
     {
       id: 'sticker-prev',
@@ -193,6 +196,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
   return (
     <div className="sticker-page">
       <div className="sticker-bar">
+        <Hint {...keysOf('menus.tabPrev')} {...hints} />
         <div className="tab-row sticker-kinds" role="group" aria-label="Which stickers" data-nav-group="sticker-kinds">
           {KINDS.map(([k, label]) => (
             <button
@@ -207,7 +211,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
             </button>
           ))}
         </div>
-        <Hint {...keysOf('stickers.kind')} {...hints} />
+        <Hint {...keysOf('menus.tabNext')} {...hints} />
         <div className="sticker-counts" aria-label="Stickers earned">
           {counts.map((n, f) => (
             <FinishChip key={f} finish={f as Finish}>

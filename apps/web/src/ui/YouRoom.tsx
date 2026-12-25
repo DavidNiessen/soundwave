@@ -31,6 +31,7 @@ import { Grooves } from './MatchArt';
 import { characterOf, ROSTER } from './roster';
 import { Seg } from './Seg';
 import { Sticker } from './Sticker';
+import { usePlayerPicture } from './playerPicture';
 import { finishName, StickerCase } from './StickerCase';
 import type { Checked } from './StickerHold';
 import { Stats } from './Stats';
@@ -86,6 +87,16 @@ interface Props extends You {
   onDone?(): void;
 }
 
+/** What a label is about, up close as it is on the player now: its colour, and the sticker on it. */
+function ThingPicture({ part, avatar, spot, colour }: { part: Part; avatar: Avatar; spot?: number; colour?: string }) {
+  const url = usePlayerPicture(part, spot === undefined ? null : avatar, spot);
+  // The one before stays until the new one is taken.
+  const last = useRef(url);
+  if (url) last.current = url;
+  const src = spot === undefined ? null : (url ?? last.current);
+  return src ? <img src={src} alt="" draggable={false} /> : <i className={colour ? '' : 'own'} style={{ background: colour }} />;
+}
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function YouRoom(props: Props) {
@@ -127,7 +138,8 @@ export function YouRoom(props: Props) {
     const el = room.current?.querySelector<HTMLElement>(selector);
     if (el && usesFocus(getInputMode())) focusEl(el, false);
   };
-  const toTray = () => focusIn('.wear-tray [data-autofocus]');
+  /** To the stickers to pick from; without any, to the top of the card. */
+  const toTray = () => focusIn(mine.length ? '.wear-tray [data-autofocus]' : '.you-card [data-autofocus]');
 
   /* Stickers ---------------------------------------------------------------------------------- */
   const save = (list: StuckOn[]) => onStuck({ ...stuck, [part]: list });
@@ -140,6 +152,8 @@ export function YouRoom(props: Props) {
     save(on.filter((x) => x !== here));
   };
   const stick = (s: StickerData, n: number) => {
+    // It is there already. Pressed twice it stays on: taking it off has a button of its own.
+    if (on.some((x) => x.spot === n && x.key === s.key)) return;
     playSfx('sticker-stick');
     if (s.finish > 0) window.setTimeout(() => playSfx('sticker-shine', { index: s.finish - 1 }), 210);
     menuPulse('star');
@@ -185,7 +199,9 @@ export function YouRoom(props: Props) {
   /* Going from one to the next ---------------------------------------------------------------- */
   const open = (id: ThingId) => {
     setOpened(id);
-    setSpot(null);
+    // Straight to the stickers for its first place: the way to put one on is open it, and press.
+    const { spots } = things.find((t) => t.id === id)!;
+    setSpot(spots.length === 1 || mine.length ? (spots[0] ?? null) : null);
     setBefore(null);
   };
   const done = () => {
@@ -407,7 +423,13 @@ export function YouRoom(props: Props) {
         {t.id === 'who' ? (
           <img src={who.face} alt="" draggable={false} />
         ) : (
-          <i className={colour ? '' : 'own'} style={{ background: colour }} />
+          <ThingPicture
+            key={part}
+            part={part}
+            avatar={avatar ?? {}}
+            spot={t.spots.find((n) => at(n)) ?? t.shows ?? t.spots[0]}
+            colour={colour}
+          />
         )}
         <span>
           <b>{name}</b>
@@ -495,7 +517,8 @@ export function YouRoom(props: Props) {
               title={name}
               className={`${c ? '' : 'own'} ${c === chosen ? 'on' : ''}`}
               style={{ background: c }}
-              data-autofocus={(listed ? c === chosen : !c) ? '' : undefined}
+              // With stickers to pick from, those are where to start.
+              data-autofocus={!(spot !== null && mine.length) && (listed ? c === chosen : !c) ? '' : undefined}
               onClick={() => wearLook({ ...look, [slot]: c })}
             />
           ))}
@@ -504,11 +527,11 @@ export function YouRoom(props: Props) {
     );
   };
 
-  const tray = (n: number) => {
+  const tray = (n: number, only: boolean) => {
     const worn = here && mine.find((s) => s.key === here.key);
     return (
       <>
-        <h3 className="look-label" aria-live="polite">
+        <h3 className={`look-label ${only ? 'you-on' : ''}`} aria-live="polite">
           {worn ? worn.name : 'Pick a sticker'}
         </h3>
         {mine.length ? (
@@ -524,8 +547,7 @@ export function YouRoom(props: Props) {
                 data-ring="none"
                 data-sfx="none"
                 data-autofocus={s.key === (worn?.key ?? mine[0].key) ? '' : undefined}
-                // Pressed again it comes off.
-                onClick={() => (here?.key === s.key ? takeOff() : stick(s, n))}
+                onClick={() => stick(s, n)}
               >
                 <Sticker sticker={s} cover={cover(s)} />
               </button>
@@ -643,13 +665,13 @@ export function YouRoom(props: Props) {
             </header>
             <div className="you-scroll">
               {thing.id === 'who' ? cast() : colours(thing.id)}
-              {thing.spots.length > 0 && (
+              {thing.spots.length > 1 && (
                 <>
                   <h3 className="look-label you-on">Stickers on it</h3>
-                  {places(thing.spots, (n) => setSpot(n === spot ? null : n))}
+                  {places(thing.spots, (n) => (n === spot ? toTray() : setSpot(n)))}
                 </>
               )}
-              {spot !== null && tray(spot)}
+              {spot !== null && tray(spot, thing.spots.length === 1)}
               {thing.spots.length > 0 && (
                 <p className="look-note" role="status">
                   {others}

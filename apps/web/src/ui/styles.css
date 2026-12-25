@@ -5512,7 +5512,7 @@ input.text {
   stroke: #0b0a0f;
   stroke-width: 36;
 }
-:is(.sticker-place.on, .sticker-more button:is(:hover, :focus-visible)) .sticker-ring {
+:is(.sticker-place.on, .sticker-more button:is(:hover, .is-focus)) .sticker-ring {
   opacity: 1;
 }
 /* One still to be earned is only an outline: that is what lights up. */
@@ -16494,14 +16494,19 @@ button.color-own {
   background: none;
   transition: transform 0.15s var(--ease);
 }
-.wear-tray > button:is(:hover, :focus-visible) {
-  transform: scale(1.08);
+.wear-tray > button.is-focus {
+  z-index: 1;
+  transform: scale(1.14);
 }
-/* The one worn here, and the one pointed at, are marked along their own outline. */
-.wear-tray > button:is(.on, :focus-visible) .sticker-ring {
+/* Marked along their own outline: the one worn here in black, the one pointed at in violet round that. */
+.wear-tray > button:is(.on, .is-focus) .sticker-ring {
   opacity: 1;
 }
-.wear-tray > button:focus-visible:not(.on) .sticker-ring > :last-child {
+.wear-tray > .is-focus .sticker-ring > :first-child {
+  stroke: #6b3ff2;
+  stroke-width: 62;
+}
+.wear-tray > .is-focus:not(.on) .sticker-ring > :last-child {
   stroke: #fff;
 }
 .wear-acts {
@@ -16722,6 +16727,10 @@ button.color-own {
 }
 .open > .you-label::after {
   display: none;
+}
+/* The tab keys belong to the open card, not to the menu's tabs. */
+:root:has(.you-room[data-modal]) .home-tabs > :is(.keycap-hint, .hint-glyph) {
+  visibility: hidden;
 }
 /* Up close they make room for what is looked at. */
 .near > .you-label {

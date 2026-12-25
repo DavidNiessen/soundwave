@@ -29,6 +29,7 @@ export type Area =
   | 'admin'
   | 'you'
   | 'wear'
+  | 'look'
   | 'settings'
   | 'stages'
   | 'song'
@@ -50,7 +51,8 @@ export const AREAS: { id: Area; label: string }[] = [
   { id: 'stickers', label: 'Your stickers' },
   { id: 'admin', label: 'Running a server' },
   { id: 'you', label: 'You tab' },
-  { id: 'wear', label: 'Changing your look' },
+  { id: 'wear', label: 'Putting stickers on' },
+  { id: 'look', label: 'Choosing your character' },
   { id: 'settings', label: 'Settings' },
   { id: 'stages', label: 'Stages' },
   { id: 'song', label: 'Playing a song' },
@@ -191,14 +193,13 @@ export const COMMANDS: Command[] = [
     { id: 'boards.week', label: 'This week, or all time', key: 'KeyW', pad: 'b3' },
     { id: 'boards.replays', label: 'Song boards, or shared replays', key: 'KeyR', pad: 'b8' },
   ]),
-  // The sticker case, and a sticker picked up out of it.
+  // The sticker case, whose kinds the menus' tab keys switch, and a sticker picked up out of it.
   ...cmd('stickers', [
-    { id: 'stickers.kind', label: 'Milestones, your songs or secrets', key: 'KeyG', pad: 'b2' },
     { id: 'stickers.prev', label: 'Previous page, or sticker', key: 'Comma', pad: 'b6' },
     { id: 'stickers.next', label: 'Next page, or sticker', key: 'Period', pad: 'b7' },
-    { id: 'stickers.flip', label: 'Turn a sticker over', key: 'KeyF', pad: 'b3' },
+    { id: 'stickers.flip', label: 'Turn a sticker over', key: 'KeyF', pad: 'b2' },
     { id: 'stickers.lights', label: 'Lights on or off', key: 'KeyL', pad: 'b8' },
-    { id: 'stickers.wear', label: 'Wear the sticker', key: 'KeyW', pad: 'b10' },
+    { id: 'stickers.wear', label: 'Wear the sticker', key: 'KeyW', pad: 'b3' },
   ]),
   // The player's own look, with nothing open yet.
   ...cmd('you', [
@@ -212,8 +213,10 @@ export const COMMANDS: Command[] = [
     { id: 'wear.right', label: 'Turn the sticker right', key: 'Period', pad: 'b7' },
     { id: 'wear.off', label: 'Take the sticker off', key: 'KeyX', pad: 'b2' },
     { id: 'wear.around', label: 'Turn the player around', key: 'KeyR', pad: 'b8' },
+  ]),
+  ...cmd('look', [
     { id: 'look.random', label: 'Surprise me (a random character and colours)', key: 'KeyG', pad: 'b3' },
-    { id: 'look.undo', label: 'Undo the surprise', key: 'KeyU', pad: 'b11' },
+    { id: 'look.undo', label: 'Undo the surprise', key: 'KeyU', pad: 'b2' },
   ]),
   // The admin page's sections, by number, as its tiles stand.
   ...cmd('admin', [
@@ -417,6 +420,7 @@ const SCREENS: ((c: Command) => boolean)[] = [
       'admin',
       'stickers',
       'wear',
+      'look',
       'settings',
       'song',
       'replay',

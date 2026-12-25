@@ -11,6 +11,7 @@ import type { Settings } from '../game/settings';
 import { bound, chordOf, mouseInput, type MouseInput } from '../input/bindings';
 import { PadGlyph } from '../input/glyphs';
 import { isTextField, useInputMode, type InputMode } from '../input/inputMode';
+import { navScope } from '../input/menuNav';
 import { backInput, confirmInput, pads, type GlyphStyle, type PadInput } from '../input/pads';
 import { useGlyphStyle } from '../input/usePads';
 import { ICON_STROKE } from './icons';
@@ -157,10 +158,14 @@ export function useHints(settings: Settings) {
   return { mode: useInputMode(), style: useGlyphStyle(settings.glyphs) };
 }
 
-/** Runs an action through its button when it has one on screen (for its sound and pressed state). */
+/**
+ * Runs an action through its button when it has one (for its sound and pressed state): in the dialog
+ * on top or in the bar. A button of the same name on the screen under a dialog is not its button.
+ */
 const trigger = (a: Action): boolean => {
   if (a.disabled) return false;
-  const btn = document.querySelector<HTMLButtonElement>(`[data-action="${a.id}"]`);
+  const name = `[data-action="${a.id}"]`;
+  const btn = navScope().querySelector<HTMLButtonElement>(name) ?? document.querySelector<HTMLButtonElement>(`.action-bar ${name}`);
   if (!btn) a.run();
   else if (btn.disabled) return false;
   else btn.click();

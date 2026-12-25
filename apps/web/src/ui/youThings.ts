@@ -14,6 +14,8 @@ export interface Thing {
   side: 'l' | 'r';
   /** The places for stickers on it (the numbers of SPOTS). */
   spots: readonly number[];
+  /** The place its label pictures while it has no sticker, if not the first (-1: the drummer's leg, see closeFrame). */
+  shows?: number;
 }
 
 /** What the places are at each part, in the order of tools/stage/players/find_spots.mjs. */
@@ -28,7 +30,7 @@ const who: Thing = { id: 'who', label: 'Character', at: 12, side: 'l', spots: []
 const strings = (label: string): readonly Thing[] => [
   who,
   { id: 'top', label: 'Top', at: 30, side: 'r', spots: [2] },
-  { id: 'finish', label, at: 50, side: 'l', spots: [0, 1] },
+  { id: 'finish', label, at: 50, side: 'l', spots: [0, 1], shows: 1 },
   { id: 'bottom', label: 'Bottom', at: 72, side: 'r', spots: [3] },
 ];
 
@@ -44,9 +46,9 @@ export const THINGS: Record<Part, readonly Thing[]> = {
   drums: [
     who,
     { id: 'top', label: 'Top', at: 34, side: 'r', spots: [3] },
-    { id: 'finish', label: 'Drums', at: 62, side: 'l', spots: [0, 1, 2] },
+    { id: 'finish', label: 'Drums', at: 62, side: 'l', spots: [0, 1, 2], shows: 1 },
     // Behind the drums there is nowhere on the legs for a sticker to show.
-    { id: 'bottom', label: 'Bottom', at: 74, side: 'r', spots: [] },
+    { id: 'bottom', label: 'Bottom', at: 74, side: 'r', spots: [], shows: -1 },
   ],
 };
 
