@@ -110,19 +110,18 @@ import { InstallAppCard, UpdateCard } from './AppUpdates';
 import { checkForUpdates, updates } from '../app/updates';
 import { PlayScreen } from './PlayScreen';
 import { ReplayScreen } from './ReplayScreen';
-import type { StuckStickers } from '@soundwave/core/net/protocol';
 import type { Play } from '@soundwave/core/game/progress';
 import { collectionOf, mergeTallies, newlyEarned, tallyOf, wornFrom, type Sticker, type Tally } from '@soundwave/core/game/stickers';
 import { addPlays, listPlays, newPlayId } from '../storage/plays';
-import { ProgressScreen } from './ProgressScreen';
 import { StickerInks } from './Sticker';
 import { StickerDrop, type Earned } from './StickerDrop';
 import { StickerHold } from './StickerHold';
 import { keptTally, keepTally } from '../storage/serverTally';
-import { dressed, keepStuck, keptStuck, setMyWorn } from '../storage/worn';
+import { dressed, keptLook, keptStuck } from '../storage/worn';
 import { drawStickersWith } from '../render/players/stickers';
 import { drawSticker } from './stickerPicture';
-import { WearScreen } from './WearScreen';
+import { useOwn } from './useOwn';
+import { YouOver, type You } from './YouRoom';
 import { runDetail, type RunDetail } from '../game/runDetail';
 import { ResultsScreen, SummaryScreen, type SetResult } from './ResultsScreen';
 import { SettingsScreen } from './SettingsScreen';
@@ -221,7 +220,6 @@ type View =
   /** The server's leaderboards and shared replays; `from`: where Back returns to (Play together, unless opened from the main menu). */
   | { name: 'boards'; from?: 'home' }
   /** The player's history, streaks and milestones. */
-  | { name: 'progress' }
   /** The server's admin page, for its owner and moderators. */
   | { name: 'admin' }
   | { name: 'settings'; back: View }
@@ -258,7 +256,6 @@ const DEPTH: Record<View['name'], number> = {
   lobby: 2,
   party: 2,
   boards: 3,
-  progress: 1,
   admin: 3,
   editor: 2,
   play: 3,
@@ -627,33 +624,13 @@ export function App() {
   );
   const stickerRefs = useRef({ serverTally, tellServer });
   stickerRefs.current = { serverTally, tellServer };
-  /* What they wear: kept on this device and, signed in, by the server, whose word is the account's. */
-  const [stuck, setStuck] = useState<StuckStickers>(keptStuck);
-  const stuckRef = useRef(stuck);
-  stuckRef.current = stuck;
-  const theirs = onlineState.stuck;
-  useEffect(() => {
-    if (theirs) {
-      setStuck(theirs);
-      keepStuck(theirs);
-      // An account that never chose any starts with what is worn here.
-    } else if (theirs === null && Object.keys(stuckRef.current).length) online.saveStickers(stuckRef.current).catch(() => undefined);
-  }, [theirs]);
-  const sending = useRef(0);
-  const wear = (now: StuckStickers) => {
-    setStuck(now);
-    keepStuck(now);
-    clearTimeout(sending.current);
-    // Turning one takes several presses: they are sent as one change.
-    sending.current = window.setTimeout(() => {
-      if (online.snapshot().account && online.snapshot().stuck !== undefined) online.saveStickers(stuckRef.current).catch(() => undefined);
-    }, 500);
-  };
+  /* Who they are and what they wear: kept on this device and, signed in, by the server for the account. */
+  const [look, setLook] = useOwn('look', keptLook, onlineState.avatar, accountId, (l) => online.saveAvatar(l));
+  const [stuck, setStuck] = useOwn('stickers', keptStuck, onlineState.stuck, accountId, (s) => online.saveStickers(s));
   const worn = useMemo(() => wornFrom(stuck, collection), [stuck, collection]);
-  useEffect(() => setMyWorn(worn), [worn]);
-  const myLook = useMemo(() => dressed(onlineState.avatar, worn), [onlineState.avatar, worn]);
-  /** The page for wearing them, and the sticker it was opened with. */
-  const [wearing, setWearing] = useState<{ first?: Sticker } | null>(null);
+  const myLook = useMemo(() => dressed(look, worn), [look, worn]);
+  /** The sticker about to be put on: the You tab (or the same room over another screen) asks where. */
+  const [toWear, setToWear] = useState<Sticker | null>(null);
   useEffect(() => drawStickersWith((s) => drawSticker(s, async (id) => (byIdRef.current.get(id) ?? (await getSong(id)))?.cover)), []);
   /** What the last song earned, shown over its results. */
   const [earned, setEarned] = useState<Earned[]>([]);
@@ -1702,6 +1679,18 @@ export function App() {
       .filter((m) => !m.eliminated && (m.id === me || m.have.includes(song)))
       .map((m) => (m.id === me ? { id: m.id, part, avatar: myLook ?? m.avatar, me: true } : { id: m.id, part: m.part, avatar: m.avatar }));
   };
+  /** The player for the You tab. */
+  const you: You = {
+    collection,
+    songs: byId,
+    settings,
+    part: pick.part,
+    look,
+    onLook: setLook,
+    stuck,
+    onStuck: setStuck,
+    checked,
+  };
   const menuLook = JSON.stringify(avatarsFor(pick.part));
   // The menu's band is dressed the same way.
   useEffect(() => setMenuAvatars(JSON.parse(menuLook) as Avatars), [menuLook]);
@@ -2398,16 +2387,6 @@ export function App() {
           onBack={goOnline}
         />
       );
-    } else if (view.name === 'progress') {
-      screen = (
-        <ProgressScreen
-          plays={plays}
-          songs={byId}
-          settings={settings}
-          onPlay={(id) => openSet([id], 'home')}
-          onBack={() => setView({ name: 'home' })}
-        />
-      );
     } else if (view.name === 'results') {
       const { run } = view;
       const r = run.results[run.index];
@@ -2487,14 +2466,17 @@ export function App() {
           replays={replays}
           replayActions={replayActions}
           onSettings={() => setView({ name: 'settings', back: view })}
-          stickers={{
-            collection: plays && collection,
-            songs: byId,
-            onOpen: () => void refreshTally(),
-            onPick: (list, start) => setInHand({ list, start }),
-            onWear: () => setWearing({}),
-            onRecord: () => setView({ name: 'progress' }),
-          }}
+          you={
+            plays && {
+              ...you,
+              plays,
+              hand: toWear,
+              onHand: setToWear,
+              onPick: (list, start) => setInHand({ list, start }),
+              onPlay: (id) => openSet([id], 'home'),
+            }
+          }
+          onYou={() => void refreshTally()}
           onStages={(stage) => updateSettings({ ...settings, stage })}
           onExit={canExit() ? () => setExitAsk(true) : undefined}
           update={update.state === 'available' ? update.version : undefined}
@@ -2798,27 +2780,14 @@ export function App() {
             songs={byId}
             settings={settings}
             checked={checked}
-            onWear={(first) => {
+            onWear={(s) => {
               setInHand(null);
-              setWearing({ first });
+              setToWear(s);
             }}
             onClose={() => setInHand(null)}
           />
         )}
-        {wearing && (
-          <WearScreen
-            collection={collection}
-            songs={byId}
-            settings={settings}
-            part={pick.part}
-            look={onlineState.avatar}
-            stuck={stuck}
-            checked={checked}
-            first={wearing.first}
-            onChange={wear}
-            onClose={() => setWearing(null)}
-          />
-        )}
+        {toWear && view.name !== 'home' && <YouOver {...you} first={toWear} onClose={() => setToWear(null)} />}
         <StickerInks />
         {appCard === 'update' && <UpdateCard settings={settings} onClose={() => setAppCard(null)} />}
         {appCard === 'install' && <InstallAppCard settings={settings} onClose={() => setAppCard(null)} />}

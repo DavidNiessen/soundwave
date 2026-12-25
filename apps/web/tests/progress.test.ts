@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAMILIES, dayStreak, nextGoals, playsPerDay, progressOf, reachedBy, timeWords, type Play } from '@soundwave/core/game/progress';
+import { FAMILIES, dayStreak, playsPerDay, progressOf, reachedBy, timeWords, type Play } from '@soundwave/core/game/progress';
 import { playsFromLibrary } from '../src/storage/plays';
 import type { BestScore, SongMeta } from '../src/storage/db';
 import type { ReplayMeta } from '../src/storage/replays';
@@ -88,15 +88,6 @@ describe('milestones', () => {
     const p = play(1, { bestStreak: 300 });
     const names = reachedBy(progressOf([p]), p.id);
     expect(names.filter((r) => r.family === 'bestStreak').map((r) => r.goal)).toEqual(['Hit 250 notes in a row']);
-  });
-
-  it('put the closest goal first, and leave out what is done', () => {
-    const plays = Array.from({ length: 9 }, (_, i) => play(i + 1, { songId: `s${i}` }));
-    const goals = nextGoals(progressOf(plays).milestones, 3);
-    expect(goals).toHaveLength(3);
-    expect(goals[0].next.share).toBeGreaterThanOrEqual(goals[1].next.share);
-    const done = progressOf([play(1, { bestStreak: 5000 })]).milestones.find((m) => m.id === 'bestStreak')!;
-    expect(done.next).toBeUndefined();
   });
 
   it('say time as hours and minutes', () => {

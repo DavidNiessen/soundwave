@@ -332,14 +332,6 @@ export function progressOf(plays: readonly Play[], now = Date.now()): Progress {
   return { totals: t, milestones, reached: reached.reverse() };
 }
 
-/** The milestones closest to being reached, the closest first; ones not begun come last. */
-export function nextGoals(milestones: readonly Milestone[], count: number): (Milestone & { next: NonNullable<Milestone['next']> })[] {
-  return milestones
-    .filter((m): m is Milestone & { next: NonNullable<Milestone['next']> } => !!m.next)
-    .sort((a, b) => b.next.share - a.next.share)
-    .slice(0, count);
-}
-
 /** The milestones one song reached. Of one kind only the highest: ten songs finished says more than one. */
 export function reachedBy(progress: Progress, playId: string): Reached[] {
   const best = new Map<FamilyId, Reached>();

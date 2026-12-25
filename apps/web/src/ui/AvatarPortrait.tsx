@@ -1,7 +1,7 @@
 /**
  * The player's character on their own, in their look: a small 3D view of just that figure, drawn
  * on the page above the menus (not the stage behind them), playing their part on a loop. Used on
- * the Online tab, under the player's nametag.
+ * the You tab.
  *
  * The figures' materials read the venue's shared uniforms (clock, beat, light). Where the stage
  * draws on the page too (no worker), those are the stage's own: they are set for the portrait just
@@ -27,7 +27,7 @@ const TURN_S = 0.9;
 const CLOSE = 11;
 const CLOSE_MIN = 0.62;
 
-/** Looking at the places for stickers (WearScreen.tsx). */
+/** Looking at the places for stickers (YouRoom.tsx). */
 export interface Closeup {
   /** The place marked and looked at. */
   spot: number;

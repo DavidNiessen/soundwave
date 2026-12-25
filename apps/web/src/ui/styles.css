@@ -5465,150 +5465,6 @@ input.text {
 }
 
 /* ------------------------------------------------------------------------------------------- */
-/* Progress: the days in a row, the totals and what is next; the milestones; the history         */
-
-.progress-page .meter.thick {
-  height: 0.6rem;
-  border-radius: 0.3rem;
-}
-.progress-page .meter.thick > span {
-  border-radius: 0.3rem;
-  background: var(--act-hi);
-}
-.progress-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding-bottom: 0.75rem;
-  animation: fade-in 0.2s var(--ease-out);
-}
-.progress-over > section {
-  flex: 1 1 0;
-}
-.progress-over > .pane {
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.progress-streak {
-  padding: 1.4rem;
-}
-.progress-streak .figure {
-  top: auto;
-  bottom: -4%;
-  height: 58%;
-}
-.progress-days {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  font-size: 1.6rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-}
-.progress-days .num {
-  display: block;
-  font-size: clamp(5rem, 11vw, 10rem);
-  line-height: 0.84;
-  letter-spacing: -0.05em;
-}
-.progress-streak > p {
-  position: relative;
-  z-index: 1;
-  max-width: 18rem;
-  margin: 0.8rem 0 0;
-  font-weight: 600;
-}
-.progress-totals dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 1.1rem 1rem;
-  margin: 1.4rem 0 0;
-}
-.progress-totals dt {
-  color: var(--ink-2);
-  font-size: 0.94rem;
-}
-.progress-totals dd {
-  margin: 0.25rem 0 0;
-  font-size: 1.9rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.progress-weeks {
-  display: grid;
-  grid-template-rows: repeat(7, 1fr);
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 0.25rem;
-  max-width: 24rem;
-}
-.progress-weeks > i {
-  aspect-ratio: 1;
-  border-radius: 0.25rem;
-  background: rgb(255 255 255 / 0.08);
-}
-.progress-weeks > [data-n='1'] {
-  background: #4b3496;
-}
-.progress-weeks > [data-n='2'] {
-  background: var(--act-hi);
-}
-.progress-weeks > [data-n='3'] {
-  background: #cdbbff;
-}
-.progress-next ul {
-  display: grid;
-  gap: 1.15rem;
-  margin: 1.4rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.progress-next .meter {
-  margin: 0.5rem 0 0.35rem;
-  background: #e9e4f5;
-}
-.progress-goal {
-  font-size: 1.1rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.progress-left {
-  color: var(--ink-2);
-  font-size: 0.94rem;
-  font-variant-numeric: tabular-nums;
-}
-.progress-next .progress-latest {
-  gap: 0.5rem;
-  margin: 0;
-}
-.progress-latest li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  font-weight: 600;
-}
-.progress-latest time {
-  flex: none;
-  color: var(--ink-2);
-  font-weight: 400;
-}
-
-/* On a phone the three tabs share the line. */
-@media (max-width: 640px) {
-  .progress-page :is(.head-end, .tabs, .tab-row) {
-    flex: 1 1 auto;
-  }
-  .progress-page .tab {
-    flex: 1 0 auto;
-    justify-content: center;
-    padding: 0 0.6rem;
-  }
-}
 /* A sticker: its drawing, then the foil over it, cut to the same outline. The light on the foil
    follows --x and --y (0 to 1) of whatever it lies in. */
 .sticker-inks {
@@ -5731,13 +5587,6 @@ input.text {
 }
 
 /* The case */
-.sticker-page {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-height: 0;
-}
 .sticker-bar {
   display: flex;
   flex-wrap: wrap;
@@ -5751,12 +5600,6 @@ input.text {
   display: flex;
   gap: 1.1rem;
   margin-left: auto;
-}
-.sticker-room {
-  flex: 1;
-  display: flex;
-  gap: 0.75rem;
-  min-height: 0;
 }
 .sticker-lid {
   position: relative;
@@ -5833,64 +5676,9 @@ input.text {
   padding-bottom: 1.6rem;
 }
 /* (Later rules set every pane's layout, so these name the pane they are.) */
-.sticker-panel.pane {
-  flex: 0 0 clamp(17rem, 27%, 24rem);
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.sticker-large {
-  flex: 0 1 15rem;
-  display: grid;
-  place-items: center;
-  min-height: 7rem;
-  margin-bottom: 0.8rem;
-  container-type: size;
-}
-.sticker-large > .sticker {
-  width: min(100cqw, 96cqh);
-}
 .sticker-not {
   color: var(--ink-2);
   font-weight: 600;
-}
-.sticker-panel .pane-title {
-  margin: 0.5rem 0;
-  overflow-wrap: anywhere;
-}
-.sticker-panel .meter {
-  flex: none;
-  margin: 0.7rem 0 0.4rem;
-  background: #e9e4f5;
-}
-.sticker-far {
-  color: var(--ink-2);
-  font-size: 1rem;
-}
-.sticker-foot {
-  display: grid;
-  gap: 0.8rem;
-  margin-top: auto;
-  padding-top: 0.9rem;
-}
-.sticker-four {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.4rem;
-}
-.sticker-four li {
-  padding: 0.3rem;
-  border-radius: 0.6rem;
-  background: #eee9f8;
-  color: var(--ink-2);
-  font-size: 0.875rem;
-  text-align: center;
-}
-.sticker-four .at {
-  background: #d9ccff;
-  color: var(--ink);
-}
-.sticker-four .ahead .sticker {
-  opacity: 0.4;
 }
 
 /* One in the hand */
@@ -6174,11 +5962,8 @@ input.text {
     gap: 0.5rem;
   }
 }
-/* On a phone the case scrolls, and a tap picks a sticker up: the panel beside it would repeat what the hand shows. */
+/* On a phone the case scrolls. */
 @media (max-width: 760px), (max-height: 520px) {
-  .sticker-panel.pane {
-    display: none;
-  }
   .sticker-lid {
     padding: 0.9rem 0.6rem;
     overflow-y: auto;
@@ -6233,106 +6018,6 @@ input.text {
   }
   .sticker-said .btn {
     margin-top: 0.4rem;
-  }
-}
-
-.progress-history {
-  flex: 1;
-  min-height: 0;
-  margin: 0 -0.4rem;
-  padding: 0 0.4rem 0.4rem;
-  overflow-y: auto;
-}
-.progress-history h2 {
-  margin: 1.4rem 0 0.6rem;
-  font-size: 1.15rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-}
-.progress-history section:first-child h2 {
-  margin-top: 0.4rem;
-}
-.progress-history ul {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.progress-history li > button {
-  display: flex;
-  align-items: center;
-  gap: 1.1rem;
-  width: 100%;
-  min-height: var(--target);
-  padding: 0.44rem 1rem 0.44rem 0.44rem;
-  border-radius: 0.75rem;
-  background: var(--row);
-  color: var(--ink);
-  text-align: left;
-}
-.progress-history li > button[aria-disabled='true'] {
-  cursor: default;
-}
-:root[data-input='mouse'] .progress-history li > button:not([aria-disabled='true']):hover {
-  background: var(--row-hi);
-}
-.progress-history .cover {
-  flex: none;
-  width: 3.25rem;
-  height: 3.25rem;
-  border-radius: 0.5rem;
-}
-.progress-acc,
-.progress-score {
-  flex: none;
-  text-align: right;
-}
-.progress-acc {
-  width: 3.4rem;
-}
-.progress-score {
-  width: 6.5rem;
-}
-.progress-history > .btn {
-  margin-top: 1rem;
-}
-
-@media (max-width: 900px) {
-  .progress-body:has(.progress-over) {
-    overflow-y: auto;
-  }
-  .progress-over {
-    flex: none;
-    flex-direction: column;
-  }
-  .progress-over > section {
-    flex: none;
-  }
-  .progress-streak {
-    min-height: 15rem;
-  }
-  .progress-streak .figure {
-    height: 48%;
-  }
-}
-@media (max-width: 640px) {
-  .progress-history li > button {
-    flex-wrap: wrap;
-    gap: 0.3rem 0.75rem;
-  }
-  .progress-history .two {
-    flex-basis: calc(100% - 4.5rem);
-  }
-  .progress-history .tag {
-    font-size: 0.75rem;
-  }
-  .progress-score {
-    flex: 1;
-    width: auto;
   }
 }
 
@@ -16734,47 +16419,6 @@ button.color-own {
     padding: 0.6rem 0.8rem;
   }
 }
-
-/* In a low window a long song name must not push the button off the panel. */
-@media (max-height: 760px) and (min-width: 861px) {
-  .sticker-panel .pane-title {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    flex: none;
-    font-size: 1.6rem;
-  }
-}
-
-/* The Stickers tab: the case fills the page, as the lists of the other tabs do. */
-.home-body[data-tab='stickers'] {
-  justify-content: flex-start;
-}
-.home-body[data-tab='stickers'] .meter.thick {
-  height: 0.6rem;
-  border-radius: 0.3rem;
-}
-.home-body[data-tab='stickers'] .meter.thick > span {
-  border-radius: 0.3rem;
-  background: var(--act-hi);
-}
-
-/* Wearing stickers: laid out as the look is, the figure up close on the right */
-.wear-figure {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: calc(100% - var(--gutter) - 30rem);
-  /* The words stay clear of whatever part of the figure comes that way. */
-  -webkit-mask: linear-gradient(90deg, transparent 3rem, #000 9rem);
-  mask: linear-gradient(90deg, transparent 3rem, #000 9rem);
-  cursor: grab;
-  touch-action: none;
-}
-.wear-figure:active {
-  cursor: grabbing;
-}
 .wear-around {
   position: absolute;
   right: var(--gutter);
@@ -16869,70 +16513,14 @@ button.color-own {
   margin: 0;
 }
 @media (max-width: 860px) {
-  .wear-figure {
-    inset: 3.4rem 0 auto;
-    width: 100%;
-    height: 40vh;
-    -webkit-mask: none;
-    mask: none;
-  }
   .wear-around {
     top: calc(40vh + 0.4rem);
     bottom: auto;
     right: 1rem;
   }
-  .wear-page .wear-words {
-    margin-top: 38vh;
-  }
-  .wear-page .look-title {
-    display: none;
-  }
   .wear-tray {
     max-height: none;
   }
-}
-
-/* The look: the character large on the right of a bright page, who and what they wear on the left. */
-.overlay.page.look-page > .dialog {
-  isolation: isolate;
-  overflow: hidden auto;
-}
-.look-figure {
-  position: absolute;
-  z-index: -1;
-  right: -8vw;
-  top: 1vh;
-  width: 74vw;
-  height: 158vh;
-  pointer-events: none;
-}
-.look-figure .avatar-portrait {
-  width: 100%;
-  height: 100%;
-}
-.look-words {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: safe center;
-  width: min(33rem, 100%);
-  padding-bottom: 1.4rem;
-}
-.look-title {
-  margin: 0;
-  font-size: clamp(3rem, 6.4vw, 6.6rem);
-  font-weight: 700;
-  line-height: 0.84;
-  letter-spacing: -0.045em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.look-lead {
-  margin: 1rem 0 0.2rem;
-  max-width: 28rem;
-  font-size: 1.12rem;
-  font-weight: 600;
-  line-height: 1.45;
 }
 .look-label {
   display: flex;
@@ -16992,52 +16580,670 @@ button.color-own {
     0 0 0 3px #fff,
     0 0 0 6px #0b0a0f;
 }
-.look-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-.look-buttons > .btn {
-  flex: 1.5;
-  min-height: 3.4rem;
-  margin: 0;
-}
-.look-buttons > .btn:first-child {
-  flex: 1.3;
-}
 .look-note {
   min-height: 1.4rem;
   margin: 0.6rem 0 0;
   font-weight: 600;
 }
-/* On a phone the character stands at the top and what to choose is a sheet below, over the legs. */
-@media (max-width: 900px) {
-  .look-figure {
-    right: -10vw;
-    top: 5rem;
-    width: 120vw;
-    height: 78vh;
+
+/* The You tab: the player in the middle of a dark violet room, a black label at each thing to
+   change with a line to it, and the card a label opens into beside them. */
+.home-body[data-tab='you'] {
+  justify-content: flex-start;
+}
+.you-room {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-height: 0;
+  /* Not hidden: that could still be scrolled, by a focus on something on its way in. */
+  overflow: clip;
+  border-radius: 1.4rem;
+  background: radial-gradient(60% 75% at 50% 42%, #8a5cff, #4a25c4 65%, #2c1583);
+}
+.overlay.page.you-over {
+  padding: calc(0.8rem + var(--safe-t)) 0.8rem calc(0.8rem + var(--safe-b));
+}
+.you-over > .you-room {
+  height: 100%;
+}
+.you-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  opacity: 0.55;
+}
+.you-figure {
+  position: absolute;
+  z-index: -1;
+  inset: 1rem 0 5.5rem;
+}
+.near > .you-figure {
+  cursor: grab;
+  touch-action: none;
+}
+.near > .you-figure:active {
+  cursor: grabbing;
+}
+.asking > .you-figure {
+  inset-block-end: 19rem;
+}
+.card-l > .you-figure {
+  inset: 0 0 0 26rem;
+}
+.card-r > .you-figure {
+  inset: 0 26rem 0 0;
+}
+.you-title {
+  margin: 0;
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.you-label,
+.you-more > button {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 15rem;
+  min-height: 4.4rem;
+  padding: 0.6rem 0.9rem 0.6rem 0.6rem;
+  border-radius: 1rem;
+  background: #0b0a0f;
+  color: #fff;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  text-align: left;
+  transition: background 0.15s;
+}
+:root[data-input='mouse'] :is(.you-label, .you-more > button):hover {
+  background: #34275f;
+}
+:is(.you-label, .you-more > button) > span:not(.you-fan) {
+  flex: 1;
+  min-width: 0;
+}
+:is(.you-label, .you-more > button) :is(b, small) {
+  display: block;
+}
+:is(.you-label, .you-more > button) small {
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.you-label {
+  position: absolute;
+  top: var(--at);
+  transform: translateY(-50%);
+}
+.you-label.l {
+  right: calc(50% + 15rem);
+}
+.you-label.r {
+  left: calc(50% + 15rem);
+}
+/* The line from the label to what it is about. */
+.you-label::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1.5px);
+  width: 5rem;
+  height: 3px;
+  background: #fff;
+  pointer-events: none;
+}
+.you-label.l::after {
+  left: 100%;
+}
+.you-label.r::after {
+  right: 100%;
+}
+.you-label > :is(img, i) {
+  flex: none;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 0.7rem;
+  background: #b9a4ff;
+}
+.you-label > .own {
+  background: repeating-linear-gradient(45deg, #fff 0 5px, #8d86a0 5px 10px);
+}
+/* Beside an open card the labels of the other side wait at the edge. */
+.open > .you-label.l {
+  right: auto;
+  left: 1.6rem;
+}
+.open > .you-label.r {
+  left: auto;
+  right: 1.6rem;
+}
+.open > .you-label::after {
+  display: none;
+}
+/* Up close they make room for what is looked at. */
+.near > .you-label {
+  width: auto;
+  min-height: var(--target);
+  padding: 0.35rem 0.9rem 0.35rem 0.35rem;
+}
+.near > .you-label small {
+  display: none;
+}
+.near > .you-label > :is(img, i) {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+
+.you-more {
+  position: absolute;
+  left: 1.2rem;
+  bottom: 1.2rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.you-more > button {
+  width: 18.5rem;
+}
+.you-more em {
+  width: 4.4rem;
+  font-size: 3rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.you-fan {
+  display: flex;
+  flex: none;
+  width: 4.4rem;
+}
+.you-fan > .sticker {
+  flex: none;
+  width: 2.7rem;
+  margin-right: -1.85rem;
+}
+.you-part {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.you-part > .segbar {
+  flex: 1;
+}
+.you-room > .you-part {
+  position: absolute;
+  left: 50%;
+  bottom: 1.2rem;
+  width: 28rem;
+  transform: translateX(-50%);
+}
+
+/* What a label opens into, and the question where a sticker goes: pale, on the dark room. */
+.you-card,
+.you-place {
+  --ink: #0b0a0f;
+  --ink-2: #453c5c;
+  --act-text: #6b3ff2;
+  --focus: #0b0a0f;
+  position: absolute;
+  background: #e4dcff;
+  color: var(--ink);
+}
+:is(.you-card, .you-place) header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+:is(.you-card, .you-place) header > .btn {
+  margin: 0 0 0 auto;
+}
+:is(.you-card, .you-place) .btn:not(.primary) {
+  background: #1d1a25;
+  color: #fff;
+}
+:is(.you-card, .you-place) .btn:not(.primary):disabled {
+  background: rgb(11 10 15 / 0.12);
+  color: rgb(11 10 15 / 0.5);
+}
+.you-card header > .keycap-hint {
+  background: #16131d;
+  color: #fff;
+}
+.you-card {
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  width: 28rem;
+  max-height: calc(100% - 2.4rem);
+  padding: 1.2rem 0 0;
+  border-radius: 1.3rem;
+  transform: translateY(-50%);
+  animation: you-card 0.2s var(--ease-out);
+}
+.you-card.l {
+  left: 3rem;
+}
+.you-card.r {
+  right: 3rem;
+}
+.you-card::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 3.5rem;
+  height: 3px;
+  background: #fff;
+}
+.you-card.l::after {
+  left: 100%;
+}
+.you-card.r::after {
+  right: 100%;
+}
+@keyframes you-card {
+  from {
+    opacity: 0;
+    scale: 0.94;
   }
-  .look-words {
+}
+.you-card > header {
+  padding: 0 1.2rem;
+}
+.you-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 1.2rem 1.2rem;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(120 100 170 / 0.6) transparent;
+}
+.you-card .look-label {
+  margin-top: 0.9rem;
+}
+.you-card .look-cast {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.you-card .look-colours {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+}
+.you-card .look-colours > button {
+  aspect-ratio: auto;
+  height: 2.6rem;
+  border: 1px solid rgb(11 10 15 / 0.25);
+}
+.you-card .wear-spots {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.you-card .wear-tray {
+  max-height: clamp(6.5rem, calc(100vh - 39.5rem), 13rem);
+  scrollbar-width: thin;
+  scrollbar-color: rgb(120 100 170 / 0.6) transparent;
+}
+.you-card .wear-acts {
+  flex-wrap: wrap;
+}
+.you-card .wear-acts > .btn {
+  flex: 1 1 auto;
+  padding: 0 0.7rem;
+}
+.you-card .look-note {
+  min-height: 0;
+  font-size: 0.95rem;
+}
+/* The view is turned from under the figure, away from the card. */
+.you-room > .wear-around.l {
+  right: 1.6rem;
+}
+.you-room > .wear-around.r {
+  right: auto;
+  left: 1.6rem;
+}
+
+.you-place {
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  min-height: 19rem;
+  padding: 1.2rem 1.4rem;
+  border-radius: 1.4rem 1.4rem 0 0;
+  animation: you-place 0.28s var(--ease-out);
+}
+@keyframes you-place {
+  from {
+    transform: translateY(3rem);
+    opacity: 0;
+  }
+}
+.you-hand {
+  flex: none;
+  width: 12rem;
+}
+.you-asks {
+  flex: 0 1 40rem;
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.you-asks > p {
+  margin: -0.5rem 0 0;
+  font-weight: 600;
+}
+.you-place .keycap-hint {
+  background: #16131d;
+  color: #fff;
+}
+
+/* The stickers and the stats, in from the side. */
+.overlay.sheet.you-sheet .dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(42rem, 100%);
+  padding: 1.3rem 1.4rem;
+}
+.you-sheet .meter.thick {
+  height: 0.6rem;
+  border-radius: 0.3rem;
+}
+.you-sheet .meter.thick > span {
+  border-radius: 0.3rem;
+  background: var(--act-hi);
+}
+.sticker-page {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-height: 0;
+}
+.sticker-page > .sticker-lid {
+  flex: 1 0 15rem;
+}
+.sticker-page > .sticker-panel {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 1.3rem;
+  min-height: 13.5rem;
+  padding: 1rem 1.2rem;
+}
+.sticker-panel > .sticker {
+  flex: none;
+  width: 9rem;
+}
+.sticker-panel > div {
+  flex: 1;
+  min-width: 0;
+}
+.sticker-panel .pane-title {
+  margin: 0.3rem 0;
+  font-size: 1.6rem;
+  overflow-wrap: anywhere;
+}
+.sticker-panel p {
+  margin: 0;
+}
+.sticker-panel .meter {
+  display: block;
+  margin: 0.5rem 0 0.3rem;
+  background: #e9e4f5;
+}
+.sticker-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+.sticker-foot > .btn {
+  margin: 0;
+}
+
+/* On a phone a tap picks a sticker up: the panel would repeat what the hand shows. */
+@media (max-width: 760px), (max-height: 520px) {
+  .sticker-page > .sticker-panel {
+    display: none;
+  }
+  .sticker-page > .sticker-lid {
     flex: none;
-    justify-content: flex-start;
+  }
+}
+
+.you-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.you-none {
+  margin: 0;
+  font-weight: 600;
+}
+.you-days {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.4rem 0 1.4rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.you-days > b {
+  font-size: 6.4rem;
+  line-height: 0.8;
+  letter-spacing: -0.05em;
+}
+.you-days small {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+}
+.you-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.you-totals dt {
+  color: var(--ink-2);
+}
+.you-totals dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.you-weeks {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  max-width: 24rem;
+}
+.you-weeks > i {
+  aspect-ratio: 1;
+  border-radius: 0.25rem;
+  background: rgb(255 255 255 / 0.08);
+}
+.you-weeks > [data-n='1'] {
+  background: #4b3496;
+}
+.you-weeks > [data-n='2'] {
+  background: var(--act-hi);
+}
+.you-weeks > [data-n='3'] {
+  background: #cdbbff;
+}
+.you-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.you-history button {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0.44rem 1rem 0.44rem 0.44rem;
+  border-radius: 0.75rem;
+  background: var(--row);
+  color: var(--ink);
+  text-align: left;
+}
+.you-history button[aria-disabled='true'] {
+  cursor: default;
+}
+:root[data-input='mouse'] .you-history button:not([aria-disabled='true']):hover {
+  background: var(--row-hi);
+}
+.you-history .cover {
+  flex: none;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 0.5rem;
+}
+.you-history .two {
+  flex: 1;
+  min-width: 0;
+}
+.you-score {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: 0.2rem;
+}
+.you-stats > .btn {
+  margin-top: 0.8rem;
+}
+
+/* A phone: the labels beside the figure without their lines, and a card at the bottom under it. */
+@media (max-width: 900px) {
+  .you-room {
+    margin-inline: calc(var(--gutter) * -0.5);
+  }
+  .you-over > .you-room {
+    margin: 0;
+  }
+  .you-figure {
+    inset: 0 0 9.5rem;
+  }
+  .you-label {
+    gap: 0.5rem;
     width: auto;
-    margin-top: 32vh;
-    padding: 1.1rem 1rem 1.4rem;
-    border-radius: 1.1rem;
-    background: #e4dcff;
-  }
-  .look-title {
-    font-size: 2.6rem;
-  }
-  .look-lead {
-    margin-top: 0.7rem;
+    max-width: 9.5rem;
+    min-height: var(--target);
+    padding: 0.35rem 0.6rem 0.35rem 0.35rem;
     font-size: 1rem;
   }
-  .look-buttons {
-    flex-direction: column;
+  .you-label:is(.l, .open > .l) {
+    right: auto;
+    left: 0.6rem;
   }
-  .look-buttons > .btn {
-    flex: none;
+  .you-label:is(.r, .open > .r) {
+    left: auto;
+    right: 0.6rem;
+  }
+  .you-label::after,
+  :is(.you-label, .you-more > button) small {
+    display: none;
+  }
+  .you-label {
+    top: calc(var(--at) * 0.85);
+  }
+  .you-label > :is(img, i) {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+  .you-more {
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 4.6rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .you-more > button {
+    gap: 0.5rem;
+    width: auto;
+    padding: 0.5rem;
+    font-size: 1rem;
+  }
+  .you-more em {
+    width: 2.6rem;
+    font-size: 2.2rem;
+  }
+  .you-fan {
+    width: 3.4rem;
+  }
+  .you-fan > .sticker {
+    width: 2.1rem;
+    margin-right: -1.45rem;
+  }
+  .you-room > .you-part {
+    bottom: 0.6rem;
+    width: calc(100% - 1.2rem);
+  }
+  .you-room.open > .you-figure {
+    inset: 0 0 52%;
+  }
+  .open > .you-label {
+    top: calc(var(--at) * 0.52);
+  }
+  .you-card:is(.l, .r) {
+    inset: auto 0.6rem 0.6rem;
+    width: auto;
+    height: 52%;
+    max-height: none;
+    transform: none;
+  }
+  .you-card::after {
+    display: none;
+  }
+  .you-card .wear-tray {
+    max-height: none;
+  }
+  /* Under the figure, on the side without labels. */
+  .you-room > .wear-around:is(.l, .r) {
+    top: auto;
+    right: auto;
+    bottom: calc(52% + 1rem);
+    left: 0.8rem;
+  }
+  .you-room > .wear-around.r {
+    right: 0.8rem;
+    left: auto;
+  }
+  .asking > .you-figure {
+    inset-block-end: 24rem;
+  }
+  .you-hand {
+    position: absolute;
+    top: -5.2rem;
+    left: 1rem;
+    width: 7rem;
+  }
+  .you-place {
+    min-height: 0;
+    padding-top: 2.4rem;
+  }
+  .you-asks {
+    flex: 1;
+  }
+  .you-title {
+    font-size: 1.7rem;
   }
 }
 

@@ -26,18 +26,15 @@ function useAnalysisWork() {
   return { status, held, ...analysisManager.work() };
 }
 
-/** Its key and controller button; `pad` false where the screen needs that button itself. */
-const analysisKeys = (pad: boolean) => ({ ...keysOf('home.analysis'), ...(pad ? {} : { pad: undefined }) });
-
 /** The action behind the button, for a screen's own list of them: none while nothing is analyzed. */
-export function useAnalysisAction(onOpen: () => void, pad = true): Action[] {
+export function useAnalysisAction(onOpen: () => void): Action[] {
   const { running, queued } = useAnalysisWork();
   if (!running.length && !queued.length) return [];
-  return [{ id: 'analysis', label: 'Songs being analyzed', icon: AudioLines, ...analysisKeys(pad), bar: false, run: onOpen }];
+  return [{ id: 'analysis', label: 'Songs being analyzed', icon: AudioLines, ...keysOf('home.analysis'), bar: false, run: onOpen }];
 }
 
 /** Says that songs are being analyzed and how far they are; pressed, it shows each of them. */
-export function AnalysisButton({ settings, pad = true, onOpen }: { settings: Settings; pad?: boolean; onOpen(): void }) {
+export function AnalysisButton({ settings, onOpen }: { settings: Settings; onOpen(): void }) {
   const hints = useHints(settings);
   const { status, held, running, queued } = useAnalysisWork();
   const left = running.length + queued.length;
@@ -55,7 +52,7 @@ export function AnalysisButton({ settings, pad = true, onOpen }: { settings: Set
       <AudioLines strokeWidth={ICON_STROKE} aria-hidden />
       <span className="analysis-word">Analyzing</span>
       <span className="analysis-count">{text}</span>
-      <Hint {...analysisKeys(pad)} {...hints} />
+      <Hint {...keysOf('home.analysis')} {...hints} />
       <span className="meter row-meter" aria-hidden>
         <span style={{ width: pct(progress) }} />
       </span>

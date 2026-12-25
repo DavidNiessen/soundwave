@@ -411,7 +411,7 @@ Numbers that change (scores, times, counts, values) use tabular figures.
 
 A screen is a page: a column capped at 124rem, a gutter of clamp(0.9rem, 2.8vw, 3.2rem) plus the device's safe areas, a head, and a body that fills the page down to the hints and scrolls inside itself.
 
-**Heads** (`PageHead`): Back and its key, the screen's name, and at the far end what can be done from it. The main menu's head has the wordmark, the six tabs (Play, Online, Stickers, Edit, Stage, Replays) and the tab's own button beside Settings.
+**Heads** (`PageHead`): Back and its key, the screen's name, and at the far end what can be done from it. The main menu's head has the wordmark, the six tabs (Play, Online, You, Edit, Stage, Replays) and the tab's own button beside Settings.
 
 **Panes** (`.panes`, `.pane`, `.pane.light`): most screens are a few sheets side by side, 0.75rem apart.
 
@@ -427,7 +427,8 @@ A screen is a page: a column capped at 124rem, a gutter of clamp(0.9rem, 2.8vw, 
 - **Ready up** ("Who are you playing?"): the four band members as posters, each with its notes and best accuracy, the chosen one lit. Under them the difficulties, and the button that is held to start. A part the song hardly has stays in its place, says why, and cannot be chosen.
 - **Results:** a bright ground in the song's colours beside the band member who played it: title, score, stars, then the counts between two rules, and under them the timing of the presses and the song section by section, drawn in the ground's own ink with the worst section outlined. The next song and the way on are at the foot and stay in view; what is above scrolls where a window is short. After a set its cards turn over one by one.
 - **Settings:** open on a start page: the four settings changed most, as cards that work right there, over a poster for each of the six groups (Playing, Controls, Sound, Picture, Online, Library and updates), each with a line of what is in it and a chip that says how it stands. A group's page has its poster at the left with Restore defaults for that page, and its settings at the right under plain headings. What few players change is folded into one row that says how many there are.
-- **Stage** and **Your look:** the stage or the character is the picture and the controls stand beside it. The look stands on a violet poster, with the 24 characters' portraits as the first choice: changing the part walks them on with the next instrument as the last walks off, "Surprise me" turns them once around.
+- **Stage:** the stage is the picture and the controls stand beside it.
+- **You:** the player stands in the middle of a dark violet room, playing, with a black label at each thing that can be changed (who they are, top, instrument, bottom) and a line from it to the figure. A label opens where it is into a pale violet card with everything about that thing, its colour and the stickers on it, and the player steps aside for it; the labels on the other side stay, to go straight to them. Every choice is on the figure at once and there is no Save. Picking a place for a sticker brings the camera up to it. Changing the part walks them on with the next instrument as the last walks off, "Surprise me" turns them once around. On a phone the card lies at the foot, under the figure. The stickers and the stats are sheets from the side.
 - **Boards:** a leaderboard lies on its song's ground, each run a white card with its place in a square, the player's own in violet with Share on it.
 - **Exporting a video** (`ExportVideo.tsx`): a large real frame of the replay, the song as a line to cut a clip from, and what is in the video. The button that exports says how large it is and how long it takes, and fills while it is made.
 - **Nothing here yet** is a poster too (`EmptyPoster`): what will stand here, and the button that starts it.
@@ -507,7 +508,7 @@ What a player earned is a die-cut sticker: one bold shape of its own, two or thr
 
 A worn sticker is part of the figure, not a picture laid over it: it follows the surface, bends over a sleeve or a drum shell, takes the figure's two tones and its ink line, and its foil catches the light as the figure moves. The chosen one is marked along its own outline here too.
 
-The case is a tab of the main menu, before Edit. What the stickers are counted from (totals, streaks, history) is a page of its own behind it, Your record.
+The case comes in from the side of the You tab, the chosen sticker under it with what it takes next. "Wear it" asks one question, where it goes, and one press answers it. What the stickers are counted from (days in a row, totals, history) is the sheet beside it, Stats.
 
 ### Settings
 

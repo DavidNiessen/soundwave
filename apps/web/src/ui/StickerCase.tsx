@@ -1,9 +1,9 @@
 /**
  * The sticker case: every sticker there is to earn, stuck into the lid of a flight case, the ones
- * still to come as dashed outlines. The one pointed at (or focused) stands on the panel beside the
+ * still to come as dashed outlines. The one pointed at (or focused) stands on the panel under the
  * case with what its next finish takes; picking it up opens it in the hand (StickerHold.tsx).
  */
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight, Shirt } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Shirt } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import {
   allStickers,
@@ -67,12 +67,11 @@ interface Props {
   /** Actions of the page around it. */
   actions: Action[];
   onPick(list: StickerData[], index: number): void;
-  onWear(): void;
-  /** Opens what the stickers are counted from: totals, streaks and every song finished. */
-  onRecord(): void;
+  /** Puts one on: the player picks the place next. */
+  onWear(s: StickerData): void;
 }
 
-export function StickerCase({ collection, songs, hints, actions, onPick, onWear, onRecord }: Props) {
+export function StickerCase({ collection, songs, hints, actions, onPick, onWear }: Props) {
   const [kind, setKind] = useState<Kind>(left.kind);
   const list = collection[kind];
   const [index, setIndex] = useState(() =>
@@ -141,8 +140,15 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear,
   const several = pages > 1;
   useActions([
     ...actions,
-    { id: 'sticker-wear', label: 'Wear your stickers', icon: Shirt, ...keysOf('stickers.wear'), bar: false, run: onWear },
-    { id: 'sticker-record', label: 'Your record', icon: ChartNoAxesColumn, ...keysOf('stickers.record'), bar: false, run: onRecord },
+    {
+      id: 'sticker-wear',
+      label: 'Wear it',
+      icon: Shirt,
+      ...keysOf('stickers.wear'),
+      bar: false,
+      disabled: !s || !isEarned(s.finish),
+      run: () => s && onWear(s),
+    },
     {
       id: 'sticker-kind',
       label: 'Other stickers',
@@ -209,128 +215,129 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear,
             </FinishChip>
           ))}
         </div>
-        <button type="button" className="btn small" data-action="sticker-wear" data-sfx="sticker-lift" onClick={onWear}>
-          <Shirt strokeWidth={ICON_STROKE} aria-hidden />
-          Wear them
-          <Hint {...keysOf('stickers.wear')} {...hints} />
-        </button>
-        <button type="button" className="btn small" data-action="sticker-record" onClick={onRecord}>
-          <ChartNoAxesColumn strokeWidth={ICON_STROKE} aria-hidden />
-          Your record
-          <Hint {...keysOf('stickers.record')} {...hints} />
-        </button>
       </div>
-      <div className="sticker-room">
-        <div className={`sticker-lid ${kind}`} ref={lid} onPointerMove={shine}>
-          <span className="sticker-corners" aria-hidden />
-          {!s && <p className="sticker-none">Every song you add is one more sticker to earn.</p>}
-          <div className="sticker-grid" data-nav-group="stickers" ref={grid}>
-            {list.slice(page * PAGE, (page + 1) * PAGE).map((x, i) => {
-              const n = page * PAGE + i;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className={`sticker-place ${n === at ? 'on' : ''}`}
-                  style={{ '--turn': `${TURN[i]}deg` } as CSSProperties}
-                  data-ring="none"
-                  data-sfx="sticker-lift"
-                  data-autofocus={n === at ? '' : undefined}
-                  aria-label={`${x.name}, ${finishName(x.finish)}`}
-                  onFocus={() => setIndex(n)}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && setIndex(n)}
-                  onClick={() => onPick(list, n)}
-                >
-                  <Sticker sticker={x} cover={cover(x)} />
-                </button>
-              );
-            })}
-          </div>
-          {several && (
-            <div className="sticker-pages">
+      <div className={`sticker-lid ${kind}`} ref={lid} onPointerMove={shine}>
+        <span className="sticker-corners" aria-hidden />
+        {!s && <p className="sticker-none">Every song you add is one more sticker to earn.</p>}
+        <div className="sticker-grid" data-nav-group="stickers" ref={grid}>
+          {list.slice(page * PAGE, (page + 1) * PAGE).map((x, i) => {
+            const n = page * PAGE + i;
+            return (
               <button
+                key={i}
                 type="button"
-                className="btn small"
-                data-action="sticker-prev"
-                data-sfx="none"
-                data-nav-skip
-                disabled={page === 0}
-                onClick={() => turnPage(-1)}
+                className={`sticker-place ${n === at ? 'on' : ''}`}
+                style={{ '--turn': `${TURN[i]}deg` } as CSSProperties}
+                data-ring="none"
+                data-sfx="sticker-lift"
+                data-autofocus={n === at ? '' : undefined}
+                aria-label={`${x.name}, ${finishName(x.finish)}`}
+                onFocus={() => setIndex(n)}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && setIndex(n)}
+                onClick={() => onPick(list, n)}
               >
-                <ChevronLeft strokeWidth={ICON_STROKE} aria-hidden />
-                <Hint {...keysOf('stickers.prev')} {...hints} />
-                <span className="sr-only">Previous page</span>
+                <Sticker sticker={x} cover={cover(x)} />
               </button>
-              <span className="num">
-                {page + 1} of {pages}
-              </span>
-              <button
-                type="button"
-                className="btn small"
-                data-action="sticker-next"
-                data-sfx="none"
-                data-nav-skip
-                disabled={page === pages - 1}
-                onClick={() => turnPage(1)}
-              >
-                <span className="sr-only">Next page</span>
-                <Hint {...keysOf('stickers.next')} {...hints} />
-                <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
-              </button>
-            </div>
-          )}
+            );
+          })}
         </div>
-        {s && <Panel s={s} cover={cover(s)} hints={hints} onPick={() => onPick(list, at)} />}
+        {several && (
+          <div className="sticker-pages">
+            <button
+              type="button"
+              className="btn small"
+              data-action="sticker-prev"
+              data-sfx="none"
+              data-nav-skip
+              disabled={page === 0}
+              onClick={() => turnPage(-1)}
+            >
+              <ChevronLeft strokeWidth={ICON_STROKE} aria-hidden />
+              <Hint {...keysOf('stickers.prev')} {...hints} />
+              <span className="sr-only">Previous page</span>
+            </button>
+            <span className="num">
+              {page + 1} of {pages}
+            </span>
+            <button
+              type="button"
+              className="btn small"
+              data-action="sticker-next"
+              data-sfx="none"
+              data-nav-skip
+              disabled={page === pages - 1}
+              onClick={() => turnPage(1)}
+            >
+              <span className="sr-only">Next page</span>
+              <Hint {...keysOf('stickers.next')} {...hints} />
+              <ChevronRight strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
+      {s && <Panel s={s} cover={cover(s)} hints={hints} onPick={() => onPick(list, at)} onWear={() => onWear(s)} />}
     </div>
   );
 }
 
-/** The sticker pointed at, beside the case: how far it is, and what its next finish takes. */
-function Panel({ s, cover, hints, onPick }: { s: StickerData; cover?: Blob; hints: Props['hints']; onPick(): void }) {
+/** The sticker pointed at, under the case: how far it is, and what its next finish takes. */
+function Panel({
+  s,
+  cover,
+  hints,
+  onPick,
+  onWear,
+}: {
+  s: StickerData;
+  cover?: Blob;
+  hints: Props['hints'];
+  onPick(): void;
+  onWear(): void;
+}) {
   const next = s.next;
   return (
     <section className="pane light sticker-panel" aria-label={s.name}>
-      <div className="sticker-large">
-        <Sticker sticker={s} cover={cover} />
-      </div>
-      <StickerState finish={s.finish} />
-      <h2 className="pane-title">{s.name}</h2>
-      {next ? (
-        <>
+      <Sticker sticker={s} cover={cover} />
+      <div>
+        <StickerState finish={s.finish} />
+        <h2 className="pane-title">{s.name}</h2>
+        {next ? (
+          <>
+            <p>
+              {next.finish === s.finish ? 'Next: ' : `For ${lower(FINISHES[next.finish])}: `}
+              {lower(next.goal)}
+            </p>
+            <span className="meter thick" aria-hidden>
+              <span style={{ width: `${next.share * 100}%` }} />
+            </span>
+            <p className="num">{next.words}</p>
+          </>
+        ) : (
           <p>
-            {next.finish === s.finish ? 'Next: ' : `For ${lower(FINISHES[next.finish])}: `}
-            {lower(next.goal)}
+            {s.finish === GLOW
+              ? `${s.got}.`
+              : s.kind === 'secret'
+                ? 'Nobody tells you how. Keep playing, in every way there is.'
+                : 'As far as it goes. Nothing shines more than this.'}
           </p>
-          <span className="meter thick" aria-hidden>
-            <span style={{ width: `${next.share * 100}%` }} />
-          </span>
-          <p className="sticker-far num">{next.words}</p>
-        </>
-      ) : (
-        <p>
-          {s.finish === GLOW
-            ? `${s.got}.`
-            : s.kind === 'secret'
-              ? 'Nobody tells you how. Keep playing, in every way there is.'
-              : 'As far as it goes. Nothing shines more than this.'}
-        </p>
-      )}
-      <div className="sticker-foot">
-        {s.finishes.length > 0 && (
-          <ul className="sticker-four">
-            {s.finishes.map((f) => (
-              <li key={f.finish} className={f.finish === s.finish ? 'at' : f.finish > s.finish ? 'ahead' : ''}>
-                <Sticker sticker={s} finish={f.finish} label={f.label} cover={cover} />
-                {FINISHES[f.finish]}
-              </li>
-            ))}
-          </ul>
         )}
-        <button type="button" className="btn primary wide" data-sfx="sticker-lift" onClick={onPick}>
-          Pick it up
-          {usesFocus(hints.mode) && <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />}
-        </button>
+        <div className="sticker-foot">
+          <button type="button" className="btn" data-sfx="sticker-lift" onClick={onPick}>
+            Pick it up
+            {usesFocus(hints.mode) && <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            data-action="sticker-wear"
+            data-sfx="sticker-lift"
+            disabled={!isEarned(s.finish)}
+            onClick={onWear}
+          >
+            Wear it
+            <Hint {...keysOf('stickers.wear')} {...hints} />
+          </button>
+        </div>
       </div>
     </section>
   );

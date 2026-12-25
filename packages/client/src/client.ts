@@ -105,8 +105,8 @@ export interface OnlineState {
   error: string | null;
   /** An invite's code, from a link the player opened or pasted, waiting for the sign-up it lets in. */
   invite: string | null;
-  /** The signed-in player's look on the stage, once loaded (null: they have none). */
-  avatar: Avatar | null;
+  /** The player's look on the stage, as the server has it: null when they chose none, undefined while it has not said. */
+  avatar?: Avatar | null;
   /** The stickers stuck on, as the server has them: null when none were ever chosen, undefined while it has not said (or is too old to). */
   stuck?: StuckStickers | null;
   /** The player signed out: the identity waits for them to sign in again, rather than signing in by itself. */
@@ -319,7 +319,6 @@ class OnlineClient {
     party: null,
     error: null,
     invite: null,
-    avatar: null,
     signedOut: false,
   };
   private readonly listeners = new Set<() => void>();
@@ -687,7 +686,7 @@ class OnlineClient {
       status: this.state.server ? 'signed-out' : 'off',
       account: null,
       party: null,
-      avatar: null,
+      avatar: undefined,
       stuck: undefined,
       signedOut: true,
     });

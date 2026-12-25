@@ -102,6 +102,8 @@ const KEY_NAMES: Record<string, string> = {
   Delete: 'Del',
   Backspace: 'Back',
   Slash: '/',
+  Comma: ',',
+  Period: '.',
   Tab: 'Tab',
 };
 
