@@ -2372,10 +2372,7 @@ export function App() {
       screen = (
         <ProgressScreen
           plays={plays}
-          collection={collection}
           songs={byId}
-          onSticker={(list, start) => setInHand({ list, start })}
-          onWear={() => setWearing({})}
           settings={settings}
           onPlay={(id) => openSet([id], 'home')}
           onBack={() => setView({ name: 'home' })}
@@ -2458,10 +2455,13 @@ export function App() {
           replays={replays}
           replayActions={replayActions}
           onSettings={() => setView({ name: 'settings', back: view })}
-          collection={collection}
-          onProgress={() => {
-            void refreshTally();
-            setView({ name: 'progress' });
+          stickers={{
+            collection: plays && collection,
+            songs: byId,
+            onOpen: () => void refreshTally(),
+            onPick: (list, start) => setInHand({ list, start }),
+            onWear: () => setWearing({}),
+            onRecord: () => setView({ name: 'progress' }),
           }}
           onStages={(stage) => updateSettings({ ...settings, stage })}
           onExit={canExit() ? () => setExitAsk(true) : undefined}

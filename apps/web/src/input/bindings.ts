@@ -105,9 +105,9 @@ export const COMMANDS: Command[] = [
     { id: 'home.search', label: 'Search tracks or replays', key: 'Slash' },
     { id: 'home.update', label: 'Update the game', key: 'KeyU' },
     { id: 'home.install', label: 'Get the app', key: 'KeyI' },
-    // No controller button: the shoulder buttons reach the tab, and the Stage tab's New stage has this one.
+    // No controller button for these two: the shoulder buttons reach the tabs, and the Stage tab's New stage has this one.
     { id: 'home.together', label: 'Online tab', key: 'KeyT' },
-    { id: 'home.progress', label: 'Your stickers and progress', key: 'KeyP', pad: 'b7' },
+    { id: 'home.stickers', label: 'Stickers tab', key: 'KeyP' },
     { id: 'home.replayKeep', label: 'Keep a replay', key: 'KeyK', pad: 'b8' },
     { id: 'home.replayExport', label: 'Export a replay’s video', key: 'KeyV', pad: 'b11' },
   ]),
@@ -197,7 +197,8 @@ export const COMMANDS: Command[] = [
     { id: 'stickers.next', label: 'Next page, or sticker', key: 'Period', pad: 'b7' },
     { id: 'stickers.flip', label: 'Turn a sticker over', key: 'KeyF', pad: 'b3' },
     { id: 'stickers.lights', label: 'Lights on or off', key: 'KeyL', pad: 'b8' },
-    { id: 'stickers.wear', label: 'Wear your stickers', key: 'KeyW', pad: 'b9' },
+    { id: 'stickers.wear', label: 'Wear your stickers', key: 'KeyW', pad: 'b10' },
+    { id: 'stickers.record', label: 'Your record: totals, streaks and history', key: 'KeyR', pad: 'b11' },
   ]),
   // Sticking stickers on; the menus' tab keys go from place to place.
   ...cmd('wear', [
@@ -392,7 +393,7 @@ export const MODIFIER_CODES = new Set([
 /** Whether a command works in an area (its own, or one it also works in). */
 const isIn = (c: Command, area: Area) => c.area === area || !!c.also?.includes(area);
 /** The main menu's own shortcuts, which every tab keeps (the Stage tab without Settings). */
-const HOME_ALWAYS = new Set(['home.together', 'home.progress', 'home.settings', 'home.update', 'home.install']);
+const HOME_ALWAYS = new Set(['home.together', 'home.stickers', 'home.settings', 'home.update', 'home.install']);
 const always = (c: Command) => HOME_ALWAYS.has(c.id);
 /**
  * The shortcuts that answer at the same time, screen by screen: two of them on one input is a clash,
@@ -405,24 +406,10 @@ const SCREENS: ((c: Command) => boolean)[] = [
   (c) => always(c) || c.id === 'home.search' || c.id === 'home.new',
   (c) => (always(c) && c.id !== 'home.settings') || isIn(c, 'stages') || isIn(c, 'lists'),
   (c) => always(c) || c.id === 'home.search' || c.id.startsWith('home.replay') || isIn(c, 'lists'),
+  (c) => always(c) || isIn(c, 'stickers'),
   (c) => isIn(c, 'library') || isIn(c, 'lists'),
   ...(
-    [
-      'details',
-      'lobby',
-      'results',
-      'party',
-      'between',
-      'boards',
-      'stickers',
-      'admin',
-      'look',
-      'wear',
-      'settings',
-      'song',
-      'replay',
-      'editor',
-    ] as const
+    ['details', 'lobby', 'results', 'party', 'between', 'boards', 'admin', 'look', 'wear', 'settings', 'song', 'replay', 'editor'] as const
   ).map((a) => (c: Command) => isIn(c, a)),
 ];
 /** A song and the editor take no menu shortcuts. */

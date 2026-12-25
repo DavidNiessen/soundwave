@@ -3,7 +3,7 @@
  * still to come as dashed outlines. The one pointed at (or focused) stands on the panel beside the
  * case with what its next finish takes; picking it up opens it in the hand (StickerHold.tsx).
  */
-import { ChevronLeft, ChevronRight, Shirt } from 'lucide-react';
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight, Shirt } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import {
   allStickers,
@@ -68,9 +68,11 @@ interface Props {
   actions: Action[];
   onPick(list: StickerData[], index: number): void;
   onWear(): void;
+  /** Opens what the stickers are counted from: totals, streaks and every song finished. */
+  onRecord(): void;
 }
 
-export function StickerCase({ collection, songs, hints, actions, onPick, onWear }: Props) {
+export function StickerCase({ collection, songs, hints, actions, onPick, onWear, onRecord }: Props) {
   const [kind, setKind] = useState<Kind>(left.kind);
   const list = collection[kind];
   const [index, setIndex] = useState(() =>
@@ -140,6 +142,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
   useActions([
     ...actions,
     { id: 'sticker-wear', label: 'Wear your stickers', icon: Shirt, ...keysOf('stickers.wear'), bar: false, run: onWear },
+    { id: 'sticker-record', label: 'Your record', icon: ChartNoAxesColumn, ...keysOf('stickers.record'), bar: false, run: onRecord },
     {
       id: 'sticker-kind',
       label: 'Other stickers',
@@ -210,6 +213,11 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
           <Shirt strokeWidth={ICON_STROKE} aria-hidden />
           Wear them
           <Hint {...keysOf('stickers.wear')} {...hints} />
+        </button>
+        <button type="button" className="btn small" data-action="sticker-record" onClick={onRecord}>
+          <ChartNoAxesColumn strokeWidth={ICON_STROKE} aria-hidden />
+          Your record
+          <Hint {...keysOf('stickers.record')} {...hints} />
         </button>
       </div>
       <div className="sticker-room">

@@ -1,7 +1,7 @@
 /**
- * The player's progress: the stickers they earned and can still earn (StickerCase.tsx), how much
- * they have played and what comes next, and each song they finished. All of it is worked out from
- * the history (packages/core/src/game/progress.ts and stickers.ts).
+ * The player's record, opened from the Stickers tab: how much they have played and what comes next,
+ * and each song they finished. All of it is worked out from the history
+ * (packages/core/src/game/progress.ts).
  */
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +19,6 @@ import {
   type Play,
   type Progress,
 } from '@soundwave/core/game/progress';
-import type { Collection, Sticker } from '@soundwave/core/game/stickers';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
 import { TAB_EVENT } from '../input/menuNav';
@@ -32,33 +31,26 @@ import { DIFFICULTY_LABEL, PART_LABEL, Stars } from './icons';
 import { EmptyPoster, Figure, Grooves } from './MatchArt';
 import { PageHead } from './PageHead';
 import { posterTitle } from './posterTitle';
-import { StickerCase } from './StickerCase';
 import { useSlide } from './useSlide';
 
 interface Props {
   /** Every song finished, the latest first (null while it is read). */
   plays: Play[] | null;
-  collection: Collection;
   /** The songs that can be played, by id. */
   songs: ReadonlyMap<string, SongMeta>;
   settings: Settings;
   /** Sets a song from the history up to be played again. */
   onPlay(songId: string): void;
-  /** Picks up one of a row of stickers. */
-  onSticker(list: Sticker[], index: number): void;
-  /** Opens the stickers to wear. */
-  onWear(): void;
   onBack(): void;
 }
 
-type Tab = 'stickers' | 'overview' | 'history';
+type Tab = 'overview' | 'history';
 const TABS: [Tab, string][] = [
-  ['stickers', 'Stickers'],
   ['overview', 'Overview'],
   ['history', 'History'],
 ];
 /** The tab it was on last: coming back from a song started in the history opens the history. */
-let lastTab: Tab = 'stickers';
+let lastTab: Tab = 'overview';
 
 const WEEKS = 12;
 /** The history is shown this many songs at a time: thousands of rows would hold the page up. */
@@ -67,7 +59,7 @@ const PAGE = 60;
 const longDate = (d: Date) => d.toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
 const songs = (n: number) => (n === 1 ? '1 song' : `${n.toLocaleString('en-US')} songs`);
 
-export function ProgressScreen({ plays, collection, songs: library, settings, onPlay, onSticker, onWear, onBack }: Props) {
+export function ProgressScreen({ plays, songs: library, settings, onPlay, onBack }: Props) {
   const hints = useHints(settings);
   const [tab, setTab] = useState<Tab>(lastTab);
   const pick = (t: Tab) => {
@@ -79,8 +71,6 @@ export function ProgressScreen({ plays, collection, songs: library, settings, on
   const row = useSlide<HTMLDivElement>(tab);
   useEffect(() => {
     const onTab = (e: Event) => {
-      // A sticker in the hand, or being worn, has these buttons for itself.
-      if (document.querySelector('[data-modal]')) return;
       const d = (e as CustomEvent<number>).detail;
       const next = TABS[TABS.findIndex(([id]) => id === tabRef.current) + d]?.[0];
       if (!next) return;
@@ -97,17 +87,16 @@ export function ProgressScreen({ plays, collection, songs: library, settings, on
     if (on && on.id !== `progress-tab-${tab}`) document.getElementById(`progress-tab-${tab}`)?.focus({ preventScroll: true });
   }, [tab]);
   const actions: Action[] = [{ id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', bar: false, run: onBack }];
-  // The case has actions of its own beside these, and declares them all.
-  useActions(actions, { passive: tab === 'stickers' && !!plays });
+  useActions(actions);
   const progress = useMemo(() => progressOf(plays ?? []), [plays]);
 
   return (
     <div className="page progress-page">
-      <PageHead title="Progress" hints={hints} onBack={onBack}>
+      <PageHead title="Your record" hints={hints} onBack={onBack}>
         {plays && (
           <div className="tabs">
             <Hint {...keysOf('menus.tabPrev')} {...hints} />
-            <div className="tab-row slide" role="tablist" aria-label="Progress" ref={row} data-nav-group="progress-tabs">
+            <div className="tab-row slide" role="tablist" aria-label="Your record" ref={row} data-nav-group="progress-tabs">
               <span className="sel" aria-hidden />
               {TABS.map(([id, label]) => (
                 <button
@@ -129,16 +118,14 @@ export function ProgressScreen({ plays, collection, songs: library, settings, on
           </div>
         )}
       </PageHead>
-      {plays && !plays.length && tab !== 'stickers' ? (
+      {plays && !plays.length ? (
         <EmptyPoster who="lead" title="Nothing played yet">
           Finish a song, and your history and your streaks start here.
         </EmptyPoster>
       ) : (
         plays && (
           <main className="progress-body" id="progress-panel" role="tabpanel" aria-labelledby={`progress-tab-${tab}`} key={tab}>
-            {tab === 'stickers' ? (
-              <StickerCase collection={collection} songs={library} hints={hints} actions={actions} onPick={onSticker} onWear={onWear} />
-            ) : tab === 'overview' ? (
+            {tab === 'overview' ? (
               <Overview plays={plays} progress={progress} />
             ) : (
               <History plays={plays} songs={library} onPlay={onPlay} />

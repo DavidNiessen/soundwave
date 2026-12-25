@@ -409,7 +409,7 @@ Numbers that change (scores, times, counts, values) use tabular figures.
 
 A screen is a page: a column capped at 124rem, a gutter of clamp(0.9rem, 2.8vw, 3.2rem) plus the device's safe areas, a head, and a body that fills the page down to the hints and scrolls inside itself.
 
-**Heads** (`PageHead`): Back and its key, the screen's name, and at the far end what can be done from it. The main menu's head has the wordmark, the five tabs (Play, Online, Edit, Stage, Replays) and the tab's own button beside Settings.
+**Heads** (`PageHead`): Back and its key, the screen's name, and at the far end what can be done from it. The main menu's head has the wordmark, the six tabs (Play, Online, Edit, Stage, Stickers, Replays) and the tab's own button beside Settings.
 
 **Panes** (`.panes`, `.pane`, `.pane.light`): most screens are a few sheets side by side, 0.75rem apart.
 
@@ -504,7 +504,7 @@ What a player earned is a die-cut sticker: one bold shape of its own, two or thr
 
 A worn sticker is part of the figure, not a picture laid over it: it follows the surface, bends over a sleeve or a drum shell, takes the figure's two tones and its ink line, and its foil catches the light as the figure moves. The chosen one is marked along its own outline here too.
 
-The way in is a slim piece of the same case under the sets on the Play tab: the last stickers earned, askew, and at the far end the nearest one with how far it is. It is not a button in the head, which has no room for a third one.
+The case is a tab of the main menu, beside Stage. What the stickers are counted from (totals, streaks, history) is a page of its own behind it, Your record.
 
 ### Settings
 

@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import type { AnalysisStatus } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
 import { formatTime, SET_MAX, suggestSets, type PlayTab, type SuggestedSet } from '../game/setlist';
-import type { Collection } from '@soundwave/core/game/stickers';
+import type { Collection, Sticker } from '@soundwave/core/game/stickers';
 import type { SongMeta } from '../storage/db';
 import { getInputMode, useInputMode, usesFocus } from '../input/inputMode';
 import type { Settings } from '../game/settings';
@@ -34,7 +34,7 @@ import { useStageBrowser } from './StageBrowser';
 import { TrackPicker, type TrackPickerProps } from './TrackPicker';
 import { ReplaysPanel, type ReplayActions, type ReplayCommands } from './ReplaysPanel';
 import { ExportsChip } from './ExportProgress';
-import { StickerShelf } from './StickerShelf';
+import { StickerCase } from './StickerCase';
 import type { ReplayMeta } from '../storage/replays';
 import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
@@ -67,7 +67,7 @@ interface Props {
   onSet(ids: string[]): void;
   onAdd(): void;
   /** What the Online tab needs: the party, the server's boards and songs, the player's look. */
-  online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal' | 'collection' | 'songs' | 'onStickers'>;
+  online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal'>;
   /** The player is in a party: the Online tab shows a dot. */
   inParty: boolean;
   /** What the Edit tab's list of tracks needs to bring songs in and open them in the editor. */
@@ -76,10 +76,18 @@ interface Props {
   replays: ReplayMeta[];
   replayActions: ReplayActions;
   onSettings(): void;
-  /** The player's stickers, a few of which lie under the sets. */
-  collection: Collection;
-  /** Opens the sticker case, and the player's history and streaks. */
-  onProgress(): void;
+  /** The Stickers tab: the player's stickers, picking one up, wearing them, and what they come from. */
+  stickers: {
+    /** Null until the history they are counted from is read. */
+    collection: Collection | null;
+    songs: ReadonlyMap<string, SongMeta>;
+    /** The tab is opened: what the server has counted is asked for again. */
+    onOpen(): void;
+    onPick(list: Sticker[], index: number): void;
+    onWear(): void;
+    /** Opens the player's totals, streaks and history. */
+    onRecord(): void;
+  };
   /** The player's stages changed in the Stage tab. */
   onStages(next: Settings['stage']): void;
   /** Asks whether to close the game (absent where the game cannot close itself, as in a browser tab). */
@@ -92,13 +100,14 @@ interface Props {
   settings: Settings;
 }
 
-/** The main menu's tabs: playing sets, playing online, making charts, picking the stage, and watching runs again. */
-type Tab = 'play' | 'online' | 'edit' | 'stage' | 'replays';
+/** The main menu's tabs: playing sets, playing online, making charts, picking the stage, the stickers earned, and watching runs again. */
+type Tab = 'play' | 'online' | 'edit' | 'stage' | 'stickers' | 'replays';
 const TABS: [Tab, string][] = [
   ['play', 'Play'],
   ['online', 'Online'],
   ['edit', 'Edit'],
   ['stage', 'Stage'],
+  ['stickers', 'Stickers'],
   ['replays', 'Replays'],
 ];
 const tabIndex = (t: Tab) => TABS.findIndex(([id]) => id === t);
@@ -167,8 +176,7 @@ export function HomeScreen({
   replays,
   replayActions,
   onSettings,
-  collection,
-  onProgress,
+  stickers,
   onStages,
   onExit,
   update,
@@ -266,7 +274,14 @@ export function HomeScreen({
       run: () => pickTab('online'),
     },
     { id: 'settings', label: 'Settings', icon: SettingsIcon, ...keysOf('home.settings'), bar: false, run: onSettings },
-    { id: 'progress', label: 'Progress', icon: Medal, ...keysOf('home.progress'), bar: tab === 'replays', run: onProgress },
+    {
+      id: 'stickers',
+      label: 'Stickers tab',
+      icon: Medal,
+      ...keysOf('home.stickers'),
+      bar: false,
+      run: () => pickTab('stickers', () => (follow.current = true)),
+    },
     ...(update
       ? [{ id: 'update', label: `Update to ${update}`, icon: Download, ...keysOf('home.update'), bar: false, run: onUpdate }]
       : []),
@@ -301,7 +316,7 @@ export function HomeScreen({
                 run: onAdd,
               },
             ]
-          : tab === 'online'
+          : tab === 'online' || tab === 'stickers'
             ? []
             : tab === 'replays'
               ? replays.length
@@ -353,13 +368,23 @@ export function HomeScreen({
                   },
                 ]),
       ...common,
-      // The Online tab declares its actions itself (with these); this one stands aside for it.
+      // The Online and Stickers tabs declare their actions themselves (with these); this one stands aside for them.
     ],
-    { passive: tab === 'online' },
+    { passive: tab === 'online' || (tab === 'stickers' && !!stickers.collection) },
   );
 
   // Only the Stage and Online tabs show the live stage behind them.
   useStageCovered(tab !== 'stage' && tab !== 'online');
+  // The row of tabs is wider than a phone: the open one is brought into view.
+  useEffect(() => {
+    // (In braces: newer browsers return a promise from it, which React would take for a clean-up.)
+    document.getElementById(`home-tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [tab]);
+  const openStickers = useRef(stickers.onOpen);
+  openStickers.current = stickers.onOpen;
+  useEffect(() => {
+    if (tab === 'stickers') openStickers.current();
+  }, [tab]);
   const tabRow = useSlide<HTMLDivElement>(tab);
   /** A button in the head: what the open tab adds to, and what every tab has. */
   const headBtn = (id: string, label: string, command: string, run: () => void, extra = '') => (
@@ -420,6 +445,21 @@ export function HomeScreen({
       >
         {tab === 'stage' ? (
           stage.view
+        ) : tab === 'stickers' ? (
+          stickers.collection && (
+            <>
+              <h2 className="sr-only">Your stickers</h2>
+              <StickerCase
+                collection={stickers.collection}
+                songs={stickers.songs}
+                hints={{ mode, style }}
+                actions={common}
+                onPick={stickers.onPick}
+                onWear={stickers.onWear}
+                onRecord={stickers.onRecord}
+              />
+            </>
+          )
         ) : tab === 'replays' ? (
           <ReplaysPanel
             replays={replays}
@@ -431,15 +471,7 @@ export function HomeScreen({
           />
         ) : tab === 'online' ? (
           // The panel titles itself: signed out, its landing page has a title of its own.
-          <OnlinePanel
-            {...online}
-            settings={settings}
-            base={common}
-            collection={collection}
-            songs={deck}
-            onStickers={onProgress}
-            accountSignal={accountPresses}
-          />
+          <OnlinePanel {...online} settings={settings} base={common} accountSignal={accountPresses} />
         ) : tab === 'play' && empty ? (
           // Nothing to play yet: the whole screen says what to do first, or that a server may have songs.
           <section className="first-scene" aria-label={playTab === 'connecting' ? 'Getting the server’s songs' : 'Add your music'}>
@@ -536,7 +568,6 @@ export function HomeScreen({
                 );
               })}
             </div>
-            <StickerShelf collection={collection} songs={deck} hints={{ mode, style }} onOpen={onProgress} />
           </>
         ) : (
           <>
