@@ -34,6 +34,7 @@ import { ICON_STROKE } from './icons';
 import { Figure, Grooves, Hex, tintStyle, useNear, useTint } from './MatchArt';
 import { useStageCovered } from './useStageCovered';
 import { useSetlistMotion } from './useSetlistMotion';
+import { AnalysisButton, useAnalysisAction } from './AnalysisProgress';
 import { SongMenu, type SongActions } from './SongMenu';
 import { usePreviewRows } from './usePreviewRows';
 import { keysOf } from '../input/bindings';
@@ -57,6 +58,8 @@ interface Props {
   onReady(): void;
   onBack(): void;
   onAdd(): void;
+  /** Shows the songs being analyzed. */
+  onAnalysis(): void;
   /** What a song's menu can do (the same as its detail sheet). */
   actions: SongActions;
   /** Signed in to a server that takes songs: its songs the player lacks, and sharing their own. */
@@ -171,6 +174,7 @@ export function LibraryScreen({
   onReady,
   onBack,
   onAdd,
+  onAnalysis,
   actions,
   server,
   gathering,
@@ -340,6 +344,7 @@ export function LibraryScreen({
     return () => el.removeEventListener('keydown', key);
   }, []);
 
+  const analysisAction = useAnalysisAction(onAnalysis);
   const gettingThem = gathering !== null && gathering !== undefined;
   const readyLabel = gettingThem ? `Getting the songs… ${Math.round(gathering * 100)}%` : forParty ? 'Back to the party' : 'Ready up';
   const selecting = selected.size > 0;
@@ -397,6 +402,7 @@ export function LibraryScreen({
     { id: 'search', label: 'Search', icon: Search, ...keysOf('library.search'), bar: false, run: () => search.current?.focus() },
     { id: 'sort', label: 'Sort', icon: ArrowUpDown, ...keysOf('library.sort'), bar: false, run: cycleSort },
     { id: 'add', label: 'Add songs', icon: Upload, ...keysOf('library.add'), bar: false, run: onAdd },
+    ...analysisAction,
     {
       id: 'ready',
       label: readyLabel,
@@ -421,6 +427,7 @@ export function LibraryScreen({
         backLabel={selecting ? 'Clear selection' : 'Back'}
       >
         <div className="head-tools" data-nav-group="toolbar">
+          <AnalysisButton settings={settings} onOpen={onAnalysis} />
           <label className="find white" data-ring-box>
             {hints.mode === 'keyboard' || hints.mode === 'mouse' ? (
               <Hint kbd={keysOf('library.search').kbd} mode={hints.mode} style={hints.style} />

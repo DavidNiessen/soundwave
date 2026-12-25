@@ -9,11 +9,12 @@ import {
   type JoinRequest,
 } from '../app/discord';
 import { findStage, stageVenue } from '../game/stages';
+import { laneHex } from '../render/tilePalette';
 import { setActiveStage } from '../render/stage/showStage';
 import { analysisHold } from '../analysis/hold';
 import { analysisManager, canPlay } from '../analysis/manager';
 import { stemModel } from '../analysis/separation/model';
-import { analysisDevice, isHandheld, type AnalysisDevice } from '../analysis/separation/support';
+import { analysisDevice, isHandheld, mostAtOnce, type AnalysisDevice } from '../analysis/separation/support';
 import { getEngine } from '../audio/engine';
 import { ACCEPTED, isAudioFile, readSongFile } from '../audio/importSong';
 import { menuMusicStatus, setMenuMusic, setMusicVolume } from '../audio/menuMusic';
@@ -53,7 +54,7 @@ import {
   type Pick,
   type ThinParts,
 } from '../game/setlist';
-import { loadSettings, saveSettings, type DisplayMode, type Settings } from '../game/settings';
+import { laneLook, loadSettings, saveSettings, type DisplayMode, type Settings } from '../game/settings';
 import { getInputMode, installInputMode, setInputMode, usesFocus } from '../input/inputMode';
 import { EDIT_EVENT, focusStart, focusStartSettled, installMenuNav } from '../input/menuNav';
 import { followOutputDevice, muteWhileUnfocused } from '../audio/output';
@@ -100,6 +101,7 @@ import { forgetPlace } from './listPlace';
 import { LibraryScreen, type SongStatus } from './LibraryScreen';
 import { LobbyScreen } from './LobbyScreen';
 import { warmSongStage } from '../render/stage/songStage';
+import { AnalysisPage } from './AnalysisProgress';
 import { AddSongs, type Adding } from './AddSongs';
 import { bootDone, bootStep } from './boot';
 import { MenuBackground } from './MenuBackground';
@@ -121,6 +123,7 @@ import { dressed, keepStuck, keptStuck, setMyWorn } from '../storage/worn';
 import { drawStickersWith } from '../render/players/stickers';
 import { drawSticker } from './stickerPicture';
 import { WearScreen } from './WearScreen';
+import { runDetail, type RunDetail } from '../game/runDetail';
 import { ResultsScreen, SummaryScreen, type SetResult } from './ResultsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StageBackdrop } from './StageBackdrop';
@@ -441,6 +444,10 @@ export function App() {
     return () => window.removeEventListener('mousedown', press);
   }, [windowed]);
   useEffect(() => document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale)), [settings.uiScale]);
+  // The lanes' colours, wherever the page shows one (a key cap, a lane's label).
+  useEffect(() => {
+    laneHex(settings.laneColours).forEach((c, i) => document.documentElement.style.setProperty(`--lane-${i}`, c));
+  }, [settings.laneColours]);
   // Motion: the player's choice, or the system's when they left it alone.
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -523,6 +530,9 @@ export function App() {
   }, [model]);
 
   const hints = useHints(settings);
+  const atOnce = Math.min(settings.analyzeAtOnce, mostAtOnce(device));
+  // Before the songs are looked at below, so the first ones already start together.
+  useEffect(() => analysisManager.setAtOnce(atOnce), [atOnce]);
   const analysisStatus = useSyncExternalStore(analysisManager.subscribe, analysisManager.snapshot);
   const status: Record<string, SongStatus> = analysisStatus;
 
@@ -702,6 +712,8 @@ export function App() {
   /** The files added last, for the page that shows how far each one is. */
   const [adding, setAdding] = useState<Adding[]>([]);
   const [addPage, setAddPage] = useState(false);
+  /** The page of the songs being analyzed. */
+  const [analysisPage, setAnalysisPage] = useState(false);
   const addPageRef = useRef(addPage);
   addPageRef.current = addPage;
   const addingKey = useRef(0);
@@ -954,6 +966,10 @@ export function App() {
   // Files dropped anywhere on a menu are imported.
   const [dragging, setDragging] = useState(false);
   const inMenus = view.name !== 'play' && view.name !== 'replay' && view.name !== 'export';
+  // A party's song can start over the page: it is not there again afterwards.
+  useEffect(() => {
+    if (!inMenus) setAnalysisPage(false);
+  }, [inMenus]);
   // The stage of the next song is built here, while the player is still choosing: once the menus have
   // theirs and a moment has passed, so neither the entrance nor a change of settings pays for it.
   const choosing = booted && stageReady && inMenus && view.name !== 'editor' && view.name !== 'settings';
@@ -1162,6 +1178,7 @@ export function App() {
                 song: { channels: songSamples(buffer).channels.map((c) => c.slice()), sampleRate: buffer.sampleRate },
                 music: video.music && !silent,
                 trackSpeed: settings.trackSpeed,
+                lanes: laneLook(settings),
                 graphics: VIDEO_GRAPHICS,
                 uiScale: settings.uiScale,
                 backdrop: await videoBackdrop(findStage(settings.stage, settings.stage.active)),
@@ -1508,8 +1525,14 @@ export function App() {
   };
 
   const finish = async (run: Run, results: Results, inputs?: ReplayInputs) => {
+    const song = run.songs[run.index];
     const best = await keepScore(run, results, inputs);
-    setView({ name: 'results', run: withResult(run, { song: run.songs[run.index], results, best }) });
+    let detail: RunDetail | undefined;
+    if (inputs) {
+      const heard = await analysisManager.analysis(song.id).catch(() => undefined);
+      detail = runDetail(run.charts[run.index], inputs, heard?.sections);
+    }
+    setView({ name: 'results', run: withResult(run, { song, results, best, detail }) });
   };
 
   /* Playing together ------------------------------------------------------------------------ */
@@ -2225,9 +2248,11 @@ export function App() {
         }}
         onSkip={more ? () => void playAt(withResult(run, { song, results: null }), run.index + 1) : undefined}
         // A test play keeps no score: it goes back to the editor with how it went.
-        onFinish={(r, inputs) =>
-          partyRun ? finishPartySong(run, r, inputs) : run.test ? setView({ ...run.test.back, tested: r }) : void finish(run, r, inputs)
-        }
+        onFinish={(r, inputs) => {
+          if (partyRun) finishPartySong(run, r, inputs);
+          else if (run.test) setView({ ...run.test.back, tested: r });
+          else void finish(run, r, inputs);
+        }}
         avatars={avatarsFor(run.charts[run.index].part)}
         together={
           partyRun
@@ -2293,6 +2318,7 @@ export function App() {
           gathering={gathering}
           onBack={view.from === 'party' ? () => setView({ name: 'party' }) : goHome}
           onAdd={addSongs}
+          onAnalysis={() => setAnalysisPage(true)}
           actions={songActions}
           server={
             onlineState.account && (serverSharing || server.list.length > 0)
@@ -2388,6 +2414,7 @@ export function App() {
           results={r.results!}
           part={run.charts[run.index].part}
           best={r.best}
+          detail={r.detail}
           position={run.index + 1}
           total={run.songs.length}
           next={run.songs[run.index + 1]}
@@ -2442,6 +2469,7 @@ export function App() {
           }}
           inParty={!!onlineState.party}
           onAdd={addSongs}
+          onAnalysis={() => setAnalysisPage(true)}
           tracks={{
             device,
             previewing: heard,
@@ -2523,6 +2551,19 @@ export function App() {
               setAddPage(false);
               setView({ name: 'library' });
             }}
+          />
+        )}
+        {analysisPage && (
+          <AnalysisPage
+            songs={byId}
+            settings={settings}
+            atOnce={atOnce}
+            most={mostAtOnce(device)}
+            onSong={(song) => {
+              setAnalysisPage(false);
+              setSheet(song);
+            }}
+            onClose={() => setAnalysisPage(false)}
           />
         )}
         {askBackup && (

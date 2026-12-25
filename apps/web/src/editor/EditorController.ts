@@ -13,7 +13,7 @@ import { playSfx, type Sfx } from '../audio/sfx';
 import { loadSongBuffer } from '../audio/songAudio';
 import { PROFILES } from '@soundwave/analysis/chart/profiles';
 import { DIFFICULTIES, lanesFor, PARTS, type Chart, type Difficulty, type Note, type Part } from '@soundwave/core/chart/types';
-import type { Settings } from '../game/settings';
+import { laneLook, type Settings } from '../game/settings';
 import { getInputMode, isTextField, usesFocus } from '../input/inputMode';
 import { confirmInput, pads, PAUSE_INPUT, resolveStyle, type PadEvent } from '../input/pads';
 import { menuPulse, type MenuPulse } from '../input/rumble';
@@ -479,6 +479,8 @@ export class EditorController {
 
   applySettings(s: Settings) {
     this.settings = s;
+    this.view?.setLook(laneLook(s));
+    this.needsDraw = true;
     this.engine.offset = s.offsetMs / 1000;
     this.engine.volume = s.volume;
   }
@@ -555,6 +557,7 @@ export class EditorController {
   attach(els: EditorElements) {
     this.els = els;
     this.view = new EditorView(els.canvas);
+    this.view.setLook(laneLook(this.settings));
     this.view.resize(this.doc.lanes, !!this.guide);
     this.observer = new ResizeObserver(() => {
       this.view?.resize();

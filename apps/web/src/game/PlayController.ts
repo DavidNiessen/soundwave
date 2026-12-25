@@ -25,7 +25,7 @@ import { findBreaks, highwayAway, interludes, type Break } from './breaks';
 import { HudWriter, reducedMotion, type HudRefs } from './hudWriter';
 import { GamepadInput, KeyboardInput, TouchInput, type InputHandlers } from './input';
 import { MAX_MULTIPLIER, multiplierFor } from '@soundwave/core/game/scoring';
-import { highwaySpeed, type Settings } from './settings';
+import { highwaySpeed, laneLook, type Settings } from './settings';
 import { DRAIN_RULE } from '@soundwave/core/net/protocol';
 import { stageVenue } from './stages';
 import type { VenueId } from '../render/venues/catalog';
@@ -245,6 +245,7 @@ export class PlayController {
     if (import.meta.env.DEV) (window as unknown as { __play?: PlayController }).__play = this;
     this.highway = new Highway(highwayCanvas, chart);
     this.highway.speed = highwaySpeed(settings.trackSpeed);
+    this.highway.setLook(laneLook(settings));
     this.interludes = interludes(findBreaks(chart));
     this.show.meter.setAnalyser(engine.analyser);
     this.graphicsKey = JSON.stringify(resolveGraphics(settings.graphics));
@@ -511,6 +512,7 @@ export class PlayController {
     this.engine.offset = s.offsetMs / 1000;
     this.engine.volume = s.volume;
     this.highway.speed = highwaySpeed(s.trackSpeed);
+    this.highway.setLook(laneLook(s));
     this.rumble.update(this.rumbleSettings(s));
     this.light?.update(s);
     const key = JSON.stringify(resolveGraphics(s.graphics));

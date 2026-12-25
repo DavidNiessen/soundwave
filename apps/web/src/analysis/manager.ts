@@ -1,4 +1,4 @@
-import { loadSongBuffer } from '../audio/songAudio';
+import { DecodeError, loadSongBuffer } from '../audio/songAudio';
 import { generateAll } from '@soundwave/analysis/chart/generator';
 import { thinParts } from '@soundwave/analysis/chart/presence';
 import { DIFFICULTIES, PARTS, type Chart, type Difficulty, type Part } from '@soundwave/core/chart/types';
@@ -101,7 +101,12 @@ export class AnalysisManager {
   private status: Record<string, AnalysisStatus> = {};
   /** Bumped whenever a song is forgotten; results from an older generation are dropped. */
   private generation = new Map<string, number>();
-  private current: { id: string; abort: AbortController } | null = null;
+  /** The songs being analyzed, by id. `shared`: another one ran at the same time. */
+  private running = new Map<string, { abort: AbortController; shared: boolean }>();
+  /** How many songs may be analyzed at once (see setAtOnce). */
+  private atOnce = 1;
+  /** Songs that failed beside others: they are tried once more with the device to themselves. */
+  private alone = new Set<string>();
   private results = new Map<string, AnalysisResult>();
   private charts = new Map<string, Chart>();
   /** Each song's hand-edited charts, once asked for (`null`: it has none). */
@@ -109,15 +114,15 @@ export class AnalysisManager {
   /** Each analyzed song's thin parts, as its analysis has them (before the player's own charts count). */
   private thin = new Map<string, Part[]>();
   private queue: string[] = [];
-  private running = false;
+  private waitingForHold = false;
   private listeners = new Set<Listener>();
   /**
-   * The song being analyzed when the page last closed without the analysis ending: the browser
+   * The songs being analyzed when the page last closed without their analysis ending: the browser
    * most likely closed it for using too much memory (a phone's does). Until an analysis ends on
    * this device again, no song is started by itself, or the page would close every time it opens;
-   * the player can still ask for any.
+   * the player can still ask for any, and they are analyzed one at a time.
    */
-  private died: string | null;
+  private died: readonly string[];
 
   /**
    * `separator` splits the song into stems first; every analysis in the game goes through it, and a
@@ -130,7 +135,7 @@ export class AnalysisManager {
     private readonly env: ManagerEnv = defaultEnv,
   ) {
     // Read before anything runs. It stays noted until an analysis ends (see pump).
-    this.died = env.running?.read() ?? null;
+    this.died = env.running?.read() ?? [];
   }
 
   subscribe = (l: Listener) => {
@@ -139,6 +144,12 @@ export class AnalysisManager {
   };
 
   snapshot = () => this.status;
+
+  /** The songs being analyzed and those waiting, each in order. */
+  work(): { running: string[]; queued: string[] } {
+    const is = (state: AnalysisStatus['state']) => (id: string) => this.status[id]?.state === state;
+    return { running: [...this.running.keys()].filter(is('analyzing')), queued: this.queue.filter(is('queued')) };
+  }
 
   private set(id: string, s: AnalysisStatus, together = false) {
     // Progress within a step is told in whole per cent: every change redraws the menus, and the
@@ -223,7 +234,7 @@ export class AnalysisManager {
 
   private async readStatus(id: string, autoQueue: boolean) {
     if (this.status[id]?.state === 'analyzing' || this.status[id]?.state === 'queued') return;
-    if (this.died) autoQueue = false;
+    if (this.died.length) autoQueue = false;
     const gen = this.generation.get(id) ?? 0;
     const [cached, edits] = await Promise.all([this.loadCached(id), this.editsOf(id)]);
     // Removed while the storage was read: what was found belongs to a song that is gone.
@@ -242,7 +253,7 @@ export class AnalysisManager {
       return;
     }
     if (autoQueue) this.enqueue(id);
-    else if (id === this.died) this.set(id, { state: 'error', error: DIED });
+    else if (this.died.includes(id)) this.set(id, { state: 'error', error: this.died.length > 1 ? DIED_TOGETHER : DIED });
     else this.set(id, { state: 'idle' });
   }
 
@@ -292,13 +303,15 @@ export class AnalysisManager {
     if (this.queue.includes(id) || this.status[id]?.state === 'analyzing') return;
     this.queue.push(id);
     this.set(id, { state: 'queued' });
-    void this.pump();
+    this.pump();
   }
 
-  /**
-   * Drops everything known about a song (removed, or re-imported). A running analysis of it is
-   * cancelled, and anything it still produces is ignored, so no stale error or cache survives.
-   */
+  /** How many songs are analyzed at once. Fewer than now: those under way finish, and no new one starts. */
+  setAtOnce(n: number) {
+    this.atOnce = Math.max(1, Math.floor(n) || 1);
+    this.pump();
+  }
+
   /**
    * A song played without being in the library (streamed from a server, or held for a party): its
    * analysis and hand-made charts, kept in memory so its charts can be made, until `forget`.
@@ -309,6 +322,10 @@ export class AnalysisManager {
     for (const k of Array.from(this.charts.keys())) if (k.startsWith(`${id}:`)) this.charts.delete(k);
   }
 
+  /**
+   * Drops everything known about a song (removed, or re-imported). A running analysis of it is
+   * cancelled, and anything it still produces is ignored, so no stale error or cache survives.
+   */
   forget(id: string) {
     this.generation.set(id, (this.generation.get(id) ?? 0) + 1);
     this.queue = this.queue.filter((q) => q !== id);
@@ -318,65 +335,102 @@ export class AnalysisManager {
     this.thin.delete(id);
     this.thinFor.delete(id);
     for (const k of Array.from(this.charts.keys())) if (k.startsWith(`${id}:`)) this.charts.delete(k);
-    if (this.current?.id === id) this.current.abort.abort();
+    this.alone.delete(id);
+    this.running.get(id)?.abort.abort();
     const { [id]: _, ...rest } = this.status;
     this.status = rest;
     this.tell();
   }
 
-  private async pump() {
-    if (this.running) return;
-    this.running = true;
-    while (this.queue.length) {
+  /** Starts songs of the queue until as many run as may. Called whenever that could have changed. */
+  private pump() {
+    if (!this.queue.length || this.waitingForHold) return;
+    const hold = this.env.hold;
+    if (hold?.held) {
       // The next song starts once nothing holds analyzing (see hold.ts).
-      await this.env.hold?.free();
-      if (!this.queue.length) break;
-      const id = this.queue.shift()!;
-      const gen = this.generation.get(id) ?? 0;
-      const abort = new AbortController();
-      this.current = { id, abort };
-      const stale = () => (this.generation.get(id) ?? 0) !== gen;
-      // Noted while it runs: should the page close before it ends, the next one knows (see `died`).
-      this.env.running?.write(id);
-      try {
-        const { result, stems, clock } = await this.analyze(id, abort.signal);
-        if (stale()) continue;
-        this.results.set(id, result);
-        if (stems && Object.keys(stems).length) {
-          try {
-            const blobs = Object.fromEntries(Object.entries(stems).map(([k, v]) => [k, new Blob([v], { type: 'audio/wav' })]));
-            await putStems(id, blobs);
-          } catch {
-            /* stems are only for previewing */
-          }
-        }
-        try {
-          // One cached result per song: a re-analysis replaces whatever was there.
-          await deleteAnalyses(id);
-          await putAnalysis(analysisKey(id, ANALYSIS_VERSION, result.source), id, result);
-        } catch {
-          /* cache is best-effort */
-        }
-        try {
-          // The song's .soundwave file carries its analysis, so an exported song brings its charts.
-          if (!stale()) await writeAnalysisToFile(id, result);
-        } catch (e) {
-          console.warn('could not write the analysis into the song file', e);
-        }
-        clock.lap('saving');
-        console.info('[analysis]', `song analyzed: ${clock}`);
-        if (stale()) continue;
-        this.set(id, { state: 'ready' });
-      } catch (e) {
-        if (!stale()) this.set(id, { state: 'error', error: (e as Error).message });
-      } finally {
-        this.current = null;
-        // It ended (well or not) with the page still open: songs start by themselves again.
-        this.died = null;
-        this.env.running?.write(null);
-      }
+      this.waitingForHold = true;
+      void hold.free().then(() => {
+        this.waitingForHold = false;
+        this.pump();
+      });
+      return;
     }
-    this.running = false;
+    // After the page closed for its memory, one song has to get through before several run again.
+    const most = this.died.length ? 1 : this.atOnce;
+    while (this.running.size < most) {
+      // A song that is tried alone waits for the others to end, and none starts beside it.
+      if ([...this.running.keys()].some((id) => this.alone.has(id))) return;
+      // A song forgotten and added again waits until its cancelled analysis is really over.
+      const id = this.queue.find((q) => !this.running.has(q));
+      if (id === undefined || (this.alone.has(id) && this.running.size)) return;
+      this.queue = this.queue.filter((q) => q !== id);
+      const run = { abort: new AbortController(), shared: false };
+      this.running.set(id, run);
+      if (this.running.size > 1) for (const r of this.running.values()) r.shared = true;
+      this.noteRunning();
+      void this.runSong(id, run).finally(() => {
+        this.running.delete(id);
+        // It ended (well or not) with the page still open: songs start by themselves again.
+        this.died = [];
+        this.noteRunning();
+        this.pump();
+      });
+    }
+  }
+
+  /** Noted while they run: should the page close before they end, the next one knows (see `died`). */
+  private noteRunning() {
+    this.env.running?.write([...this.running.keys()]);
+  }
+
+  /** Analyzes one song and keeps the result. It never rejects: a failure ends up in the song's status. */
+  private async runSong(id: string, run: { abort: AbortController; shared: boolean }): Promise<void> {
+    const gen = this.generation.get(id) ?? 0;
+    const stale = () => (this.generation.get(id) ?? 0) !== gen;
+    try {
+      const { result, stems, clock } = await this.analyze(id, run.abort.signal);
+      if (stale()) return;
+      this.results.set(id, result);
+      if (stems && Object.keys(stems).length) {
+        try {
+          const blobs = Object.fromEntries(Object.entries(stems).map(([k, v]) => [k, new Blob([v], { type: 'audio/wav' })]));
+          await putStems(id, blobs);
+        } catch {
+          /* stems are only for previewing */
+        }
+      }
+      try {
+        // One cached result per song: a re-analysis replaces whatever was there.
+        await deleteAnalyses(id);
+        await putAnalysis(analysisKey(id, ANALYSIS_VERSION, result.source), id, result);
+      } catch {
+        /* cache is best-effort */
+      }
+      try {
+        // The song's .soundwave file carries its analysis, so an exported song brings its charts.
+        if (!stale()) await writeAnalysisToFile(id, result);
+      } catch (e) {
+        console.warn('could not write the analysis into the song file', e);
+      }
+      clock.lap('saving');
+      console.info('[analysis]', `song analyzed: ${clock}`);
+      if (stale()) return;
+      this.alone.delete(id);
+      this.set(id, { state: 'ready' });
+    } catch (e) {
+      if (stale()) return;
+      // Several songs need several times the memory. One that failed beside others may do well by
+      // itself, so it gets one more try alone; a file that cannot be read would only fail again.
+      if (run.shared && !this.alone.has(id) && !(e instanceof DecodeError)) {
+        console.warn('an analysis failed beside others; trying the song again by itself', e);
+        this.alone.add(id);
+        this.queue.unshift(id);
+        this.set(id, { state: 'queued' });
+        return;
+      }
+      this.alone.delete(id);
+      this.set(id, { state: 'error', error: (e as Error).message });
+    }
   }
 
   private async analyze(id: string, signal: AbortSignal): Promise<{ result: AnalysisResult; stems?: Assist['stems']; clock: Stopwatch }> {
@@ -488,7 +542,8 @@ export class AnalysisManager {
     if (s !== 'queued' && s !== 'analyzing') return;
     this.generation.set(id, (this.generation.get(id) ?? 0) + 1);
     this.queue = this.queue.filter((q) => q !== id);
-    if (this.current?.id === id) this.current.abort.abort();
+    this.alone.delete(id);
+    this.running.get(id)?.abort.abort();
     this.set(id, { state: 'idle' });
   }
 
@@ -532,8 +587,8 @@ export interface ManagerEnv {
   olderAnalyses(id: string): Promise<{ version: number; data: unknown }[]>;
   /** Whether this device can analyze songs at all (only not where analyzing is switched off). */
   canAnalyze(): Promise<boolean>;
-  /** Where the song being analyzed is noted, so that it outlives the page (none in tests). */
-  running?: { read(): string | null; write(id: string | null): void };
+  /** Where the songs being analyzed are noted, so that it outlives the page (none in tests). */
+  running?: { read(): string[]; write(ids: string[]): void };
   /** What analyzing waits for while a song is played or edited (see hold.ts; none in tests). */
   hold?: AnalysisHold;
 }
@@ -542,6 +597,11 @@ export interface ManagerEnv {
 export const DIED =
   'The game closed while this song was being analyzed, most likely because this device ran out of memory. ' +
   'Analyze it to try again, or analyze it on a computer and bring it over (export it, or with a library backup).';
+
+/** The same, when several were being analyzed at once. */
+export const DIED_TOGETHER =
+  'The game closed while several songs were being analyzed at once, most likely because this device ran out of memory. ' +
+  'Choose fewer songs at once under Settings → Library and updates, then analyze it again.';
 
 /** Kept out of library backups (see preferenceKeys): it says something of this device alone. */
 const RUNNING_KEY = 'soundwave.cache.analysis-running';
@@ -553,14 +613,15 @@ const defaultEnv: ManagerEnv = {
   running: {
     read() {
       try {
-        return localStorage.getItem(RUNNING_KEY);
+        // Ids are hashes, so a comma never is part of one.
+        return (localStorage.getItem(RUNNING_KEY) ?? '').split(',').filter(Boolean);
       } catch {
-        return null;
+        return [];
       }
     },
-    write(id) {
+    write(ids) {
       try {
-        if (id) localStorage.setItem(RUNNING_KEY, id);
+        if (ids.length) localStorage.setItem(RUNNING_KEY, ids.join(','));
         else localStorage.removeItem(RUNNING_KEY);
       } catch {
         /* storage unavailable: no guard */

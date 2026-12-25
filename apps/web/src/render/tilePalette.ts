@@ -28,5 +28,63 @@ export const PHRASE_KIND = 5;
 export const DRIVE_KIND = 6;
 export type TileBand = (typeof TILE_BANDS)[number];
 
+/**
+ * The sets of lane colours a player can choose from (Settings, Playing). In the standard colours a
+ * player who mixes up red and green sees some lanes as nearly one colour, and in part the same goes
+ * for blue and yellow. The other two sets were searched for with a simulation of those kinds of
+ * sight, so that every two lanes stay apart in it, from the violet deck and from the tiles of
+ * overdrive (tests/lanes.test.ts measures them).
+ */
+export const LANE_COLOURS = {
+  standard: [0x3ddc5a, 0xff3b4e, 0xffd23d, 0x3a8bff, 0xff8a1f],
+  redGreen: [0x53a0ff, 0xeba002, 0xbf6d9d, 0x82f59e, 0x967600],
+  blueYellow: [0xd63053, 0x408dea, 0xbad074, 0xf57bec, 0x857d0b],
+} as const;
+export type LaneColours = keyof typeof LANE_COLOURS;
+export const isLaneColours = (v: unknown): v is LaneColours => typeof v === 'string' && Object.hasOwn(LANE_COLOURS, v);
+
+/** How the lanes are told apart: their colours, and a shape of its own on each lane's tiles and target. */
+export interface LaneLook {
+  colours: LaneColours;
+  shapes: boolean;
+}
+export const PLAIN_LANES: LaneLook = { colours: 'standard', shapes: false };
+
+/** A lane's colour as the page writes it. */
+export const laneHex = (set: LaneColours) => LANE_COLOURS[set].map((c) => `#${c.toString(16).padStart(6, '0')}`);
+
+/** `c` turned `k` of the way to `to`, both as 0xrrggbb. */
+const mixed = (c: number, to: number, k: number) =>
+  [16, 8, 0].reduce((sum, s) => sum + (Math.round(((c >> s) & 255) * (1 - k) + ((to >> s) & 255) * k) << s), 0);
+
+/** The bands of a tile in any colour, as far from it as the standard tiles' bands are from theirs. */
+const BAND_MIX: Record<TileBand, readonly [to: number, k: number]> = {
+  edge: [0x000000, 0.45],
+  hi: [0xffffff, 0.6],
+  up: [0x000000, 0.08],
+  dip: [0x000000, 0.42],
+  mid: [0x000000, 0.36],
+  low: [0x000000, 0.58],
+  rise: [0x000000, 0.46],
+  base: [0xffffff, 0.68],
+  glare: [0xffffff, 0.76],
+  streak: [0xffffff, 0.62],
+  rodHi: [0x000000, 0.2],
+  rodLo: [0x000000, 0.5],
+  halo: [0x000000, 0.05],
+};
+const made = new Map<LaneColours, readonly (readonly number[])[]>([['standard', TILE_PALETTES]]);
+
+/** Every kind of tile in a set of lane colours, laid out as TILE_PALETTES. */
+export function tilePalettes(set: LaneColours): readonly (readonly number[])[] {
+  let p = made.get(set);
+  if (!p) {
+    p = [...LANE_COLOURS[set].map((c) => TILE_BANDS.map((b) => mixed(c, ...BAND_MIX[b]))), ...TILE_PALETTES.slice(PHRASE_KIND)];
+    made.set(set, p);
+  }
+  return p;
+}
+
 /** One colour of a kind of tile, as a number (0xrrggbb). */
-export const tileColour = (kind: number, name: TileBand) => TILE_PALETTES[kind][TILE_BANDS.indexOf(name)];
+export const tileColour = (kind: number, name: TileBand, set: LaneColours = 'standard') =>
+  tilePalettes(set)[kind][TILE_BANDS.indexOf(name)];

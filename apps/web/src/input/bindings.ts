@@ -103,6 +103,7 @@ export const COMMANDS: Command[] = [
     { id: 'home.add', label: 'Add songs', key: 'KeyA', pad: 'b3' },
     { id: 'home.new', label: 'New track', key: 'KeyN', pad: 'b3' },
     { id: 'home.search', label: 'Search tracks or replays', key: 'Slash' },
+    { id: 'home.analysis', label: 'Songs being analyzed', key: 'KeyL', pad: 'b6', also: ['library'] },
     { id: 'home.update', label: 'Update the game', key: 'KeyU' },
     { id: 'home.install', label: 'Get the app', key: 'KeyI' },
     // No controller button for these two: the shoulder buttons reach the tabs, and the Stage tab's New stage has this one.

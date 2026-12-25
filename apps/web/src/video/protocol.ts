@@ -1,5 +1,6 @@
 import type { Chart } from '@soundwave/core/chart/types';
 import type { GraphicsSettings } from '../game/graphics';
+import type { LaneLook } from '../render/tilePalette';
 import type { StageLook } from '../render/stage/look';
 import type { VenueId } from '../render/venues/catalog';
 import type { HudPlace, HudRun } from '../game/hudWriter';
@@ -19,6 +20,8 @@ export interface PaintJob {
   /** The song's samples (copies, handed over to the worker). */
   song: SongSamples;
   trackSpeed: number;
+  /** The lanes' colours and shapes, as the player has them. */
+  lanes: LaneLook;
   /** The stage's graphics. */
   graphics: GraphicsSettings;
   /** The player's size of the interface, for the HUD. */

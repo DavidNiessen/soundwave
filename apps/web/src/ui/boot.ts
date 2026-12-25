@@ -101,16 +101,9 @@ export function bootDone() {
 }
 
 /**
- * The words on the loading screen wait for the game's typeface, so they never show in a stand-in
- * one first (the animation needs no type and runs from the first frame).
+ * Fetches the menu's typeface while the loading screen is up, so the menu does not open in a stand-in
+ * one. (The loading screen's own words do not wait for it: index.html carries their type.)
  */
 export function bootFonts() {
-  const show = () => document.documentElement.classList.add('fonts');
-  const late = window.setTimeout(show, 2500);
-  void Promise.all([document.fonts.load("700 1em 'Bai Jamjuree'"), document.fonts.load("600 1em 'Bai Jamjuree'")])
-    .catch(() => undefined)
-    .then(() => {
-      clearTimeout(late);
-      show();
-    });
+  for (const weight of [600, 700]) document.fonts.load(`${weight} 1em 'Bai Jamjuree'`).catch(() => undefined);
 }

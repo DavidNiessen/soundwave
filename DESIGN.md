@@ -365,6 +365,8 @@ A song's card takes two colours from its cover (`useTint`: `--t1`, `--t2`), read
 ### Lane colours (data)
 
 - **Green, Red, Yellow, Blue, Orange** (lane-0 to lane-4): the five note lanes left to right: tiles, strike targets, the light of a played lane, the underline of a bound key, and difficulty pips (Easy green, Medium yellow, Hard orange, Expert red).
+- **Other sets** (`LANE_COLOURS` in `apps/web/src/render/tilePalette.ts`; Settings → Playing): five colours for players who mix up red and green, and five for blue and yellow, chosen to stay apart in lightness as well as hue. App sets them as `--lane-0` to `--lane-4`, so read lane colours from there and never write one out.
+- **Lane shapes** (off by default): a white shape with a dark edge in the middle of a tile and its target, one per lane left to right: dot, triangle, square, cross, diamond.
 - **Overdrive** (overdrive; its card in the HUD: overdrive-card): the deck's rails and tiles turn light blue while it lasts.
 - **Showdown Blue to Violet** (showdown-1 to showdown-3): a Showdown player's pill over the stage, one gradient that reads over any stage without taking a light role. The host's crown and the owner's role are neutral marks, not gold: they are not earned.
 
@@ -421,8 +423,9 @@ A screen is a page: a column capped at 124rem, a gutter of clamp(0.9rem, 2.8vw, 
 - **Music library:** search, sort and Add songs in the head; the songs as a grid of cards; the setlist at the right with its four slots and Ready up under them. Songs on the server the player is on stand in the same grid with a cloud.
 - **A song's page:** headed by its sleeve on the song's colours; its record slides out and turns while the preview plays. The best score of every part and difficulty, then what can be done with the song.
 - **Adding songs** (`AddSongs.tsx`): the song being listened to on a violet poster, with what the game is doing and how long it takes; each picked file is a row beside it. Nothing has to be waited for: a song that finishes after the page was closed says so in a notification.
+- **Songs being analyzed** (`AnalysisProgress.tsx`): while there are any, a button stands beside the logo on the main menu and in the library's head, with how many are under way and their progress along its foot. It opens a page with a row for every song: what the game is doing with it and how far it is, then the ones waiting. A row opens the song's page.
 - **Ready up** ("Who are you playing?"): the four band members as posters, each with its notes and best accuracy, the chosen one lit. Under them the difficulties, and the button that is held to start. A part the song hardly has stays in its place, says why, and cannot be chosen.
-- **Results:** a bright ground in the song's colours beside the band member who played it: title, score, stars, then the counts between two rules. The next song and the way on are at the foot. After a set its cards turn over one by one.
+- **Results:** a bright ground in the song's colours beside the band member who played it: title, score, stars, then the counts between two rules, and under them the timing of the presses and the song section by section, drawn in the ground's own ink with the worst section outlined. The next song and the way on are at the foot and stay in view; what is above scrolls where a window is short. After a set its cards turn over one by one.
 - **Settings:** open on a start page: the four settings changed most, as cards that work right there, over a poster for each of the six groups (Playing, Controls, Sound, Picture, Online, Library and updates), each with a line of what is in it and a chip that says how it stands. A group's page has its poster at the left with Restore defaults for that page, and its settings at the right under plain headings. What few players change is folded into one row that says how many there are.
 - **Stage** and **Your look:** the stage or the character is the picture and the controls stand beside it. The look stands on a violet poster, with the 24 characters' portraits as the first choice: changing the part walks them on with the next instrument as the last walks off, "Surprise me" turns them once around.
 - **Boards:** a leaderboard lies on its song's ground, each run a white card with its place in a square, the player's own in violet with Share on it.
@@ -566,7 +569,7 @@ The one screen where the player makes something. Its tools stand at the right, t
 
 ### Loading screen
 
-Drawn by the page itself (`index.html`, its own small stylesheet), so it is there before any script: a bright scene with a record cropped at the right, turning, the wordmark large at the lower left, a line that fills and one sentence that says what is loading. The words wait for the typeface. It stays until the library, the scores and the chart statuses are there (after 8 seconds the game opens without what has not come); the stage is not waited for. Then the word flies to its place in the menu. With calm motion the record stands still.
+Drawn by the page itself (`index.html`, its own small stylesheet), so it is there before any script: a bright scene with a record cropped at the right, turning, the wordmark large at the lower left, a line that fills and one sentence that says what is loading. The words are there from the first frame, in the game's typeface, which the page carries itself. It stays until the library, the scores and the chart statuses are there (after 8 seconds the game opens without what has not come); the stage is not waited for. Then the word flies to its place in the menu. With calm motion the record stands still.
 
 ### Motion
 

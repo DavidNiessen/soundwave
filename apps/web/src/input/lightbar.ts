@@ -9,6 +9,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { Settings } from '../game/settings';
+import { LANE_COLOURS, type LaneColours } from '../render/tilePalette';
 import { pads } from './pads';
 
 export interface Rgb {
@@ -29,6 +30,15 @@ export const LANE_LIGHT: readonly Rgb[] = [
   { r: 0, g: 70, b: 255 },
   { r: 255, g: 55, b: 0 },
 ];
+/** A lane's light in a set of colours: in the other sets, the screen's colour with most of its grey taken out. */
+export function laneLight(lane: number, set: LaneColours = 'standard'): Rgb {
+  if (set === 'standard') return LANE_LIGHT[lane % LANE_LIGHT.length];
+  const c = LANE_COLOURS[set][lane % LANE_COLOURS[set].length];
+  const rgb = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const grey = Math.min(...rgb) * 0.8;
+  const [r, g, b] = rgb.map((v) => Math.round(((v - grey) * 255) / (Math.max(...rgb) - grey)));
+  return { r, g, b };
+}
 /** Between flashes the light is off. */
 export const IDLE_LIGHT: Rgb = { r: 0, g: 0, b: 0 };
 export const GOLD_LIGHT: Rgb = { r: 255, g: 125, b: 0 };
@@ -47,6 +57,7 @@ export interface LightState {
   beatAt: number;
   fullStreak: boolean;
   overdrive: boolean;
+  colours?: LaneColours;
 }
 
 /** 1 right at `at`, falling to 0 over FLASH_MS. */
@@ -70,7 +81,7 @@ export function lightColor(s: LightState): Rgb {
     return scale(s.overdrive ? OVERDRIVE_LIGHT : GOLD_LIGHT, STEADY + (1 - STEADY) * kick);
   }
   if (!s.hit || flash <= 0) return IDLE_LIGHT;
-  return mix(IDLE_LIGHT, LANE_LIGHT[s.hit.lane % LANE_LIGHT.length], flash);
+  return mix(IDLE_LIGHT, laneLight(s.hit.lane, s.colours), flash);
 }
 
 const inDesktopApp = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -127,7 +138,7 @@ export class LightShow {
   frame(now: number, fullStreak: boolean, overdrive: boolean, beat: boolean) {
     if (beat) this.beatAt = now;
     if (!this.on) return;
-    const c = lightColor({ now, hit: this.hit, beatAt: this.beatAt, fullStreak, overdrive });
+    const c = lightColor({ now, hit: this.hit, beatAt: this.beatAt, fullStreak, overdrive, colours: this.s.laneColours });
     const same = this.sent && c.r === this.sent.r && c.g === this.sent.g && c.b === this.sent.b;
     if (same || now - this.sentAt < SEND_EVERY) return;
     this.sent = c;

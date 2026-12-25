@@ -35,6 +35,7 @@ import { TrackPicker, type TrackPickerProps } from './TrackPicker';
 import { ReplaysPanel, type ReplayActions, type ReplayCommands } from './ReplaysPanel';
 import { ExportsChip } from './ExportProgress';
 import { StickerCase } from './StickerCase';
+import { AnalysisButton, useAnalysisAction } from './AnalysisProgress';
 import type { ReplayMeta } from '../storage/replays';
 import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
@@ -66,6 +67,8 @@ interface Props {
   onLibrary(): void;
   onSet(ids: string[]): void;
   onAdd(): void;
+  /** Shows the songs being analyzed. */
+  onAnalysis(): void;
   /** What the Online tab needs: the party, the server's boards and songs, the player's look. */
   online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal'>;
   /** The player is in a party: the Online tab shows a dot. */
@@ -170,6 +173,7 @@ export function HomeScreen({
   onLibrary,
   onSet,
   onAdd,
+  onAnalysis,
   online,
   inParty,
   tracks,
@@ -262,6 +266,9 @@ export function HomeScreen({
 
   const stage = useStageBrowser({ stages: settings.stage, settings, on: tab === 'stage', onChange: onStages });
 
+  // The case turns its pages with the button the songs being analyzed have elsewhere: there they keep only their key.
+  const analysisPad = tab !== 'stickers';
+  const analysisAction = useAnalysisAction(onAnalysis, analysisPad);
   // What every tab has: T for Online, the settings, an update, the app, and the way out. The
   // Online tab declares its own actions over these (OnlinePanel), so it is handed them.
   const common: Action[] = [
@@ -282,6 +289,7 @@ export function HomeScreen({
       bar: false,
       run: () => pickTab('stickers', () => (follow.current = true)),
     },
+    ...analysisAction,
     ...(update
       ? [{ id: 'update', label: `Update to ${update}`, icon: Download, ...keysOf('home.update'), bar: false, run: onUpdate }]
       : []),
@@ -401,7 +409,10 @@ export function HomeScreen({
     >
       {tab === 'play' && empty && <SceneGround />}
       <header className="page-head home-head">
-        <h1 className="wordmark">Soundwave</h1>
+        <div className="home-lead" data-nav-group="home-lead">
+          <h1 className="wordmark">Soundwave</h1>
+          <AnalysisButton settings={settings} pad={analysisPad} onOpen={onAnalysis} />
+        </div>
         <div className="tabs home-tabs">
           <Hint {...keysOf('menus.tabPrev')} mode={mode} style={style} />
           <div className="tab-row slide" role="tablist" aria-label="Main menu" ref={tabRow} data-nav-group="home-tabs">

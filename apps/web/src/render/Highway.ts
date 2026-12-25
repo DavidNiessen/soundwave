@@ -2,9 +2,19 @@ import * as THREE from 'three';
 import type { Chart } from '@soundwave/core/chart/types';
 import type { GameEvent, GameSession } from '@soundwave/core/game/GameSession';
 import { MAX_MULTIPLIER, multiplierFor } from '@soundwave/core/game/scoring';
-import { DRIVE_KIND, PHRASE_KIND, TILE_BANDS, TILE_PALETTES, tileColour, type TileBand } from './tilePalette';
+import {
+  DRIVE_KIND,
+  LANE_COLOURS,
+  PHRASE_KIND,
+  PLAIN_LANES,
+  TILE_BANDS,
+  TILE_PALETTES,
+  tileColour,
+  type LaneColours,
+  type LaneLook,
+  type TileBand,
+} from './tilePalette';
 
-export const LANE_COLORS = [0x3ddc5a, 0xff3b4e, 0xffd23d, 0x3a8bff, 0xff8a1f];
 /** How far the highway sinks as it leaves for an interlude (world units). */
 const AWAY_DROP = 2.6;
 const OVERDRIVE_COLOR = new THREE.Color(0xeaf6ff);
@@ -318,11 +328,27 @@ float pill(vec2 p) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRad;
 }
 `;
-const band = (kind: number, name: TileBand) => {
-  const h = tileColour(kind, name);
+const band = (kind: number, name: TileBand, set: LaneColours) => {
+  const h = tileColour(kind, name, set);
   return new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
 };
 const glslFloat = (x: number) => x.toFixed(5);
+
+/**
+ * The lanes' shapes, for players who would rather not go by colour: a dot, a triangle, a square, a
+ * cross and a diamond, left to right. `p` is a point with the shape about 1 in radius round 0, y up;
+ * negative inside. White inside a dark line, a shape reads on a tile of any colour.
+ */
+const laneShapes = /* glsl */ `
+float laneShape(float lane, vec2 p) {
+  vec2 a = abs(p);
+  if (lane < 0.5) return length(p) - 0.86;
+  if (lane < 1.5) return max(a.x * 0.866 + p.y * 0.5, -p.y) - 0.52;
+  if (lane < 2.5) return max(a.x, a.y) - 0.76;
+  if (lane < 3.5) return max(min(a.x, a.y) - 0.3, max(a.x, a.y) - 0.98);
+  return (a.x + a.y) * 0.7071 - 0.76;
+}
+`;
 
 /** A tile: its full width (base plate included) and its height as painted, in highway units. */
 const TILE_W = 0.84;
@@ -363,7 +389,8 @@ float between(float x, float a, float b, float soft) {
  * Tiles are painted, not modelled: each is a card standing on the deck and leaning back, with a
  * glossy bar of coloured glass drawn on it. `aTile` is the tile's kind (a palette), how far it has
  * turned to overdrive's colours, its brightness, and 1 for the tile of a hold that must be let go
- * on time (lighter glass), else 0. `vP` is a point on the card in highway units: x across the bar,
+ * on time (lighter glass), else 0, with twice its lane's number (from 1) on top where the lanes have
+ * shapes. `vP` is a point on the card in highway units: x across the bar,
  * y up from the deck.
  */
 const tileVertex = /* glsl */ `
@@ -384,6 +411,7 @@ void main() {
 
 const tileFragment = /* glsl */ `
 ${tileCommon}
+${laneShapes}
 varying vec2 vP;
 varying vec4 vTile;
 #define W ${glslFloat(TILE_W / 2)}
@@ -442,9 +470,18 @@ void main() {
   c = mix(c, mix(band(B_BASE) * 0.8, band(B_BASE), smoothstep(0.0, H * 0.05, p.y)), foot);
 
   // The tile of a hold that must be let go on time is lighter glass, with pale edges.
-  if (vTile.w > 0.0) {
+  float shape = floor(vTile.w * 0.5 + 0.25);
+  if (vTile.w - 2.0 * shape > 0.5) {
     c = mix(c, band(B_BASE) * 0.72, 0.22);
     c = mix(c, mix(band(B_BASE), vec3(1.0), 0.2), (1.0 - smoothstep(H * 0.04, H * 0.09, depth)) * (1.0 - foot) * 0.85);
+  }
+
+  // Its lane's shape, in the middle of its face.
+  if (shape > 0.5) {
+    float s = laneShape(shape - 1.0, (p - vec2(0.0, H * 0.54)) / (H * 0.32));
+    float sa = fwidth(s);
+    c = mix(c, vec3(0.04, 0.03, 0.08), 1.0 - smoothstep(0.34 - sa, 0.34 + sa, s));
+    c = mix(c, vec3(1.0), 1.0 - smoothstep(-sa, sa, s));
   }
 
   // Outside the bar: its shadow on the deck in front of it, and a little of its light round it
@@ -572,6 +609,8 @@ void main() {
  */
 const islandFragment = /* glsl */ `
 ${neonPill}
+${laneShapes}
+uniform float uShape;
 uniform vec3 uNeon;
 uniform vec3 uCore;
 uniform vec3 uFill;
@@ -596,6 +635,14 @@ void main() {
   vec2 f = vP / vec2(uHalf.x * 0.55, uHalf.y * 0.9);
   float flare = exp(-dot(f, f) * 1.6);
   col += vec3(1.0) * flare * inside * clamp(lit * 0.62 + uFlash, 0.0, 1.0);
+  // Its lane's shape, drawn long since the deck lies almost flat to the eye.
+  if (uShape > 0.5) {
+    float s = laneShape(uShape - 1.0, vP / (uHalf.y * vec2(0.42, 0.72)));
+    float sa = fwidth(s);
+    float mark = 1.0 - smoothstep(-sa, sa, s);
+    col = mix(col, mix(vec3(0.95), vec3(0.04, 0.03, 0.08), lit), mark);
+    a = max(a, mark);
+  }
   // The ring.
   vec3 ringCol = mix(uNeon, uCore, clamp(core * 0.75 + lit * 0.3, 0.0, 1.0));
   col += ringCol * line * (1.1 + 0.4 * lit);
@@ -757,7 +804,7 @@ export class Highway {
   /** The tiles, painted on cards (see tileFragment), drawn from the far end in, so a nearer tile covers a further one. */
   private readonly gems: THREE.InstancedMesh;
   private readonly gemData = new Float32Array(MAX_GEMS * 4);
-  /** The tiles of this frame before they are sorted: z, x, scale, kind, overdrive, brightness, lighter glass. */
+  /** The tiles of this frame before they are sorted: z, x, scale, kind, overdrive, brightness, lighter glass and shape. */
   private readonly gemList = new Float32Array(MAX_GEMS * 7);
   private readonly gemOrder: number[] = [];
   /** Sustain rods (see rodFragment). */
@@ -782,7 +829,11 @@ export class Highway {
   private readonly pCol: Float32Array;
   private readonly pLife: Float32Array;
   private pNext = 0;
-  private readonly laneColors: THREE.Color[];
+  private laneColors: THREE.Color[] = [];
+  /** Every tile colour, band by band and kind by kind: the shaders of tiles, rods and necks share it. */
+  private readonly palette: THREE.Vector3[];
+  /** The tiles carry their lanes' shapes. */
+  private shapes = false;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
@@ -826,7 +877,6 @@ export class Highway {
   ) {
     this.lanes = chart.lanes;
     this.width = this.lanes * LANE_W;
-    this.laneColors = LANE_COLORS.slice(0, this.lanes).map((c) => new THREE.Color(c));
     this.flashLife = new Float32Array(this.lanes);
     this.padLight = new Float32Array(this.lanes);
 
@@ -854,7 +904,7 @@ export class Highway {
         uPulse: { value: 0 },
         uGold: { value: 0 },
         uLight: { value: [0, 0, 0, 0, 0] },
-        uLaneCol: { value: LANE_COLORS.map((c) => new THREE.Color(c)) },
+        uLaneCol: { value: LANE_COLOURS.standard.map((c) => new THREE.Color(c)) },
         uLen: { value: LENGTH + FRONT },
         uFront: { value: FRONT },
         uTime: { value: 0 },
@@ -918,10 +968,7 @@ export class Highway {
     // Strike targets: an island per lane, ringed with its colour's light and dark until the lane is
     // played. On a touchscreen the targets are the buttons, so there they are squares a finger fits on.
     for (let i = 0; i < this.lanes; i++) {
-      const kind = i;
-      const up = band(kind, 'up');
-      const base = band(kind, 'base');
-      const halo = band(kind, 'halo');
+      // (Their colours are given by `setLook`.)
       const pad = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
         new THREE.ShaderMaterial({
@@ -934,9 +981,10 @@ export class Highway {
             uExtent: { value: new THREE.Vector2() },
             uHalf: { value: new THREE.Vector2() },
             uRad: { value: 0 },
-            uNeon: { value: halo.clone().lerp(up, 0.3) },
-            uCore: { value: band(kind, 'hi').lerp(new THREE.Vector3(1, 1, 1), 0.35) },
-            uFill: { value: up.clone().lerp(base, 0.42) },
+            uNeon: { value: new THREE.Vector3() },
+            uCore: { value: new THREE.Vector3() },
+            uFill: { value: new THREE.Vector3() },
+            uShape: { value: 0 },
             uPress: { value: 0 },
             uFlash: { value: 0 },
           },
@@ -954,7 +1002,7 @@ export class Highway {
           fragmentShader: islandWallFragment,
           ...LIGHT,
           side: THREE.DoubleSide,
-          uniforms: { uNeon: { value: halo.clone().lerp(up, 0.3) }, uLevel: { value: 1 } },
+          uniforms: { uNeon: { value: new THREE.Vector3() }, uLevel: { value: 1 } },
         }),
       );
       wall.position.set(this.laneX(i), 0.004, 0);
@@ -967,7 +1015,7 @@ export class Highway {
           vertexShader: highwayVertex,
           fragmentShader: pillarFragment,
           ...LIGHT,
-          uniforms: { uColor: { value: up.clone().lerp(new THREE.Vector3(1, 1, 1), 0.6) }, uLevel: { value: 0 } },
+          uniforms: { uColor: { value: new THREE.Vector3() }, uLevel: { value: 0 } },
         }),
       );
       pillar.geometry.translate(0, PILLAR.h / 2, 0);
@@ -981,7 +1029,7 @@ export class Highway {
 
     // Tiles, and the release markers at the end of hold-and-release tails, painted on cards (one
     // unit square each: the shader sizes it and leans it back).
-    const palette = TILE_PALETTES.flatMap((_, k) => TILE_BANDS.map((b) => band(k, b)));
+    const palette = (this.palette = TILE_PALETTES.flatMap(() => TILE_BANDS.map(() => new THREE.Vector3())));
     const tileGeo = new THREE.PlaneGeometry(1, 1);
     tileGeo.setAttribute('aTile', new THREE.InstancedBufferAttribute(this.gemData, 4));
     this.gems = new THREE.InstancedMesh(
@@ -1089,8 +1137,29 @@ export class Highway {
     this.motes.renderOrder = 3;
     this.root.add(this.motes);
 
+    this.setLook(PLAIN_LANES);
     this.resize();
     this.ready = this.compile();
+  }
+
+  /** The lanes' colours and shapes. They can change in the middle of a song (the settings over a paused one). */
+  setLook({ colours, shapes }: LaneLook) {
+    this.shapes = shapes;
+    this.laneColors = LANE_COLOURS[colours].slice(0, this.lanes).map((c) => new THREE.Color(c));
+    (this.trackMat.uniforms.uLaneCol.value as THREE.Color[]).forEach((c, i) => c.set(LANE_COLOURS[colours][i]));
+    this.palette.forEach((v, i) => v.copy(band(Math.floor(i / TILE_BANDS.length), TILE_BANDS[i % TILE_BANDS.length], colours)));
+    const white = new THREE.Vector3(1, 1, 1);
+    for (let i = 0; i < this.lanes; i++) {
+      const up = band(i, 'up', colours);
+      const neon = band(i, 'halo', colours).lerp(up, 0.3);
+      const pad = this.pads[i].material.uniforms;
+      pad.uNeon.value.copy(neon);
+      pad.uCore.value.copy(band(i, 'hi', colours).lerp(white, 0.35));
+      pad.uFill.value.copy(up).lerp(band(i, 'base', colours), 0.42);
+      pad.uShape.value = shapes ? i + 1 : 0;
+      this.walls[i].material.uniforms.uNeon.value.copy(neon);
+      this.pillars[i].material.uniforms.uColor.value.copy(up).lerp(white, 0.6);
+    }
   }
 
   private compile(): Promise<void> {
@@ -1521,7 +1590,7 @@ export class Highway {
       list[k + 4] = drive;
       // In overdrive their light swells and ebbs, a wave running down the lane toward the player.
       list[k + 5] = missed ? MISSED_TINT : 1 + drive * (0.05 + 0.12 * (0.5 + 0.5 * Math.sin(now / 150 + z * 0.8)));
-      list[k + 6] = n.release ? 1 : 0;
+      list[k + 6] = (n.release ? 1 : 0) + (this.shapes ? 2 * (n.lane + 1) : 0);
       gi++;
     }
     // The far ones first, so a nearer tile covers a further one.

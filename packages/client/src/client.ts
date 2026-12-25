@@ -20,6 +20,7 @@ import {
   type Avatar,
   type StuckStickers,
   type Board,
+  type SongBoardEntry,
   type BoardLine,
   type RankLine,
   type Run,
@@ -727,6 +728,10 @@ class OnlineClient {
       if (isOlderServer(e)) return null;
       throw e;
     });
+  }
+  /** Every board a song has on the server, for a song whose charts are not on this device. */
+  songBoards(song: string) {
+    return this.request<SongBoardEntry[]>(`/boards/${song}`, { auth: true });
   }
   rankings(song: string, chart: string, part: Part, difficulty: Difficulty, week = false) {
     return this.request<Board>(`/boards/${song}/${chart}/${part}/${difficulty}${week ? '?week=1' : ''}`, { auth: true });

@@ -19,6 +19,8 @@ export interface Placed {
 /** Words players use for a setting that are not on the screen, by the setting's id. */
 const ALSO: Record<string, string> = {
   trackSpeed: 'fast slow hard read scroll track highway velocity',
+  laneColours: 'colour color colors blind blindness deuteranopia protanopia tritanopia accessibility palette notes',
+  laneShapes: 'colour color blind blindness symbols icons accessibility notes',
   offsetMs: 'late early delay lag latency sync calibrate calibration bluetooth wireless timing',
   calibrate: 'late early delay lag latency sync calibration bluetooth wireless offset tap tapping',
   replays: 'record recording save',
@@ -79,6 +81,7 @@ const ALSO: Record<string, string> = {
   exportLibrary: 'export backup transfer move copy',
   importLibrary: 'import restore transfer move load',
   stemModel: 'model demucs download analysis',
+  analyzeAtOnce: 'parallel concurrent simultaneous analysis gpu queue several faster',
   analysisDevice: 'gpu cpu analysis slow',
   deleteEverything: 'reset factory clear erase remove wipe',
 };

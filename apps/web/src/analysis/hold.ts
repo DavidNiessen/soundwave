@@ -31,6 +31,10 @@ export class AnalysisHold {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   }
+
+  /** `held` and `watch` as React's external store wants them. */
+  heldNow = () => this.reason;
+  watchHeld = (l: () => void) => this.watch(l);
 }
 
 export const analysisHold = new AnalysisHold();
