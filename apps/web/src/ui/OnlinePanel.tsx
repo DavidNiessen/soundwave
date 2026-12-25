@@ -1,10 +1,10 @@
 /**
  * The main menu's Online tab: everything on a Soundwave server in one place. Signed out, a way in;
  * signed in, starting or joining a party (or the one the player is in), the leaderboards, shared
- * songs, the player's look, who is online and their account. The party itself (its lobby and
+ * songs, who is online and their account. The party itself (its lobby and
  * songs) and making an account are on the Play together screen, which this opens.
  */
-import { Download, Gavel, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound } from 'lucide-react';
+import { Download, Gavel, PartyPopper, Send, Trophy, UserPlus, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
@@ -37,8 +37,6 @@ export interface OnlinePanelProps {
   onBoards(): void;
   /** Opens the admin page (the owner and moderators). */
   onAdmin(): void;
-  /** Goes to the You tab, where the player's look is changed. */
-  onYou(): void;
   /** The part the player plays: their band member stands under the nametag. */
   part: Part;
   /** The main menu's own actions (settings, exit…), kept while this tab declares its own. */
@@ -97,7 +95,7 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
 }
 
 /** Signed in: the party, the server's boards and songs, who is online, and the account. */
-function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, onYou, base, part, accountSignal }: OnlinePanelProps) {
+function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, part, accountSignal }: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   /** The window open over the tab: the account, an invite, or the server's tools. */
@@ -181,14 +179,12 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, onYou, 
     },
     { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), bar: false, run: () => setModal('invite') },
     { id: 'party-boards', label: 'Leaderboards', icon: Trophy, ...keysOf('party.boards'), bar: false, run: onBoards },
-    { id: 'party-avatar', label: 'Your look', icon: Shirt, ...keysOf('party.avatar'), bar: false, run: onYou },
     ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), bar: false, run: onAdmin }] : []),
   ]);
 
   // Each is a poster as well as a shortcut, so a controller and a finger reach it too.
   const more: [string, string, Who, string, () => void][] = [
     ['party-boards', 'party.boards', 'lead', 'Leaderboards', onBoards],
-    ['party-avatar', 'party.avatar', 'vocals', 'Your look', onYou],
     ['party-invite', 'party.invite', 'bass', 'Invite friends', () => setModal('invite')],
   ];
   if (mod) more.push(['party-admin', 'party.admin', 'drums', 'Run the server', onAdmin]);
@@ -316,9 +312,8 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, onYou, 
                   </button>
                 </form>
               )}
-              {poster(more[0])}
             </div>
-            <div className="online-row">{more.slice(1).map(poster)}</div>
+            <div className="online-row">{more.map(poster)}</div>
           </div>
           <OnlineSidebar onBoards={onBoards} />
         </div>
@@ -346,14 +341,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, onYou, 
                 bar: false,
                 run: () => void saveData(),
               },
-              {
-                id: 'account-look',
-                label: 'Change your look',
-                icon: Shirt,
-                ...keysOf('party.avatar'),
-                bar: false,
-                run: () => onYou(),
-              },
             ]}
           >
             <div className="panes">
@@ -368,10 +355,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, onYou, 
                       : 'The connection is lost. Trying again…'}
                   </p>
                 </div>
-                <button type="button" className="btn white" data-action="account-look" onClick={() => onYou()}>
-                  Change your look
-                  <Hint {...keysOf('party.avatar')} {...hints} />
-                </button>
               </section>
               <section className="pane option-list" data-nav-group="account">
                 <form

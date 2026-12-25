@@ -155,7 +155,6 @@ export const COMMANDS: Command[] = [
     { id: 'party.backup', label: 'Back up my identity (in Your account; signed out: bring one back)', key: 'KeyB' },
     { id: 'party.invite', label: 'Invite a friend', key: 'KeyF', pad: 'b8' },
     { id: 'party.boards', label: 'Leaderboards', key: 'KeyG', pad: 'b10' },
-    { id: 'party.avatar', label: 'Your look (the You tab)', key: 'KeyV' },
     { id: 'party.admin', label: 'Run the server', key: 'KeyM', pad: 'b11' },
   ]),
   // A party's room and lobby: the mode, the set, the player's part and being ready.

@@ -78,7 +78,7 @@ interface Props {
   /** Shows the songs being analyzed. */
   onAnalysis(): void;
   /** What the Online tab needs: the party, the server's boards and songs, the player's look. */
-  online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal' | 'onYou'>;
+  online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal'>;
   /** The player is in a party: the Online tab shows a dot. */
   inParty: boolean;
   /** What the Edit tab's list of tracks needs to bring songs in and open them in the editor. */
@@ -484,7 +484,7 @@ export function HomeScreen({
           />
         ) : tab === 'online' ? (
           // The panel titles itself: signed out, its landing page has a title of its own.
-          <OnlinePanel {...online} onYou={showYou} settings={settings} base={common} accountSignal={accountPresses} />
+          <OnlinePanel {...online} settings={settings} base={common} accountSignal={accountPresses} />
         ) : tab === 'play' && empty ? (
           // Nothing to play yet: the whole screen says what to do first, or that a server may have songs.
           <section className="first-scene" aria-label={playTab === 'connecting' ? 'Getting the server’s songs' : 'Add your music'}>

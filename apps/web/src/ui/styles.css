@@ -12182,6 +12182,10 @@ button.color-own {
   gap: 0.75rem;
   min-height: 0;
 }
+/* A party's code, its players and the way into its lobby take more room than the row under them. */
+.online-row:has(> .yours) {
+  flex: 1.35;
+}
 .tile.poster.online-poster {
   flex: 1;
   height: auto;
