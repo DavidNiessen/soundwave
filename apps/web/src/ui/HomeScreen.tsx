@@ -109,8 +109,8 @@ const TABS: [Tab, string][] = [
   ['play', 'Play'],
   ['online', 'Online'],
   ['edit', 'Edit'],
-  ['stage', 'Stage'],
   ['stickers', 'Stickers'],
+  ['stage', 'Stage'],
   ['replays', 'Replays'],
 ];
 const tabIndex = (t: Tab) => TABS.findIndex(([id]) => id === t);
