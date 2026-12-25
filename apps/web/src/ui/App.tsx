@@ -1347,6 +1347,9 @@ export function App() {
 
   /** Writes a finished song into the player's history, and shows the stickers it earned. */
   const keepPlay = async (run: Run, results: Results) => {
+    // Read before anything is waited for: a quick server's new count would already have this song in it.
+    const { serverTally: server } = stickerRefs.current;
+    setEarned([]);
     // A song let run without a note hit is not one played.
     if (results.score <= 0) return;
     const song = run.songs[run.index];
@@ -1377,8 +1380,9 @@ export function App() {
       await addPlays([play]);
       const all = await listPlays();
       setPlays(all);
-      const { serverTally: server } = stickerRefs.current;
-      setEarned(newlyEarned(stickersOf(had, server), stickersOf(all, server)));
+      const found = newlyEarned(stickersOf(had, server), stickersOf(all, server));
+      // The server's secrets can have come first: they stay.
+      setEarned((have) => [...found, ...have.filter((h) => !found.some((f) => f.sticker.key === h.sticker.key))]);
     } catch {
       /* the history is best-effort, as the scores are */
     }
