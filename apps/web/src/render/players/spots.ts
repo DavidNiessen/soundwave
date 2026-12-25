@@ -1,12 +1,10 @@
-import type { Part } from '@soundwave/core/chart/types';
-import type { CharacterId } from '@soundwave/core/net/protocol';
 import type { Figure } from './figure';
 import found from './spots.json';
 import type { Spot } from './wrap';
 
-/** Where stickers go on a character at a part, found by tools/stage/players/find_spots.mjs. */
-export const spotsOf = (id: CharacterId, part: Part): readonly (Spot | null | undefined)[] =>
-  (found as unknown as Record<string, (Spot | null)[] | undefined>)[`${id}-${part}`] ?? [];
+/** Where stickers go on a figure, found by tools/stage/players/find_spots.mjs: a server's figure brings its own places. */
+export const spotsOf = (f: Figure): readonly (Spot | null | undefined)[] =>
+  f.spots ?? (found as unknown as Record<string, (Spot | null)[] | undefined>)[`${f.id}-${f.part}`] ?? [];
 
 /** The way the surface faces at a spot (at rest), sideways and to the front: which way to turn a figure to see it. */
 export function facingOf(f: Figure, [tri]: Spot): [x: number, z: number] {

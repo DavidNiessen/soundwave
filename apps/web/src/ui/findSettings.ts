@@ -53,6 +53,7 @@ const ALSO: Record<string, string> = {
   muteUnfocused: 'background unfocused tab alt silent',
   displayMode: 'fullscreen borderless windowed screen monitor display',
   uiScale: 'interface scale zoom big small tiny font letters',
+  serverContent: 'characters custom content skins players look models',
   motion: 'animation animations dizzy sick reduced',
   editTab: 'editor edit track chart charting make hide show remove tabs menu',
   preset: 'graphics quality fps lag stutter choppy slow performance',

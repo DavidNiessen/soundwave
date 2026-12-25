@@ -4,15 +4,20 @@
  * stage sees all through the loop (hands, straps and drums pass in front of most of a figure).
  *
  *   node tools/stage/players/find_spots.mjs          run again after build_players.py
+ *
+ * For characters a server adds (export_figure.py), the places go into the figure files themselves:
+ *
+ *   node tools/stage/players/find_spots.mjs --into my-character-lead.figure ...
  */
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 const WEB = new URL('../../../apps/web/', import.meta.url);
-const { unpackFigure } = await import(new URL('src/render/players/figure.ts', WEB).href);
+const { unpackFigure } = await import(new URL('../../../packages/core/src/players/figure.ts', import.meta.url).href);
 const { layFlat, surfaceOf } = await import(new URL('src/render/players/wrap.ts', WEB).href);
 
 const [CLOTH, SKIN, , INSTRUMENT] = [0, 1, 2, 3];
@@ -181,41 +186,16 @@ function trianglesOf(f) {
   });
 }
 
-const files = readdirSync(new URL('public/players/', WEB)).filter((x) => x.endsWith('.figure'));
-const only = process.argv.slice(2);
-if (!only.length) {
-  // Everyone at once is a few minutes of work: shared out over some of the computer's cores.
-  const names = files.map((x) => x.slice(0, -7));
-  const hands = Math.max(1, Math.min(12, availableParallelism() - 4));
-  const parts = await Promise.all(
-    Array.from({ length: hands }, (_, h) =>
-      promisify(execFile)(process.execPath, [fileURLToPath(import.meta.url), ...names.filter((_, i) => i % hands === h)], {
-        maxBuffer: 1 << 26,
-      }),
-    ),
-  );
-  const all = {};
-  for (const { stdout, stderr } of parts) {
-    process.stdout.write(stderr);
-    Object.assign(all, JSON.parse(stdout));
-  }
-  const lines = names.map((n) => `  "${n}": ${JSON.stringify(all[n])}`);
-  writeFileSync(new URL('src/render/players/spots.json', WEB), `{\n${lines.join(',\n')}\n}\n`);
-  process.exit(0);
-}
-
-const out = {};
+// Where a figure could be better seen, said at the end.
 const poor = [];
-for (const file of files) {
-  const name = file.slice(0, -7);
-  if (!only.includes(name)) continue;
-  const bytes = readFileSync(new URL(`public/players/${file}`, WEB));
-  const f = await unpackFigure(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+
+/** The best place on a figure for each of its part's stickers. */
+function spotsOf(name, f) {
   const tris = trianglesOf(f);
   const surface = surfaceOf(f);
   const pictures = picturesOf(f);
   const taken = [];
-  out[name] = PLACES[f.part].map(({ sizes, on, alike, from }, n) => {
+  const s = PLACES[f.part].map(({ sizes, on, alike, from }, n) => {
     // One try for every couple of centimetres, where most of the views see it.
     const cells = new Map();
     tris.forEach((t, i) => {
@@ -285,8 +265,56 @@ for (const file of files) {
     return best.spot.map((v, i) => (i ? Math.round(v * 1e4) / 1e4 : v));
   });
   // The two on a guitar are told apart as the upper and the lower one.
-  const s = out[name];
   if (['lead', 'bass'].includes(f.part) && s[0] && s[1] && s[0][2] < s[1][2]) [s[0], s[1]] = [s[1], s[0]];
+  return s;
+}
+
+if (process.argv[2] === '--into') {
+  for (const path of process.argv.slice(3)) {
+    const bytes = readFileSync(path);
+    const spots = spotsOf(path, await unpackFigure(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)));
+    const plain = bytes[0] === 0x1f ? gunzipSync(bytes) : bytes;
+    const long = plain.readUInt32LE(0);
+    let head = Buffer.from(JSON.stringify({ ...JSON.parse(plain.subarray(4, 4 + long).toString()), spots }));
+    head = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, ' ')]);
+    const size = Buffer.alloc(4);
+    size.writeUInt32LE(head.length);
+    writeFileSync(path, gzipSync(Buffer.concat([size, head, plain.subarray(4 + long)]), { level: 9 }));
+    console.log(`${path}: ${spots.filter(Boolean).length} of ${spots.length} places for stickers`);
+  }
+  if (poor.length) console.log(poor.join('\n'));
+  process.exit(0);
+}
+
+const files = readdirSync(new URL('public/players/', WEB)).filter((x) => x.endsWith('.figure'));
+const only = process.argv.slice(2);
+if (!only.length) {
+  // Everyone at once is a few minutes of work: shared out over some of the computer's cores.
+  const names = files.map((x) => x.slice(0, -7));
+  const hands = Math.max(1, Math.min(12, availableParallelism() - 4));
+  const parts = await Promise.all(
+    Array.from({ length: hands }, (_, h) =>
+      promisify(execFile)(process.execPath, [fileURLToPath(import.meta.url), ...names.filter((_, i) => i % hands === h)], {
+        maxBuffer: 1 << 26,
+      }),
+    ),
+  );
+  const all = {};
+  for (const { stdout, stderr } of parts) {
+    process.stdout.write(stderr);
+    Object.assign(all, JSON.parse(stdout));
+  }
+  const lines = names.map((n) => `  "${n}": ${JSON.stringify(all[n])}`);
+  writeFileSync(new URL('src/render/players/spots.json', WEB), `{\n${lines.join(',\n')}\n}\n`);
+  process.exit(0);
+}
+
+const out = {};
+for (const file of files) {
+  const name = file.slice(0, -7);
+  if (!only.includes(name)) continue;
+  const bytes = readFileSync(new URL(`public/players/${file}`, WEB));
+  out[name] = spotsOf(name, await unpackFigure(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)));
 }
 if (poor.length) console.error(poor.join('\n'));
 console.log(JSON.stringify(out));

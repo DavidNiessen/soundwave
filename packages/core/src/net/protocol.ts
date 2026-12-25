@@ -301,6 +301,52 @@ export const CHARACTERS = [
 export type CharacterId = (typeof CHARACTERS)[number];
 export const isCharacter = (v: unknown): v is CharacterId => (CHARACTERS as readonly unknown[]).includes(v);
 
+/**
+ * What a server adds to the game for the players on it. Data and media only, never anything that
+ * runs. Characters are the only kind so far; another kind is one more word here, and what its files
+ * are and how they are checked in apps/server/src/content.ts.
+ */
+export type ContentKind = 'character';
+/**
+ * A thing from a server: 32 hex digits the server drew at random when it was added, so it is never
+ * taken for one of the game's own, nor for one of another server's.
+ */
+export type ContentId = string;
+export const CONTENT_ID = /^[0-9a-f]{32}$/;
+export const isContentId = (v: unknown): v is ContentId => typeof v === 'string' && CONTENT_ID.test(v);
+/** Whoever stands on the stage: one of the game's own, or one from a server. */
+export type AnyCharacter = CharacterId | ContentId;
+export interface ContentFile {
+  /** SHA-256 of the file, which the game checks what it downloads against. */
+  hash: string;
+  size: number;
+}
+/** One thing a server offers. A character's files are its figures by part (not every part has to be there) and its `picture`. */
+export interface ContentItem {
+  id: ContentId;
+  kind: ContentKind;
+  name: string;
+  files: Record<string, ContentFile>;
+  created: number;
+}
+/** `GET /content`: all of it, and how much there may be (`most` 0: the owner has it switched off). */
+export interface ContentList {
+  items: ContentItem[];
+  most: number;
+  /** Bytes it takes on the server, and may take. */
+  used: number;
+  room: number;
+}
+/** `POST /content`: a new thing, its files in base64. */
+export interface ContentUpload {
+  kind: ContentKind;
+  name: string;
+  files: Record<string, string>;
+}
+export const CONTENT_NAME_MAX = 24;
+/** The picture of a thing, for the menus: a small square WebP, PNG or JPEG. */
+export const CONTENT_PICTURE_MAX = 128 * 1024;
+
 /** Places for stickers on a figure, at each part: what they are is the part's (ui/wearing.ts). */
 export const STICKER_SPOTS = 4;
 /** A sticker stuck on: which one, on which place, and turned by how many degrees. */
@@ -328,6 +374,11 @@ export type WornStickers = Partial<Record<Part, WornSticker[]>>;
  */
 export interface Avatar {
   character?: CharacterId;
+  /**
+   * A character of the server's own instead, which comes before `character`. Apart from it, so a
+   * game or a server that knows nothing of these shows the part's own band member.
+   */
+  custom?: ContentId;
   top?: string;
   bottom?: string;
   /** The instrument's painted body. */
@@ -501,8 +552,8 @@ export type ClientMessage =
  * and the games showing them fetch them again, so every screen stays live without asking over and
  * over. `users`, `log` and `reports` go to the owner and moderators only.
  */
-export type Topic = 'songs' | 'reports' | 'users' | 'log' | 'rotation' | 'replays' | 'boards' | 'presence';
-export const TOPICS: readonly Topic[] = ['songs', 'reports', 'users', 'log', 'rotation', 'replays', 'boards', 'presence'];
+export type Topic = 'songs' | 'reports' | 'users' | 'log' | 'rotation' | 'replays' | 'boards' | 'presence' | 'content';
+export const TOPICS: readonly Topic[] = ['songs', 'reports', 'users', 'log', 'rotation', 'replays', 'boards', 'presence', 'content'];
 /** The topics only the owner and moderators are told about. */
 export const MOD_TOPICS: readonly Topic[] = ['users', 'log', 'reports'];
 

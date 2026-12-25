@@ -96,6 +96,9 @@ it('takes a data folder from an earlier build: an owner joins, makes invites, an
   expect(await listed.json()).toMatchObject([
     { title: 'Old song', album: 'Old album', coverHash: createHash('sha256').update(COVER).digest('hex') },
   ]);
+  // It can have characters of its own now, and has none yet.
+  const content = await fetch(`${server.url}/content`, { headers: { Authorization: `Bearer ${owner.access}` } });
+  expect(await content.json()).toMatchObject({ items: [], most: DEFAULTS.contentItems });
 });
 
 it('starts the count for the stickers from the runs an earlier build kept', () => {

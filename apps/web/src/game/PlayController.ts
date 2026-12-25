@@ -200,9 +200,9 @@ export class PlayController {
    * an overdrive, as in any song.
    */
   strike: ((charge: number) => boolean) | null = null;
-  private readonly avatars: Avatars | undefined;
+  private avatars: Avatars | undefined;
   /** A Showdown's players on the stage's ring, and the board's places as last heard. */
-  private readonly ring: RingSeat[] | undefined;
+  private ring: RingSeat[] | undefined;
   private places: RingPlace[] | null = null;
   /**
    * What playing together does to this run for a while, in song time: Showdown's Drain caps the
@@ -437,6 +437,17 @@ export class PlayController {
     this.places = places;
     this.stage?.setPlaces(places);
     if (this.shownStage !== this.stage) this.shownStage?.setPlaces(places);
+  }
+
+  /**
+   * The players look different from now on: a server's character was removed or switched off, or
+   * someone left. A Showdown's players keep their podiums, whoever is no longer among `ring` too.
+   */
+  setLooks(avatars: Avatars | undefined, ring: RingSeat[] | undefined) {
+    if (JSON.stringify([avatars, ring]) === JSON.stringify([this.avatars, this.ring])) return;
+    this.avatars = avatars;
+    this.ring = this.ring?.map((s) => ({ ...s, avatar: (ring?.find((x) => x.id === s.id) ?? s).avatar }));
+    for (const stage of new Set([this.stage, this.shownStage])) stage?.setAvatars(avatars ?? {}, this.ring);
   }
 
   /** Showdown: a Strike between two players, drawn on the stage's ring; it lands at `at` (performance.now ms). */

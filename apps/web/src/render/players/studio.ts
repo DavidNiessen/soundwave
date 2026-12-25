@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Part } from '@soundwave/core/chart/types';
-import type { Avatar, CharacterId } from '@soundwave/core/net/protocol';
+import type { Avatar } from '@soundwave/core/net/protocol';
 import { shared } from '../aurora/shared';
 import { loadFigure, type Figure } from './figure';
 import { Players, wornBy, type Player } from './players';
@@ -45,7 +45,7 @@ export const DRUMMER_LEG = -1;
 
 /** A square close-up of one place for a sticker, with enough round it to see what it is on. */
 export function closeFrame(figure: Figure, spot: number): Frame {
-  const at = spot === DRUMMER_LEG ? [0, 0.34, 0.47, 0, 0.09] : spotsOf(figure.id as CharacterId, figure.part)[spot];
+  const at = spot === DRUMMER_LEG ? [0, 0.34, 0.47, 0, 0.09] : spotsOf(figure)[spot];
   if (!at) throw new Error('no such place');
   const [, x, y, , half] = at;
   const seen = Math.max(0.42, half * 6.5);
@@ -108,6 +108,29 @@ export class Studio {
     });
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(1);
+  }
+
+  /** How a menu shows a face: the head and shoulders, square, on nothing. */
+  static faceFrame(figure: Figure): Frame {
+    // The points that hang mostly on the head, but for the highest and lowest few (a tall hat, a long beard).
+    const HEAD = 4;
+    const at: [x: number, y: number][] = [];
+    for (let i = 0; i < figure.verts; i++) {
+      if (figure.joints4[i * 4] !== HEAD || figure.weights[i * 4] < 200) continue;
+      at.push([0, 1].map((a) => figure.min[a] + (figure.position[i * 4 + a] / 65535) * figure.size[a]) as [number, number]);
+    }
+    const [w, h] = [192, 192];
+    const [width, height] = figure.size;
+    // One without a head of that kind: the top of them.
+    if (at.length < 12) return { w, h, scale: h / (height * 0.35), x: figure.min[0] + width / 2, y: figure.min[1] + height * 0.66 };
+    const middle = (axis: 0 | 1) => {
+      const v = at.map((p) => p[axis]).sort((a, b) => a - b);
+      return [v[Math.floor(v.length * 0.02)], v[Math.ceil(v.length * 0.98) - 1]];
+    };
+    const [[left, right], [low, high]] = [middle(0), middle(1)];
+    // The shoulders too, as the pictures of the game's own have them.
+    const seen = Math.max(right - left, high - low, 0.2) * 1.6;
+    return { w, h, scale: h / seen, x: (left + right) / 2, y: high + seen * 0.07 - seen };
   }
 
   /** Gathers the sitters; draw them with the function it gives, at any beat, then `done` with them. */

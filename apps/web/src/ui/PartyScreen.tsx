@@ -68,6 +68,7 @@ import ringPicture from '@soundwave/brand/band/ring.webp';
 import { Grooves, SceneGround } from './MatchArt';
 import { PageBack, PageHead } from './PageHead';
 import { characterOf } from './roster';
+import { ServerFace } from './ServerCharacters';
 import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
 import { Seg } from './Seg';
 import { ShowdownBetween, type LastRun } from './ShowdownBetween';
@@ -1422,6 +1423,13 @@ export function PartyBoard({ me }: { me: string }) {
 /** A player's badge: their character's face, or a disc with their initial for who chose none (in their colours, or violet). */
 export function PlayerFace({ id, className = '' }: { id: string; className?: string }) {
   const m = online.snapshot().party?.members.find((x) => x.id === id);
+  const theirs = m?.avatar?.custom;
+  if (theirs)
+    return (
+      <span className={`sd-face who ${className}`} style={{ background: m.avatar?.top ?? '#b9a4ff' }} aria-hidden>
+        <ServerFace id={theirs} />
+      </span>
+    );
   const who = m?.avatar?.character;
   if (who)
     return (

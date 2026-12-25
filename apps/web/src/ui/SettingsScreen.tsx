@@ -176,6 +176,7 @@ const LAYOUT: Record<Group, { topics: Topic[]; sections: { title: string; more?:
       { title: 'You', ids: ['serverInfo', 'identityInfo', 'identityName', 'identityExport', 'identityImport'] },
       { title: 'What I share', ids: ['postScores', 'shareRuns', 'shareLibrary', 'shareSongs'] },
       { title: 'Other players’ songs', ids: ['serverSongs', 'streamQuality'] },
+      { title: 'From the server', ids: ['serverContent'] },
       { title: 'Discord', ids: ['discordStatus', 'discordJoin'] },
     ],
   },
@@ -227,7 +228,17 @@ const FIELDS: Record<Page, readonly (keyof Settings)[]> = {
   shortcuts: ['bindings'],
   sound: ['volume', 'musicVolume', 'sfxVolume', 'songPreviews', 'muteUnfocused', 'outputDevice', 'outputDeviceName'],
   picture: ['graphics', 'displayMode', 'uiScale', 'motion', 'editTab'],
-  online: ['postScores', 'shareRuns', 'discordJoin', 'discordStatus', 'shareSongs', 'shareLibrary', 'serverSongs', 'streamQuality'],
+  online: [
+    'postScores',
+    'shareRuns',
+    'discordJoin',
+    'discordStatus',
+    'shareSongs',
+    'shareLibrary',
+    'serverSongs',
+    'streamQuality',
+    'serverContent',
+  ],
   library: ['checkUpdates', 'analyzeAtOnce'],
 };
 
@@ -2572,6 +2583,18 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
           ],
           set: (v) => set({ streamQuality: v as Settings['streamQuality'] }),
         },
+      ],
+    },
+    {
+      title: 'From the server',
+      rows: [
+        onOff(
+          'serverContent',
+          'The server’s own characters',
+          'A server can add characters to the game. Off, the band’s own stand in for them, and none are downloaded.',
+          s.serverContent,
+          (v) => set({ serverContent: v }),
+        ),
       ],
     },
     {

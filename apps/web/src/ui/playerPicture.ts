@@ -18,17 +18,27 @@ let queue: Promise<unknown> = Promise.resolve();
 let studio: Studio | null = null;
 let closing = 0;
 
-const keyOf = (part: Part, look: Avatar, spot?: number) =>
-  [part, spot, look.character, look.top, look.bottom, look.finish, JSON.stringify(look.stickers?.[part])].join('|');
+const keyOf = (part: Part, look: Avatar, spot?: Shot) =>
+  [part, spot, look.custom, look.character, look.top, look.bottom, look.finish, JSON.stringify(look.stickers?.[part])].join('|');
 
-async function take(part: Part, look: Avatar, spot?: number): Promise<string> {
+/** What a picture is of: all of them, their face, or one of the places for stickers on them. */
+type Shot = number | 'face' | undefined;
+
+/** A character's face for the menus, as the picture a server keeps of it: the caller has it taken by itself. */
+export async function facePicture(part: Part, look: Avatar): Promise<Blob> {
+  const url = await pictureOf(part, look, 'face');
+  return (await fetch(url)).blob();
+}
+
+async function take(part: Part, look: Avatar, spot?: Shot): Promise<string> {
   const { Studio, closeFrame, frameFor } = await import('../render/players/studio');
   clearTimeout(closing);
   studio ??= new Studio();
   try {
     const sitting = await studio.seat([{ part, look }]);
     const [figure] = sitting.figures;
-    if (spot === undefined) sitting.draw(frameFor(figure), 0, WIDTH);
+    if (spot === 'face') sitting.draw(Studio.faceFrame(figure), 0, 192);
+    else if (spot === undefined) sitting.draw(frameFor(figure), 0, WIDTH);
     else sitting.draw(closeFrame(figure, spot), 0, CLOSE_WIDTH);
     const canvas = studio.canvas;
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
@@ -44,7 +54,7 @@ async function take(part: Part, look: Avatar, spot?: number): Promise<string> {
   }
 }
 
-function pictureOf(part: Part, look: Avatar, spot?: number): Promise<string> {
+function pictureOf(part: Part, look: Avatar, spot?: Shot): Promise<string> {
   const key = keyOf(part, look, spot);
   let p = taken.get(key);
   if (!p) {

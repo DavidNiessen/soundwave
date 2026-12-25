@@ -347,6 +347,8 @@ export function PlayScreen({
   }, [note]);
 
   useEffect(() => ctrlRef.current?.applySettings(settings), [settings]);
+  const looks = JSON.stringify([avatars, together?.showdown?.ring]);
+  useEffect(() => ctrlRef.current?.setLooks(avatarsRef.current, togetherRef.current?.showdown?.ring), [looks]);
   useEffect(() => {
     if (covered) {
       if (ctrlRef.current) ctrlRef.current.holdPause = true;

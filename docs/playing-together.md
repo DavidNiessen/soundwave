@@ -35,6 +35,10 @@ Three of the secret stickers take other players, so only a server can give them.
 
 The stickers you wear are seen by your party. Your game only tells the server which sticker is where; whether you have it, and in which finish, the server says from its own count. One it has not counted is seen by you alone.
 
+## Characters from the server
+
+An admin can add characters to a server that the game itself does not have. Everyone signed in there can play as them (the **You** tab, under the server's name) and sees them on stage. A character that is removed, or cannot be loaded, is replaced by the band's own member at that part. Settings → Online → **The server's own characters** switches them off for you. [How to make and add one](server-characters.md).
+
 ## Running a server
 
 A server is one small Node program with everything in one folder: on Coolify, with Docker Compose behind HTTPS, or on your own PC for your own network. **[docs/server-setup.md](server-setup.md)** walks through it step by step: installing it, becoming its admin with the set-up code it prints, getting back in if you lose your identity, inviting friends, its settings, updates, backups and troubleshooting. [apps/server/README.md](../apps/server/README.md) is the reference for every setting and the API.

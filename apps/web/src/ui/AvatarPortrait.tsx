@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { PARTS, type Part } from '@soundwave/core/chart/types';
-import type { Avatar, CharacterId } from '@soundwave/core/net/protocol';
+import type { Avatar } from '@soundwave/core/net/protocol';
 import { shared } from '../render/aurora/shared';
 import type { Figure } from '../render/players/figure';
 import { Players, wornBy, type Player } from '../render/players/players';
@@ -144,7 +144,7 @@ function AvatarPortrait({ part, avatar, spin, closeup, onReady }: PortraitProps)
     };
     /** Points the camera at the whole figure, or up close at the place looked at; `k` is how far it gets there. */
     const aim = (k: number, sway: number) => {
-      const spot = near.current && worn && spotsOf(worn.id as CharacterId, worn.part)[near.current.spot];
+      const spot = near.current && worn && spotsOf(worn)[near.current.spot];
       let to = { x: middle, y: high * 0.52, z: 0, seen: Math.max(high * 1.12, (wide * 1.04) / camera.aspect), yaw: sway };
       if (spot) {
         const [nx, nz] = facingOf(worn!, spot);

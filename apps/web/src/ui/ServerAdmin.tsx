@@ -16,6 +16,8 @@ import {
   Library,
   ListMusic,
   LogOut,
+  PersonStanding,
+  Plus,
   ScrollText,
   Search as SearchIcon,
   Shield,
@@ -49,6 +51,8 @@ import { Dialog } from './Dialog';
 import { notify } from './notify';
 import { PageHead } from './PageHead';
 import { ServerCover, SongCover } from './ServerCover';
+import { ServerCharacters } from './ServerCharacters';
+import { useServerContent } from './useServerContent';
 import { ServerLibrary } from './ServerLibrary';
 import { ICON_STROKE } from './icons';
 import { Grooves } from './MatchArt';
@@ -167,7 +171,7 @@ export function InviteCard({
 }
 
 /** The admin's sections: each a page of its own, listed down the side of the admin page. */
-type Section = 'overview' | 'library' | 'players' | 'invites' | 'rotation' | 'log' | 'reports' | 'duplicates';
+type Section = 'overview' | 'library' | 'players' | 'invites' | 'rotation' | 'log' | 'reports' | 'duplicates' | 'characters';
 
 const SECTIONS: { id: Section; binding: string; label: string; icon: LucideIcon; about: string }[] = [
   { id: 'overview', binding: 'admin.overview', label: 'Overview', icon: LayoutDashboard, about: 'Your server at a glance.' },
@@ -215,6 +219,13 @@ const SECTIONS: { id: Section; binding: string; label: string; icon: LucideIcon;
     about:
       'Songs that look like the same song twice, found by how they sound, how long they are and their names. Keep one, or say they differ.',
   },
+  {
+    id: 'characters',
+    binding: 'admin.characters',
+    label: 'Characters',
+    icon: PersonStanding,
+    about: 'Characters of this server’s own. Everyone signed in here can play as them, and sees them on stage.',
+  },
 ];
 
 type LogEntry = Awaited<ReturnType<typeof online.auditLog>>[number];
@@ -257,6 +268,10 @@ export function AdminScreen({
   const [section, setSection] = useState<Section>('overview');
   const owner = s.account?.role === 'owner';
   const mod = owner || s.account?.role === 'moderator';
+  /** The window for a new character is open. */
+  const [adding, setAdding] = useState(false);
+  const content = useServerContent();
+  const mayAdd = section === 'characters' && owner && !!content.items && content.items.length < content.most;
 
   // What the sections show, fetched as the page opens and again on going to another section.
   const [songs, setSongs] = useState<Loaded<SharedSong[]>>(null);
@@ -316,6 +331,9 @@ export function AdminScreen({
         bar: false,
         run: back,
       },
+      ...(mayAdd
+        ? [{ id: 'admin-add', label: 'Add a character', icon: Plus, ...keysOf('admin.add'), bar: false, run: () => setAdding(true) }]
+        : []),
       ...nav,
     ],
     {
@@ -340,6 +358,7 @@ export function AdminScreen({
     rotation: ready(rotation)?.length,
     reports: reportList?.length,
     duplicates: ready(duplicates)?.length,
+    characters: content.items?.length,
   };
   const current = SECTIONS.find((x) => x.id === section)!;
 
@@ -405,6 +424,7 @@ export function AdminScreen({
                 <Players users={userList} owner={owner} me={s.account!.name} onChange={load} />
               ))}
             {section === 'invites' && <AdminInvites />}
+            {section === 'characters' && <ServerCharacters owner={owner} adding={adding} onAdding={setAdding} hints={hints} />}
             {section === 'rotation' &&
               (failed(rotation) ? (
                 <Failed reason={rotation.failed} />

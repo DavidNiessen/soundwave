@@ -1,3 +1,4 @@
+import type { Part } from '@soundwave/core/chart/types';
 import type { BandLevels } from '../../audio/bands';
 import type { GraphicsSettings } from '../../game/graphics';
 import type { RingPlace, RingSeat } from '../aurora/ring';
@@ -29,6 +30,8 @@ export type ToStage =
   | { type: 'visible'; visible: boolean }
   /** A sticker somebody on stage wears, drawn by the page (render/players/stickers.ts). */
   | { type: 'sticker'; id: string; picture: ImageBitmap }
+  /** The figure of a server's character the worker asked for (`figure-wanted`), or null when there is none. */
+  | { type: 'figure'; id: string; part: Part; file: ArrayBuffer | null }
   | {
       type: 'create';
       id: number;
@@ -55,8 +58,8 @@ export type ToStage =
   | { type: 'recast'; id: number; cast: StageCast }
   /** The highway's frames come late: how far the stage steps back for it, 0 (not at all) to 3. */
   | { type: 'relief'; id: number; level: number }
-  /** Dresses the band as the players on its parts. */
-  | { type: 'avatars'; id: number; avatars: Avatars }
+  /** Dresses the band as the players on its parts, and those on a Showdown's ring (`seats`) as they look now. */
+  | { type: 'avatars'; id: number; avatars: Avatars; seats?: RingSeat[] }
   /** A Showdown's players on a ring of podiums in place of the band, or the band again (null). */
   | { type: 'ring'; id: number; seats: RingSeat[] | null }
   /** A Showdown's board as it stands: the ring's podiums follow it. */
@@ -75,6 +78,8 @@ export type ToStage =
 
 /** From the stage host to the page. */
 export type FromStage =
+  /** Asks the page for a server's character: only the page is signed in, and keeps what came. */
+  | { type: 'figure-wanted'; id: string; part: Part }
   /** The GPU's name, for the Auto graphics tier (null when the browser does not tell). */
   | { type: 'gpu'; name: string | null }
   /** How much of the venue has arrived, 0..1. */

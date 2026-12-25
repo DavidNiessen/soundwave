@@ -6,18 +6,22 @@
  * worked out from the server's own count whenever it is shown: nobody can wear one they did not earn.
  */
 import { cleanStuck, collectionOf, wornFrom, type Tally } from '@soundwave/core/game/stickers';
-import { AVATAR_COLOR, isCharacter, type Avatar, type StuckStickers } from '@soundwave/core/net/protocol';
+import { AVATAR_COLOR, isCharacter, isContentId, type Avatar, type StuckStickers } from '@soundwave/core/net/protocol';
 import { Refusal } from './accounts.ts';
 import type { Store, UserRow } from './db.ts';
 
 /** An avatar as sent, checked; undefined when it is not one. */
 export function avatar(v: unknown): Avatar | undefined {
   if (typeof v !== 'object' || v === null) return undefined;
-  const { character, top, bottom, finish } = v as Record<string, unknown>;
+  const { character, custom, top, bottom, finish } = v as Record<string, unknown>;
   const out: Avatar = {};
   if (character !== undefined) {
     if (!isCharacter(character)) return undefined;
     out.character = character;
+  }
+  if (custom !== undefined) {
+    if (!isContentId(custom)) return undefined;
+    out.custom = custom;
   }
   for (const [slot, colour] of Object.entries({ top, bottom, finish }) as ['top' | 'bottom' | 'finish', unknown][]) {
     if (colour === undefined) continue;
@@ -31,10 +35,13 @@ export function avatar(v: unknown): Avatar | undefined {
 export class Profiles {
   private readonly store: Store;
   private readonly tally: (user: string) => Tally;
+  private readonly offers: (character: string) => boolean;
 
-  constructor(store: Store, tally: (user: string) => Tally) {
+  /** `offers`: whether this server has a character of its own by that id. */
+  constructor(store: Store, tally: (user: string) => Tally, offers: (character: string) => boolean = () => false) {
     this.store = store;
     this.tally = tally;
+    this.offers = offers;
     store.db.exec(`CREATE TABLE IF NOT EXISTS profiles (
       user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       avatar TEXT,
@@ -65,9 +72,16 @@ export class Profiles {
     return stuck;
   }
 
-  /** A player as the others see them: their avatar, wearing what the server has counted as earned. */
+  /**
+   * A player as the others see them: their avatar, wearing what the server has counted as earned. A
+   * character this server does not have (it was removed, or is another server's) is left out.
+   */
   lookOf(user: string): Avatar | undefined {
-    const avatar = this.avatarOf(user);
+    let avatar = this.avatarOf(user);
+    if (avatar?.custom && !this.offers(avatar.custom)) {
+      const { custom: _, ...rest } = avatar;
+      avatar = Object.keys(rest).length ? rest : undefined;
+    }
     const stuck = this.stuckOf(user);
     if (!stuck || !Object.keys(stuck).length) return avatar;
     const stickers = wornFrom(stuck, collectionOf(this.tally(user)));

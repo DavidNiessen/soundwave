@@ -119,6 +119,7 @@ import { StickerDrop, type Earned } from './StickerDrop';
 import { StickerHold } from './StickerHold';
 import { keptTally, keepTally } from '../storage/serverTally';
 import { dressed, keptLook, keptStuck } from '../storage/worn';
+import { seenIn, serverContent } from '../net/serverContent';
 import { drawStickersWith } from '../render/players/stickers';
 import { drawSticker } from './stickerPicture';
 import { useOwn } from './useOwn';
@@ -636,7 +637,12 @@ export function App() {
   const [look, setLook] = useOwn('look', keptLook, onlineState.avatar, accountId, (l) => online.saveAvatar(l));
   const [stuck, setStuck] = useOwn('stickers', keptStuck, onlineState.stuck, accountId, (s) => online.saveStickers(s));
   const worn = useMemo(() => wornFrom(stuck, collection), [stuck, collection]);
-  const myLook = useMemo(() => dressed(look, worn), [look, worn]);
+  // What the server adds to the game, where the player wants it: a character of its own is only shown while it has it.
+  const added = useSyncExternalStore(serverContent.subscribe, serverContent.snapshot);
+  useEffect(() => serverContent.setOn(settings.serverContent), [settings.serverContent]);
+  const signedInTo = onlineState.account ? onlineState.server : null;
+  useEffect(() => serverContent.connect(signedInTo), [signedInTo]);
+  const myLook = useMemo(() => dressed(seenIn(added, look), worn), [look, worn, added]);
   /** The sticker about to be put on: the You tab (or the same room over another screen) asks where. */
   const [toWear, setToWear] = useState<Sticker | null>(null);
   useEffect(() => drawStickersWith((s) => drawSticker(s, async (id) => (byIdRef.current.get(id) ?? (await getSong(id)))?.cover)), []);

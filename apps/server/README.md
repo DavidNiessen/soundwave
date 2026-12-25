@@ -67,6 +67,8 @@ after a change.
 | `partySongs`     | `SOUNDWAVE_PARTY_SONGS`      | `true`              | Pass a party's songs on to its players: see [A party's songs](#a-partys-songs).         |
 | `partyCacheMb`   | `SOUNDWAVE_PARTY_CACHE_MB`   | `4000`              | The most the party song cache holds, MB.                                                |
 | `partyCacheDays` | `SOUNDWAVE_PARTY_CACHE_DAYS` | `7`                 | How long a party's song is kept after it was last used.                                 |
+| `contentItems`   | `SOUNDWAVE_CONTENT_ITEMS`    | `50`                | How many characters of its own the server may have; `0` for none. See [Characters](#characters-of-the-servers-own). |
+| `contentMb`      | `SOUNDWAVE_CONTENT_MB`       | `100`               | The most they may take on the disk in all, MB. |
 | (data folder)    | `SOUNDWAVE_DATA`             | `./data`            | Where the database (with the server's signing secret) and its files live. Back this up. |
 
 The modes:
@@ -152,10 +154,23 @@ lists it if it beats what that player shares on that board, in place of the last
 ## Profiles
 
 A player's look on the stage is a character and up to three colours (`GET` and `PUT /me/profile`, body
-`{ avatar: { character, top, bottom, finish } }`, each of them optional but at least one given, `null` for none). Their party sees it at once. The stickers they wear are
+`{ avatar: { character, custom, top, bottom, finish } }`, each of them optional but at least one given, `null` for none; `custom` is the id of one of [the server's own characters](#characters-of-the-servers-own) and comes before `character`). Their party sees it at once. The stickers they wear are
 kept beside it (`PUT /me/stickers`, body `{ stickers: { lead: [{ spot, key, turn }] } }`, a list per part). The game
 sends no finish and no number: the server works those out from its own count each time a look is shown, and
 leaves out a sticker that count does not have.
+
+## Characters of the server's own
+
+A server can offer its players characters beside the game's own ([how to make one](../../docs/server-characters.md)).
+**Whoever runs the server is responsible for having the rights to them.** Admins add, rename and remove them,
+in the game or by the API; everyone signed in may list and download them. Each is stored under `content` in the
+data folder: a `.figure` file for each part they play, and a small picture. The id is drawn at random (32 hex
+digits), so it is never one of the game's own nor another server's.
+
+Nothing is stored before the server has looked at it (`src/content.ts`): the size of each file, how far it
+unpacks, the counts of vertices, triangles, joints, frames and colours, and that every index in it points at something
+that is there. A picture has to be a WebP, PNG or JPEG. Files are data and media only and are sent as downloads
+that no page may run. After a removal, whoever wore the character is the band's own again, in every party at once.
 
 ## Showdown
 
@@ -268,6 +283,9 @@ signed-in owner's or moderator's access token:
 | `GET /mod/reports`           | Reported songs                                                          |
 | `GET /mod/duplicates`        | Songs that may be the same song twice, most alike first                 |
 | `POST /mod/duplicates/ok`    | `{ a, b }`: these two differ; the pair is not listed again              |
+| `POST /content` (owner) | `{ kind: "character", name, files }`: a new character, files in base64 |
+| `POST /content/:id/name` (owner) | `{ name }` |
+| `DELETE /content/:id` (owner) | Removes it for everyone |
 
 A kick only signs a player out: they can sign in again. `/mod/remove` deletes the account and
 everything with it except songs they shared, and needs `confirm: "DELETE"` for a player with more
@@ -285,7 +303,7 @@ comes from the [command line](#command-line)). Making one ends any earlier link 
 Only what the features need: each account's name, role, when it was made, and the public key of the
 player's identity for this server (never a password, and nothing secret); sign-ins as hashes of
 their tokens; recovery links as single-use codes; invites; bans; the moderation log; scores with
-their runs; shared songs. Parties live in memory and are gone when the server stops. There is no
+their runs; shared songs; the server's own characters. Parties live in memory and are gone when the server stops. There is no
 telemetry. A player can save everything the server holds about them from the game (**Save my
 data**, `GET /me/export`) and delete their account (`DELETE /me`).
 
@@ -309,8 +327,10 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `POST /me/name`                                     | Rename yourself: `{ name }`                                                         |
 | `GET /me`, `DELETE /me`                             | The signed-in account; delete it and everything with it                             |
 | `GET /me/export`                                    | Everything held about the player: a zip with a README (`application/zip`)           |
-| `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { character?, top?, bottom?, finish? } \| null }`    |
+| `GET /me/profile`, `PUT /me/profile`                | The player's avatar: `{ avatar: { character?, custom?, top?, bottom?, finish? } \| null }`    |
 | `PUT /me/stickers`                                  | The stickers they wear: `{ stickers }`, per part (`GET /me/profile` has them too)   |
+| `GET /content` | The server's own characters: `{ items, most, used, room }` |
+| `GET /content/:id/:file` | One of a character's files: `vocals`, `lead`, `bass`, `drums` or `picture` |
 | `GET /presence`                                     | Who is online and what they are doing                                               |
 | `POST /invites`                                     | Make an invite link: `{ uses?, hours? }`                                            |
 | `POST /party/invite`                                | What a link to your party carries: `{ party, invite }` (`invite` may be null)       |

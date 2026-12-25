@@ -7,19 +7,16 @@ The characters are modelled by the files beside this one (cast.py and goofy.py s
 people.py puts them together), each in the pose they play in. That pose is the rest pose here: a
 hand already lies on its strings, so a loop only has to move the figure a little round it.
 
-One file per character and part, <id>-<part>.figure (gzip): a JSON head, then plain arrays. See
-apps/web/src/render/players/figure.ts for the reader. A vertex knows its place, its normal, its colour in the
+One file per character and part, <id>-<part>.figure (gzip): a JSON head, then plain arrays, written
+by figure_file.py. See packages/core/src/players/figure.ts for the reader. A vertex knows its place, its normal, its colour in the
 figure's palette and up to three joints; the loop is one 3x4 matrix per joint and frame, in half
 floats, that the vertex shader skins with.
 
 Blender's axes: Z up, metres, a character faces -Y and their left is +X.
 """
 import argparse
-import gzip
-import json
 import math
 import os
-import struct
 import sys
 import time
 
@@ -30,6 +27,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 from mathutils.kdtree import KDTree  # noqa: E402
 
 import goofy  # noqa: E402
+from figure_file import hexa, save  # noqa: E402
 from people import KIT, build  # noqa: E402
 from kit import new  # noqa: E402
 
@@ -190,14 +188,6 @@ def lit_of(o, me):
                 if not sock.is_linked:
                     return hexa(sock.default_value), kind
     return None, PROP
-
-
-def srgb(x):
-    return 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
-
-
-def hexa(c):
-    return '#%02x%02x%02x' % tuple(max(0, min(255, round(srgb(max(0.0, min(1.0, v))) * 255))) for v in list(c)[:3])
 
 
 def ink_of(name):
@@ -524,52 +514,13 @@ def pose(b, J, role):
     return T
 
 
-def half(a):
-    return np.asarray(a, dtype=np.float32).astype('<f2')
-
-
 # ---------------------------------------------------------------- writing it down
-def octa(n):
-    n = n / np.maximum(1e-9, np.abs(n).sum(1))[:, None]
-    xy = n[:, :2].copy()
-    low = n[:, 2] < 0
-    fold = (1 - np.abs(n[:, 1::-1])) * np.where(n[:, :2] >= 0, 1, -1)
-    xy[low] = fold[low]
-    return np.clip(np.round(xy * 127), -127, 127).astype(np.int8)
-
-
-def spun(tri, n):
-    """Vertices in the order the triangles meet them, so neighbours in the file are neighbours on the figure."""
-    order = np.full(n, -1)
-    k = 0
-    for i in tri.reshape(-1):
-        if order[i] < 0:
-            order[i] = k
-            k += 1
-    return order
-
-
-def delta(a):
-    d = a.astype(np.int64)
-    d[1:] -= a[:-1].astype(np.int64)
-    return (d & 0xFFFF).astype('<u2')
-
-
-def planes(a):
-    """16-bit values as all their low bytes, then all their high ones: packs smaller."""
-    b = np.frombuffer(a.astype('<u2').tobytes(), np.uint8)
-    return b[0::2].tobytes() + b[1::2].tobytes()
-
-
 def write(path, cid, role, J, arrays):
     P, N, W, col, tri, palette = arrays
     S = J['S']
     k = S.get('tall', 1.0) if role != 'drums' else 1.0
     place = C @ Matrix.Translation((0, 0, -J['dz'] * k)) @ Matrix.Scale(k, 4)
     back = place.inverted()
-    order = spun(tri, len(P))
-    inv = np.argsort(order)
-    P, N, W, col, tri = P[inv], N[inv], W[inv], col[inv], order[tri]
     m = np.array(place)
     P = P @ m[:3, :3].T + m[:3, 3]
     N = N @ np.array(C)[:3, :3].T
@@ -580,37 +531,9 @@ def write(path, cid, role, J, arrays):
         T = pose(i / FRAMES_PER_BEAT, J, role)
         for j, name in enumerate(JOINTS):
             rows[i, j] = np.array(place @ T[name] @ back)[:3].reshape(-1)
-    lo, hi = P.min(0), P.max(0)
-    size = np.maximum(hi - lo, 1e-6)
-    top = np.argsort(-W, axis=1)[:, :3]
-    share = np.take_along_axis(W, top, 1)
-    share = np.where(share < 0.02, 0, share)
-    share = np.round(share / share.sum(1)[:, None] * 255).astype(int)
-    share[:, 0] += 255 - share.sum(1)
-    q = np.round((P - lo) / size * 65535).astype(int)
-    head = {
-        'v': 1, 'id': cid, 'part': role, 'verts': len(P), 'tris': len(tri), 'joints': len(JOINTS), 'frames': n, 'beats': beats,
-        'min': [round(float(x), 5) for x in lo], 'size': [round(float(x), 5) for x in size],
-        # colour, kind (0 cloth, 1 skin, 2 flat, 3 instrument), outline in tenths of a millimetre, what a player's own colour replaces
-        'palette': [[c, kind, round(ink * k), *([slot] if slot else [])] for c, kind, ink, slot in palette],
-        'finish': S['inst'],
-    }
-    assert len(P) < 65536 and len(palette) <= 48, (len(P), len(palette))
-    text = json.dumps(head, separators=(',', ':')).encode()
-    text += b' ' * (-(len(text) + 4) % 4)
-    body = struct.pack('<I', len(text)) + text
-    body += b''.join(planes(delta(q[:, i])) for i in range(3))
-    o = octa(N)
-    body += o[:, 0].tobytes() + o[:, 1].tobytes() + col.astype(np.uint8).tobytes()
-    body += b''.join(np.where(share[:, i] > 0, top[:, i], 0).astype(np.uint8).tobytes() for i in range(3))
-    body += b''.join(share[:, i].astype(np.uint8).tobytes() for i in range(3))
-    body += b''.join(planes(delta(tri[:, i])) for i in range(3))
-    anim = half(rows).view('<u2')
-    # joint by joint over the frames, each value next to the same one a frame later
-    body += planes(delta(anim.transpose(1, 2, 0).reshape(-1)))
-    with open(path, 'wb') as f:
-        f.write(gzip.compress(body, 9, mtime=0))
-    return len(P), len(tri), os.path.getsize(path)
+    # colour, kind (0 cloth, 1 skin, 2 flat, 3 instrument), outline in tenths of a millimetre, what a player's own colour replaces
+    colours = [[c, kind, round(ink * k), *([slot] if slot else [])] for c, kind, ink, slot in palette]
+    return save(path, dict(id=cid, part=role, beats=beats, palette=colours, finish=S['inst']), (P, N, W, col, tri), rows)
 
 
 def main():

@@ -8,11 +8,12 @@
  * song's results), the same room opens over that screen just for this (YouOver).
  */
 import { Check, ChartNoAxesColumn, Dices, Medal, RefreshCw, RotateCcw, RotateCw, Undo2, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { PARTS, type Part } from '@soundwave/core/chart/types';
 import { dayStreak, type Play } from '@soundwave/core/game/progress';
 import { allStickers, isEarned, wornFrom, type Collection, type Sticker as StickerData } from '@soundwave/core/game/stickers';
-import type { Avatar, StuckOn, StuckStickers } from '@soundwave/core/net/protocol';
+import { online } from '@soundwave/client/client';
+import { isContentId, type AnyCharacter, type Avatar, type StuckOn, type StuckStickers } from '@soundwave/core/net/protocol';
 import { playSfx } from '../audio/sfx';
 import type { Settings } from '../game/settings';
 import { bound, keysOf, pressed } from '../input/bindings';
@@ -20,6 +21,7 @@ import { getInputMode, isTextField, usesFocus } from '../input/inputMode';
 import { focusables, focusEl, focusStart, NAV_EVENT, nearest, TAB_EVENT, type Dir } from '../input/menuNav';
 import { backInput, pads, rightStick } from '../input/pads';
 import { menuPulse } from '../input/rumble';
+import { seenIn } from '../net/serverContent';
 import { DEFAULT_BAND } from '../render/players/roster';
 import type { SongMeta } from '../storage/db';
 import { cleanLook, dressed } from '../storage/worn';
@@ -30,6 +32,8 @@ import { PART_ICON, PART_LABEL } from './icons';
 import { Grooves } from './MatchArt';
 import { characterOf, ROSTER } from './roster';
 import { Seg } from './Seg';
+import { ServerFace } from './ServerCharacters';
+import { useServerCharacters, useServerContent } from './useServerContent';
 import { Sticker } from './Sticker';
 import { usePlayerPicture } from './playerPicture';
 import { finishName, StickerCase } from './StickerCase';
@@ -127,8 +131,17 @@ export function YouRoom(props: Props) {
     return it && mine.find((s) => s.key === it.key);
   };
   const here = spot === null ? undefined : on.find((s) => s.spot === spot);
-  const avatar = useMemo(() => dressed(look, wornFrom(stuck, collection)), [look, stuck, collection]);
-  const who = characterOf(look?.character ?? DEFAULT_BAND[part]);
+  const added = useServerContent();
+  const server = useSyncExternalStore(online.subscribe, () => online.snapshot().info?.name) ?? 'the server';
+  const theirs = useServerCharacters();
+  /** The look as it is shown: a server's character only while that server has it (the choice itself is kept). */
+  const seen = useMemo(() => seenIn(added, look), [look, added]);
+  const avatar = useMemo(() => dressed(seen, wornFrom(stuck, collection)), [seen, stuck, collection]);
+  const custom = theirs.find((c) => c.id === seen?.custom);
+  const own = characterOf(seen?.character ?? DEFAULT_BAND[part]);
+  const who: { id: AnyCharacter; name: string; face?: string } = seen?.custom
+    ? { id: seen.custom, name: custom?.name ?? 'From a server' }
+    : own;
   const cover = (s: StickerData) => (s.kind === 'song' ? songs.get(s.id)?.cover : undefined);
   const [now] = useState(Date.now);
   const streak = useMemo(() => dayStreak(plays, now), [plays, now]);
@@ -178,6 +191,8 @@ export function YouRoom(props: Props) {
   /* The look ---------------------------------------------------------------------------------- */
   // Without anything of the player's own it is no look.
   const wearLook = (next: Avatar) => onLook(cleanLook(next));
+  /** Someone as a look has them. */
+  const being = (id: AnyCharacter): Avatar => (isContentId(id) ? { custom: id } : { character: id });
   /** Goes up when the figure should turn round once, to show a whole new look. */
   const [spin, setSpin] = useState(0);
   /** The look before the first "Surprise me", to go back to. */
@@ -187,7 +202,8 @@ export function YouRoom(props: Props) {
     const colour = () => any(PALETTE)[0];
     setBefore((b) => b ?? { look });
     setSpin((n) => n + 1);
-    wearLook({ character: any(ROSTER.filter((c) => c.id !== who.id)).id, top: colour(), bottom: colour(), finish: colour() });
+    const others = [...ROSTER, ...theirs].map((c) => c.id).filter((id) => id !== who.id);
+    wearLook({ ...being(any(others)), top: colour(), bottom: colour(), finish: colour() });
   };
   const undo = () => {
     if (!before) return;
@@ -421,7 +437,11 @@ export function YouRoom(props: Props) {
         onClick={() => open(t.id)}
       >
         {t.id === 'who' ? (
-          <img src={who.face} alt="" draggable={false} />
+          isContentId(who.id) ? (
+            <ServerFace id={who.id} />
+          ) : (
+            <img src={who.face} alt="" draggable={false} />
+          )
         ) : (
           <ThingPicture
             key={part}
@@ -469,6 +489,11 @@ export function YouRoom(props: Props) {
       <h3 className="look-label" aria-live="polite">
         {who.name}
       </h3>
+      {custom && !custom.files[part] && (
+        <p className="look-note">
+          {custom.name} does not play {PART_LABEL[part].toLowerCase()}: the band’s own stands in.
+        </p>
+      )}
       <div className="look-cast" role="radiogroup" aria-label="Your character" data-nav-group="you-cast">
         {ROSTER.map((c) => (
           <button
@@ -480,9 +505,25 @@ export function YouRoom(props: Props) {
             title={c.name}
             className={c.id === who.id ? 'on' : ''}
             data-autofocus={c.id === who.id ? '' : undefined}
-            onClick={() => wearLook({ ...look, character: c.id })}
+            onClick={() => wearLook({ ...look, custom: undefined, ...being(c.id) })}
           >
             <img src={c.face} alt="" draggable={false} />
+          </button>
+        ))}
+        {theirs.length > 0 && <span className="look-from">From {server}</span>}
+        {theirs.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={c.id === who.id}
+            aria-label={`${c.name}, from ${server}`}
+            title={c.name}
+            className={c.id === who.id ? 'on' : ''}
+            data-autofocus={c.id === who.id ? '' : undefined}
+            onClick={() => wearLook({ ...look, character: undefined, ...being(c.id) })}
+          >
+            <ServerFace id={c.id} />
           </button>
         ))}
       </div>

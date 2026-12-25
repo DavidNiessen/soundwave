@@ -4,7 +4,7 @@
  * shows the others only the stickers it has counted as earned.
  */
 import { cleanStuck } from '@soundwave/core/game/stickers';
-import type { Avatar, StuckStickers, WornStickers } from '@soundwave/core/net/protocol';
+import { isContentId, type Avatar, type StuckStickers, type WornStickers } from '@soundwave/core/net/protocol';
 
 const KEYS = { look: 'soundwave.look', stickers: 'soundwave.stickers-worn' } as const;
 export type Own = keyof typeof KEYS;
@@ -31,7 +31,8 @@ export function cleanLook(raw: unknown): Avatar | null {
   if (!raw || typeof raw !== 'object') return null;
   const from = raw as Record<string, unknown>;
   const out: Record<string, string> = {};
-  for (const k of ['character', 'top', 'bottom', 'finish']) if (typeof from[k] === 'string' && from[k]) out[k] = from[k];
+  for (const k of ['character', 'custom', 'top', 'bottom', 'finish']) if (typeof from[k] === 'string' && from[k]) out[k] = from[k];
+  if (!isContentId(out.custom)) delete out.custom;
   return Object.keys(out).length ? (out as Avatar) : null;
 }
 export const keptLook = () => cleanLook(read(KEYS.look));

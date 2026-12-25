@@ -18,6 +18,9 @@ import {
   type Account,
   type ApiError,
   type Avatar,
+  type ContentItem,
+  type ContentList,
+  type ContentUpload,
   type StuckStickers,
   type Board,
   type SongBoardEntry,
@@ -426,6 +429,25 @@ class OnlineClient {
   onPlayEvent(fn: (e: PlayEvent) => void) {
     this.playListeners.add(fn);
     return () => void this.playListeners.delete(fn);
+  }
+
+  /** How the players' looks are shown on this device (see seeLooksAs). */
+  private seen: (look: Avatar | undefined) => Avatar | undefined = (look) => look;
+  /** The party as the server sent it. */
+  private sentParty: PartyState | null = null;
+  private party(): PartyState | null {
+    const party = this.sentParty;
+    if (!party?.members.some((m) => this.seen(m.avatar) !== m.avatar)) return party;
+    return { ...party, members: party.members.map((m) => ({ ...m, avatar: this.seen(m.avatar) })) };
+  }
+  /**
+   * Every look in the party is seen through `fn` from now on, and whenever this is called again (what
+   * it leaves out may have changed): a character a server added that is switched off here, say.
+   */
+  seeLooksAs(fn: (look: Avatar | undefined) => Avatar | undefined) {
+    this.seen = fn;
+    const party = this.party();
+    if (this.state.party && JSON.stringify(party) !== JSON.stringify(this.state.party)) this.set({ party });
   }
 
   private set(change: Partial<OnlineState>) {
@@ -1124,7 +1146,8 @@ class OnlineClient {
         return;
       }
       case 'party':
-        this.set({ party: msg.party });
+        this.sentParty = msg.party;
+        this.set({ party: this.party() });
         if (msg.party?.phase !== 'playing') {
           this.setBoard(null);
           this.heldStart = null;
@@ -1267,6 +1290,27 @@ class OnlineClient {
   async saveStickers(stickers: StuckStickers) {
     const r = await this.request<{ stickers: StuckStickers }>('/me/stickers', { method: 'PUT', body: { stickers }, auth: true });
     this.set({ stuck: r.stickers });
+  }
+  /** What the server adds to the game. One from before it could add anything adds nothing. */
+  content() {
+    return this.request<ContentList>('/content', { auth: true }).catch((e: unknown): ContentList => {
+      if (isOlderServer(e)) return { items: [], most: 0, used: 0, room: 0 };
+      throw e;
+    });
+  }
+  contentFile(id: string, name: string) {
+    return this.request<Blob>(`/content/${id}/${name}`, { auth: true, file: true });
+  }
+  /** An admin adds something. Sent as a file, which may take longer than an ordinary request. */
+  addContent(upload: ContentUpload) {
+    const raw = new Blob([JSON.stringify(upload)]);
+    return this.request<ContentItem>('/content', { raw, type: 'application/json', auth: true });
+  }
+  renameContent(id: string, name: string) {
+    return this.request<ContentItem>(`/content/${id}/name`, { body: { name }, auth: true });
+  }
+  removeContent(id: string) {
+    return this.request<unknown>(`/content/${id}`, { method: 'DELETE', auth: true });
   }
   showdownRotation() {
     return this.request<SetSong[]>('/showdown/rotation', { auth: true });

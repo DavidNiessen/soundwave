@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STICKER_SPOTS, type Avatar, type CharacterId, type WornSticker } from '@soundwave/core/net/protocol';
+import { isContentId, STICKER_SPOTS, type AnyCharacter, type Avatar, type WornSticker } from '@soundwave/core/net/protocol';
 import { COMMON, OUTPUT, shared } from '../aurora/shared';
 import type { Vec3 } from '../stage/Director';
 import { FLAT, INSTRUMENT, SKIN, figureHere, loadFigure, type Figure } from './figure';
@@ -24,7 +24,7 @@ export interface Player {
   yaw: number;
   /** The part they play, as the venues name it (lead, vox, bass, drums). */
   part: string;
-  character: CharacterId;
+  character: AnyCharacter;
   /** Where in the loop they start, 0..1. */
   phase: number;
   /** How strongly the front spots are on them: 1 for the band, more for the one picked out. */
@@ -40,6 +40,9 @@ export interface Player {
   /** Struck: everything white for a moment. */
   flash?: boolean;
 }
+
+/** How long a place stays empty for a character that is on its way from a server. */
+const STAND_IN_MS = 700;
 
 /** Most colours a figure has (build_players.py checks it). */
 const SWATCHES = 48;
@@ -426,8 +429,18 @@ export class Players {
     d.wants = wants;
     const here = figureHere(p.character, part);
     if (here) return this.dress(p, d, here);
+    // A server's character may take a while to come: until then the band's own stands on an empty place.
+    if (isContentId(p.character) && !d.model)
+      setTimeout(() => {
+        const waits = () => !this.disposed && d.wants === wants && !d.model;
+        if (waits())
+          loadFigure(DEFAULT_BAND[part], part).then(
+            (figure) => waits() && this.dress(p, d, figure),
+            () => {},
+          );
+      }, STAND_IN_MS);
     void loadFigure(p.character, part)
-      // Someone this game does not have (a newer game's character): the band's own stands in.
+      // Someone this game does not have (a newer game's character, or a server's that is gone): the band's own stands in.
       .catch(() => loadFigure(DEFAULT_BAND[part], part))
       .then((figure) => {
         if (!this.disposed && d.wants === wants) this.dress(p, d, figure);
@@ -489,7 +502,7 @@ export class Players {
   private stick(p: Player, d: Drawn) {
     const model = d.model;
     if (!model) return;
-    const spots = spotsOf(model.figure.id as CharacterId, model.figure.part);
+    const spots = spotsOf(model.figure);
     for (const { mesh } of d.stickers.values()) mesh.visible = false;
     const put = (i: number, s?: WornSticker) => {
       const spot = spots[i];
@@ -639,7 +652,7 @@ export class Players {
 /** The colours and the character a player on a part wears; the band's own where they chose none. */
 export function wornBy(avatar: Avatar | undefined, part: string): Pick<Player, 'character' | 'top' | 'bottom' | 'finish' | 'stickers'> {
   return {
-    character: avatar?.character ?? DEFAULT_BAND[partOf(part)],
+    character: avatar?.custom ?? avatar?.character ?? DEFAULT_BAND[partOf(part)],
     top: avatar?.top,
     bottom: avatar?.bottom,
     finish: avatar?.finish,
@@ -661,5 +674,12 @@ export const FOCUS = 1.15;
 
 /** Fetches everyone a stage opens with, so they stand there from its first frame. A missing one holds up nothing. */
 export async function fetchPlayers(who: { part: string; avatar?: Avatar }[]): Promise<void> {
-  await Promise.allSettled(who.map((w) => loadFigure(wornBy(w.avatar, w.part).character, partOf(w.part))));
+  await Promise.allSettled(
+    who.map((w) => {
+      const { character } = wornBy(w.avatar, w.part);
+      const figure = loadFigure(character, partOf(w.part));
+      // The stage does not wait long for a server: whoever is still on the way comes on later.
+      return isContentId(character) ? Promise.race([figure, new Promise((r) => setTimeout(r, STAND_IN_MS * 2))]) : figure;
+    }),
+  );
 }

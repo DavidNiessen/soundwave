@@ -485,8 +485,12 @@ export class Stage {
     this.ring?.strike(from, to, ms);
   }
 
-  /** Dresses each part's band member as the player on that part, or as themselves where nobody is. */
-  setAvatars(avatars: Avatars) {
+  /**
+   * Dresses each part's band member as the player on that part, or as themselves where nobody is.
+   * `seats`: a Showdown's players on the ring as they look now, for those who stand there.
+   */
+  setAvatars(avatars: Avatars, seats?: RingSeat[]) {
+    if (seats) this.ring?.dress(seats);
     for (const p of this.players) {
       const a = avatars[(p.part === 'vox' ? 'vocals' : p.part) as Part];
       Object.assign(p, wornBy(a, p.part));
