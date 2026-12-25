@@ -108,8 +108,8 @@ type Tab = 'play' | 'online' | 'edit' | 'stage' | 'stickers' | 'replays';
 const TABS: [Tab, string][] = [
   ['play', 'Play'],
   ['online', 'Online'],
-  ['edit', 'Edit'],
   ['stickers', 'Stickers'],
+  ['edit', 'Edit'],
   ['stage', 'Stage'],
   ['replays', 'Replays'],
 ];
