@@ -16468,6 +16468,129 @@ button.color-own {
   }
 }
 
+/* The sticker shelf under the sets: a slim piece of the case, with the last stickers and the nearest one. */
+.sticker-shelf {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  height: 5rem;
+  margin-top: 0.2rem;
+  padding: 0 1.4rem 0 1rem;
+  border: 0.35rem solid #0b0a0f;
+  border-radius: var(--r-l);
+  background: linear-gradient(200deg, #7d4dff, #5529d6);
+  box-shadow: 0 0 0 0.12rem #a9a3b8;
+  color: #fff;
+  text-align: left;
+  transition: filter 0.15s;
+}
+.sticker-shelf:is(:hover, :focus-visible) {
+  filter: brightness(1.12);
+}
+.shelf-last {
+  display: flex;
+  flex: none;
+}
+.shelf-last > span {
+  width: 4.3rem;
+  margin: -0.5rem -0.35rem -0.5rem 0;
+  transform: rotate(var(--turn));
+  transition: transform 0.28s var(--ease);
+}
+.sticker-shelf:is(:hover, :focus-visible) .shelf-last > span {
+  transform: rotate(0deg);
+}
+.shelf-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.shelf-next {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.4rem;
+  min-width: 0;
+}
+.shelf-goal {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  text-align: right;
+  line-height: 1.2;
+}
+.shelf-goal > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shelf-far {
+  display: grid;
+  flex: 0 0 clamp(8rem, 16vw, 15rem);
+  gap: 0.35rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.shelf-far .meter {
+  background: rgb(11 10 15 / 0.45);
+}
+.shelf-far .meter > span {
+  background: #fff;
+}
+@media (max-width: 640px) {
+  .sticker-shelf {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.9rem;
+    height: auto;
+    padding: 0.8rem 0.9rem;
+  }
+  .shelf-last > span {
+    width: 3.4rem;
+    margin-block: 0;
+  }
+  .shelf-last > :nth-child(n + 4) {
+    display: none;
+  }
+  .shelf-next {
+    flex: 1 0 100%;
+  }
+  .shelf-goal {
+    flex: 1;
+    text-align: left;
+  }
+}
+@media (max-height: 560px) and (min-width: 641px) {
+  .sticker-shelf {
+    height: 3rem;
+  }
+  .shelf-last > span {
+    width: 2.8rem;
+  }
+}
+
+.online-poster > .shelf-last {
+  position: absolute;
+  right: 7%;
+  bottom: 8%;
+  width: min(90%, 21rem);
+}
+.online-poster > .shelf-last > span {
+  flex: 1;
+  width: auto;
+  margin: 0 -0.7rem 0 0;
+}
+.online-poster:is(:hover, :focus-visible) > .shelf-last > span {
+  transform: rotate(0deg);
+}
+
 /* Wearing stickers: laid out as the look is, the figure up close on the right */
 .wear-figure {
   position: absolute;
@@ -16482,6 +16605,24 @@ button.color-own {
 }
 .wear-figure:active {
   cursor: grabbing;
+}
+.wear-around {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 1.6rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.wear-around > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.6rem;
+  background: rgb(11 10 15 / 0.85);
+  color: #fff;
+  font-weight: 600;
 }
 .wear-spots {
   display: grid;
@@ -16565,6 +16706,11 @@ button.color-own {
     height: 40vh;
     -webkit-mask: none;
     mask: none;
+  }
+  .wear-around {
+    top: calc(40vh + 0.4rem);
+    bottom: auto;
+    right: 1rem;
   }
   .wear-page .wear-words {
     margin-top: 38vh;

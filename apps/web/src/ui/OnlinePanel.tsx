@@ -25,6 +25,9 @@ import { MODES } from './PartyScreen';
 import { download, InviteCard } from './ServerAdmin';
 import { hostOf, WhereDoors } from './WayIn';
 import { FitTitle } from './FitTitle';
+import { LastStickers } from './StickerShelf';
+import type { SongMeta } from '../storage/db';
+import type { Collection } from '@soundwave/core/game/stickers';
 
 /** A role as players read it: the server's owner is its admin. */
 const ROLE_LABEL: Record<Role, string> = { owner: 'Admin', moderator: 'Moderator', player: 'Player' };
@@ -42,6 +45,10 @@ export interface OnlinePanelProps {
   part: Part;
   /** The main menu's own actions (settings, exit…), kept while this tab declares its own. */
   base: Action[];
+  /** The player's stickers: a few lie on the way to their case. */
+  collection: Collection;
+  songs: readonly SongMeta[];
+  onStickers(): void;
   /** Counts the presses of the player's name in the menu's head, which opens their account. */
   accountSignal: number;
 }
@@ -96,7 +103,19 @@ function SignedOut({ settings, onParty, onPartyInvite, base }: OnlinePanelProps)
 }
 
 /** Signed in: the party, the server's boards and songs, who is online, and the account. */
-function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, part, accountSignal }: OnlinePanelProps) {
+function SignedIn({
+  settings,
+  onParty,
+  onPartyInvite,
+  onBoards,
+  onAdmin,
+  base,
+  part,
+  collection,
+  songs,
+  onStickers,
+  accountSignal,
+}: OnlinePanelProps) {
   const s = useSyncExternalStore(online.subscribe, online.snapshot);
   const hints = useHints(settings);
   /** The window open over the tab: the account, an invite, or the server's tools. */
@@ -191,9 +210,11 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
   );
 
   // Each is a poster as well as a shortcut, so a controller and a finger reach it too.
-  const more: [string, string, Who, string, () => void][] = [
+  const more: [string, string, Who | null, string, () => void][] = [
     ['party-boards', 'party.boards', 'lead', 'Leaderboards', onBoards],
     ['party-avatar', 'party.avatar', 'vocals', 'Your look', onAvatar],
+    // The menu's own shortcut to the case works here too, and presses this.
+    ['progress', 'home.progress', null, 'Stickers', onStickers],
     ['party-invite', 'party.invite', 'bass', 'Invite friends', () => setModal('invite')],
   ];
   if (mod) more.push(['party-admin', 'party.admin', 'drums', 'Run the server', onAdmin]);
@@ -201,7 +222,7 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
   const poster = ([id, binding, who, label, run]: (typeof more)[number]) => (
     <button key={id} type="button" className="tile poster online-poster" data-action={id} onClick={run}>
       <Grooves />
-      <Figure who={who} />
+      {who ? <Figure who={who} /> : <LastStickers collection={collection} songs={songs} count={3} />}
       <span className="tile-text">
         {/* A long word may break where it is spelled apart. */}
         <span className="tile-title">{label === 'Leaderboards' ? 'Leader\u00adboards' : label}</span>

@@ -55,7 +55,8 @@ export function StickerDrop({ earned, songs, settings, onPick, onClose }: Props)
     if (!up) return;
     const open = () => {
       if (document.querySelector('[data-modal]')) return false;
-      playSfx('launch');
+      playSfx('sticker-lift');
+      menuPulse('select');
       pick.current(0);
       return true;
     };
@@ -107,7 +108,7 @@ export function StickerDrop({ earned, songs, settings, onPick, onClose }: Props)
                 type="button"
                 data-ring="none"
                 data-nav-skip
-                data-sfx="launch"
+                data-sfx="sticker-lift"
                 aria-label={`Pick up ${x.name}`}
                 title={x.got}
                 onClick={() => onPick(i + 1)}
@@ -118,7 +119,7 @@ export function StickerDrop({ earned, songs, settings, onPick, onClose }: Props)
             {rest.length > MORE && <span className="num">+{rest.length - MORE}</span>}
           </div>
         )}
-        <button type="button" className="btn primary" data-sfx="launch" data-nav-skip onClick={() => onPick(0)}>
+        <button type="button" className="btn primary" data-sfx="sticker-lift" data-nav-skip onClick={() => onPick(0)}>
           Pick it up
           <Hint {...keysOf('results.sticker')} {...hints} />
         </button>

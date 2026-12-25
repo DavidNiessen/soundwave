@@ -107,8 +107,7 @@ export const COMMANDS: Command[] = [
     { id: 'home.install', label: 'Get the app', key: 'KeyI' },
     // No controller button: the shoulder buttons reach the tab, and the Stage tab's New stage has this one.
     { id: 'home.together', label: 'Online tab', key: 'KeyT' },
-    // No controller button either: its button in the menu's head is reached with the stick.
-    { id: 'home.progress', label: 'Your progress', key: 'KeyP' },
+    { id: 'home.progress', label: 'Your stickers and progress', key: 'KeyP', pad: 'b7' },
     { id: 'home.replayKeep', label: 'Keep a replay', key: 'KeyK', pad: 'b8' },
     { id: 'home.replayExport', label: 'Export a replay’s video', key: 'KeyV', pad: 'b11' },
   ]),
@@ -198,7 +197,7 @@ export const COMMANDS: Command[] = [
     { id: 'stickers.next', label: 'Next page, or sticker', key: 'Period', pad: 'b7' },
     { id: 'stickers.flip', label: 'Turn a sticker over', key: 'KeyF', pad: 'b3' },
     { id: 'stickers.lights', label: 'Lights on or off', key: 'KeyL', pad: 'b8' },
-    { id: 'stickers.wear', label: 'Wear your stickers', key: 'KeyW', pad: 'b11' },
+    { id: 'stickers.wear', label: 'Wear your stickers', key: 'KeyW', pad: 'b9' },
   ]),
   // Sticking stickers on; the menus' tab keys go from place to place.
   ...cmd('wear', [
@@ -206,6 +205,7 @@ export const COMMANDS: Command[] = [
     { id: 'wear.left', label: 'Turn the sticker left', key: 'Comma', pad: 'b6' },
     { id: 'wear.right', label: 'Turn the sticker right', key: 'Period', pad: 'b7' },
     { id: 'wear.off', label: 'Take the sticker off', key: 'KeyX', pad: 'b2' },
+    { id: 'wear.around', label: 'Turn the player around', key: 'KeyR', pad: 'b8' },
   ]),
   // Your look, edited on the Online tab.
   ...cmd('look', [

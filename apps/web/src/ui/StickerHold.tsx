@@ -17,7 +17,9 @@ import {
 import { playSfx } from '../audio/sfx';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
+import { getInputMode, usesFocus } from '../input/inputMode';
 import { NAV_EVENT, type Dir } from '../input/menuNav';
+import { rightStick } from '../input/pads';
 import { menuPulse } from '../input/rumble';
 import type { SongMeta } from '../storage/db';
 import { CONFIRM_HINT, Hint, useHints } from './actions';
@@ -59,9 +61,8 @@ function useTurning() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const still = reduced();
-      for (const pad of navigator.getGamepads?.() ?? []) {
-        const [x = 0, y = 0] = pad ? [pad.axes[2], pad.axes[3]] : [];
-        if (Math.hypot(x, y) < 0.15) continue;
+      const { x, y } = rightStick();
+      if (x || y) {
         v.toY = x * 45;
         v.toX = -y * 32;
         v.at = now;
@@ -148,6 +149,22 @@ export function StickerHold({ list, start, songs, settings, checked, onWear, onC
   const enterRef = useRef(enter);
   useEffect(() => enterRef.current(-1), []);
 
+  /** Light runs over the foil of a finish that is earned: silver, gold, holo and glow each have their own sound. */
+  const shine = (f: Finish | -1) => {
+    if (f > 0 && f <= s.finish) playSfx('sticker-shine', { index: f - 1 });
+  };
+  const shineRef = useRef(shine);
+  shineRef.current = shine;
+  useEffect(() => {
+    // After the sound of it being picked up, or of the one before being laid aside.
+    const t = window.setTimeout(() => shineRef.current(s.finish), 220);
+    return () => clearTimeout(t);
+  }, [s.key, s.finish]);
+  const lookAt = (f: Finish) => {
+    if (f !== look) shine(f);
+    setLook(f);
+  };
+
   const several = list.length > 1;
   const go = (d: -1 | 1) => {
     if (!several) return;
@@ -187,7 +204,8 @@ export function StickerHold({ list, start, songs, settings, checked, onWear, onC
   const cover = s.kind === 'song' ? songs.get(s.id)?.cover : undefined;
   const d = outlineOf(s);
   const turnOver = () => {
-    playSfx('tab');
+    playSfx('sticker-flip');
+    menuPulse('select');
     flip();
   };
   const how =
@@ -321,8 +339,8 @@ export function StickerHold({ list, start, songs, settings, checked, onWear, onC
                   aria-pressed={f.finish === look}
                   data-autofocus={f.finish === look ? '' : undefined}
                   data-sfx="move"
-                  onFocus={(e) => e.currentTarget.matches(':focus-visible') && setLook(f.finish)}
-                  onClick={() => setLook(f.finish)}
+                  onFocus={() => usesFocus(getInputMode()) && lookAt(f.finish)}
+                  onClick={() => lookAt(f.finish)}
                 >
                   <Sticker sticker={s} finish={f.finish} label={f.label} cover={cover} />
                   <span>
@@ -336,7 +354,14 @@ export function StickerHold({ list, start, songs, settings, checked, onWear, onC
           )}
           <div className="sticker-acts">
             {s.finish >= 0 && (
-              <button type="button" className="btn" data-action="sticker-wear" data-nav-skip onClick={() => onWear(s)}>
+              <button
+                type="button"
+                className="btn"
+                data-action="sticker-wear"
+                data-sfx="sticker-lift"
+                data-nav-skip
+                onClick={() => onWear(s)}
+              >
                 <Shirt strokeWidth={ICON_STROKE} aria-hidden />
                 Wear it
                 <Hint {...keysOf('stickers.wear')} {...hints} />

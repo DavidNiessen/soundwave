@@ -2458,6 +2458,7 @@ export function App() {
           replays={replays}
           replayActions={replayActions}
           onSettings={() => setView({ name: 'settings', back: view })}
+          collection={collection}
           onProgress={() => {
             void refreshTally();
             setView({ name: 'progress' });

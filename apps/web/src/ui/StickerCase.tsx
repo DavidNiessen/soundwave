@@ -16,6 +16,9 @@ import {
 } from '@soundwave/core/game/stickers';
 import { playSfx } from '../audio/sfx';
 import { keysOf } from '../input/bindings';
+import { getInputMode, usesFocus } from '../input/inputMode';
+import { focusEl, NAV_EVENT, type Dir } from '../input/menuNav';
+import { confirmInput } from '../input/pads';
 import { menuPulse } from '../input/rumble';
 import type { SongMeta } from '../storage/db';
 import { Hint, useActions, type Action, type useHints } from './actions';
@@ -94,14 +97,45 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
     setKind(k);
     setIndex(0);
   };
-  const turnPage = (d: -1 | 1) => {
+  const grid = useRef<HTMLDivElement>(null);
+  /** The stickers changed under the focus: it goes along to the one that is chosen now. */
+  const follow = useRef(false);
+  useEffect(() => {
+    if (!follow.current) return;
+    follow.current = false;
+    if (!usesFocus(getInputMode())) return;
+    const el = grid.current?.querySelector<HTMLElement>('[data-autofocus]');
+    if (el) focusEl(el, false);
+  }, [kind, page]);
+  const turnPage = (d: -1 | 1, place = at % PAGE) => {
     const to = page + d;
-    if (to < 0 || to >= pages) return;
+    if (to < 0 || to >= pages) return false;
     playSfx('tab');
     menuPulse(d < 0 ? 'tab-left' : 'tab-right');
+    follow.current = true;
     // The same place on the other page, or its last sticker.
-    setIndex(Math.min(list.length - 1, to * PAGE + (at % PAGE)));
+    setIndex(Math.min(list.length - 1, to * PAGE + place));
+    return true;
   };
+  const turnRef = useRef(turnPage);
+  turnRef.current = turnPage;
+  // Left and right run on over the edge of a page onto the next one.
+  useEffect(() => {
+    const el = grid.current!;
+    const move = (e: Event) => {
+      const { dir } = (e as CustomEvent<{ dir: Dir }>).detail;
+      if (dir !== 'left' && dir !== 'right') return;
+      const all = Array.from(el.children) as HTMLElement[];
+      const n = all.indexOf((e.target as HTMLElement).closest<HTMLElement>('.sticker-place')!);
+      if (n < 0) return;
+      const wide = all.filter((x) => x.offsetTop === all[0].offsetTop).length;
+      const row = Math.floor(n / wide) * wide;
+      const last = Math.min(row + wide, all.length) - 1;
+      if (dir === 'right' ? n === last && turnRef.current(1, row) : n === row && turnRef.current(-1, row + wide - 1)) e.preventDefault();
+    };
+    el.addEventListener(NAV_EVENT, move);
+    return () => el.removeEventListener(NAV_EVENT, move);
+  }, []);
   const several = pages > 1;
   useActions([
     ...actions,
@@ -114,6 +148,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
       bar: false,
       run: () => {
         playSfx('tab');
+        follow.current = true;
         show(KINDS[(KINDS.findIndex(([k]) => k === kind) + 1) % KINDS.length][0]);
       },
     },
@@ -171,7 +206,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
             </FinishChip>
           ))}
         </div>
-        <button type="button" className="btn small" data-action="sticker-wear" onClick={onWear}>
+        <button type="button" className="btn small" data-action="sticker-wear" data-sfx="sticker-lift" onClick={onWear}>
           <Shirt strokeWidth={ICON_STROKE} aria-hidden />
           Wear them
           <Hint {...keysOf('stickers.wear')} {...hints} />
@@ -181,7 +216,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
         <div className={`sticker-lid ${kind}`} ref={lid} onPointerMove={shine}>
           <span className="sticker-corners" aria-hidden />
           {!s && <p className="sticker-none">Every song you add is one more sticker to earn.</p>}
-          <div className="sticker-grid" data-nav-group="stickers">
+          <div className="sticker-grid" data-nav-group="stickers" ref={grid}>
             {list.slice(page * PAGE, (page + 1) * PAGE).map((x, i) => {
               const n = page * PAGE + i;
               return (
@@ -191,6 +226,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick, onWear 
                   className={`sticker-place ${n === at ? 'on' : ''}`}
                   style={{ '--turn': `${TURN[i]}deg` } as CSSProperties}
                   data-ring="none"
+                  data-sfx="sticker-lift"
                   data-autofocus={n === at ? '' : undefined}
                   aria-label={`${x.name}, ${finishName(x.finish)}`}
                   onFocus={() => setIndex(n)}
@@ -283,9 +319,9 @@ function Panel({ s, cover, hints, onPick }: { s: StickerData; cover?: Blob; hint
             ))}
           </ul>
         )}
-        <button type="button" className="btn primary wide" data-sfx="launch" onClick={onPick}>
+        <button type="button" className="btn primary wide" data-sfx="sticker-lift" onClick={onPick}>
           Pick it up
-          {hints.mode === 'keyboard' && <Hint kbd="Enter" {...hints} />}
+          {usesFocus(hints.mode) && <Hint kbd="Enter" pad={confirmInput(hints.style)} {...hints} />}
         </button>
       </div>
     </section>

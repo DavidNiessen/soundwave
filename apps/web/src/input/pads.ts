@@ -217,6 +217,15 @@ class PadHub {
 
 export const pads = new PadHub();
 
+/** Where the right stick of any controller is held, -1..1 each way; 0 and 0 at rest. For what follows it, frame by frame. */
+export function rightStick(): { x: number; y: number } {
+  for (const pad of navigator.getGamepads?.() ?? []) {
+    const [x = 0, y = 0] = pad ? [pad.axes[2], pad.axes[3]] : [];
+    if (Math.hypot(x, y) >= 0.15) return { x, y };
+  }
+  return { x: 0, y: 0 };
+}
+
 /** Glyph style to show: the chosen one, or the one matching the controller in use. */
 export const resolveStyle = (pref: 'auto' | GlyphStyle, family: PadFamily): GlyphStyle => (pref === 'auto' ? styleFor(family) : pref);
 

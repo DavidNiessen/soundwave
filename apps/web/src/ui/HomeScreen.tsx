@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import type { AnalysisStatus } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
 import { formatTime, SET_MAX, suggestSets, type PlayTab, type SuggestedSet } from '../game/setlist';
+import type { Collection } from '@soundwave/core/game/stickers';
 import type { SongMeta } from '../storage/db';
 import { getInputMode, useInputMode, usesFocus } from '../input/inputMode';
 import type { Settings } from '../game/settings';
@@ -33,6 +34,7 @@ import { useStageBrowser } from './StageBrowser';
 import { TrackPicker, type TrackPickerProps } from './TrackPicker';
 import { ReplaysPanel, type ReplayActions, type ReplayCommands } from './ReplaysPanel';
 import { ExportsChip } from './ExportProgress';
+import { StickerShelf } from './StickerShelf';
 import type { ReplayMeta } from '../storage/replays';
 import { useStageCovered } from './useStageCovered';
 import { useSlide } from './useSlide';
@@ -65,7 +67,7 @@ interface Props {
   onSet(ids: string[]): void;
   onAdd(): void;
   /** What the Online tab needs: the party, the server's boards and songs, the player's look. */
-  online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal'>;
+  online: Omit<OnlinePanelProps, 'base' | 'settings' | 'accountSignal' | 'collection' | 'songs' | 'onStickers'>;
   /** The player is in a party: the Online tab shows a dot. */
   inParty: boolean;
   /** What the Edit tab's list of tracks needs to bring songs in and open them in the editor. */
@@ -74,7 +76,9 @@ interface Props {
   replays: ReplayMeta[];
   replayActions: ReplayActions;
   onSettings(): void;
-  /** Opens the player's history, streaks and milestones. */
+  /** The player's stickers, a few of which lie under the sets. */
+  collection: Collection;
+  /** Opens the sticker case, and the player's history and streaks. */
   onProgress(): void;
   /** The player's stages changed in the Stage tab. */
   onStages(next: Settings['stage']): void;
@@ -163,6 +167,7 @@ export function HomeScreen({
   replays,
   replayActions,
   onSettings,
+  collection,
   onProgress,
   onStages,
   onExit,
@@ -261,7 +266,7 @@ export function HomeScreen({
       run: () => pickTab('online'),
     },
     { id: 'settings', label: 'Settings', icon: SettingsIcon, ...keysOf('home.settings'), bar: false, run: onSettings },
-    { id: 'progress', label: 'Progress', icon: Medal, ...keysOf('home.progress'), bar: false, run: onProgress },
+    { id: 'progress', label: 'Progress', icon: Medal, ...keysOf('home.progress'), bar: tab === 'replays', run: onProgress },
     ...(update
       ? [{ id: 'update', label: `Update to ${update}`, icon: Download, ...keysOf('home.update'), bar: false, run: onUpdate }]
       : []),
@@ -402,7 +407,6 @@ export function HomeScreen({
           {tab === 'edit' && headBtn('new', 'New track', 'home.new', () => setPicks((n) => n + 1))}
           {tab === 'stage' && !stage.editing && headBtn('new-stage', 'New stage', 'stages.new', stage.add)}
           {tab === 'online' && account && headBtn('party-account', account, 'party.signOut', () => setAccountPresses((n) => n + 1))}
-          {((tab === 'play' && !empty) || tab === 'replays') && headBtn('progress', 'Progress', 'home.progress', onProgress)}
           {headBtn('settings', 'Settings', 'home.settings', onSettings)}
         </div>
       </header>
@@ -427,7 +431,15 @@ export function HomeScreen({
           />
         ) : tab === 'online' ? (
           // The panel titles itself: signed out, its landing page has a title of its own.
-          <OnlinePanel {...online} settings={settings} base={common} accountSignal={accountPresses} />
+          <OnlinePanel
+            {...online}
+            settings={settings}
+            base={common}
+            collection={collection}
+            songs={deck}
+            onStickers={onProgress}
+            accountSignal={accountPresses}
+          />
         ) : tab === 'play' && empty ? (
           // Nothing to play yet: the whole screen says what to do first, or that a server may have songs.
           <section className="first-scene" aria-label={playTab === 'connecting' ? 'Getting the server’s songs' : 'Add your music'}>
@@ -524,6 +536,7 @@ export function HomeScreen({
                 );
               })}
             </div>
+            <StickerShelf collection={collection} songs={deck} hints={{ mode, style }} onOpen={onProgress} />
           </>
         ) : (
           <>

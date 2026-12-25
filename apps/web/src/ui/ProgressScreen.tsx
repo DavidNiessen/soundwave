@@ -79,6 +79,8 @@ export function ProgressScreen({ plays, collection, songs: library, settings, on
   const row = useSlide<HTMLDivElement>(tab);
   useEffect(() => {
     const onTab = (e: Event) => {
+      // A sticker in the hand, or being worn, has these buttons for itself.
+      if (document.querySelector('[data-modal]')) return;
       const d = (e as CustomEvent<number>).detail;
       const next = TABS[TABS.findIndex(([id]) => id === tabRef.current) + d]?.[0];
       if (!next) return;
