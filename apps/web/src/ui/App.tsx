@@ -1850,6 +1850,12 @@ export function App() {
     });
   }, [onlineState.party, onlineState.account, onlineState.info, settings.shareSongs, settings.serverSongs, byId, server.held]);
 
+  // What the last song brought is forgotten as the next one begins, so having finished one song is
+  // never taken for having finished another.
+  useEffect(() => {
+    if (playingParty) setLastRun(undefined);
+  }, [playingParty]);
+
   /** A party's song is over: the score is kept here as any other, and the party gets it. */
   const finishPartySong = (run: Run, results: Results, inputs?: ReplayInputs) => {
     void keepScore(run, results, inputs);
@@ -2382,6 +2388,7 @@ export function App() {
           onLeft={goOnline}
           onPartyInvite={(invite) => acceptRef.current(invite)}
           lastRun={lastRun}
+          launching={launch === 'in'}
           partsOf={(id) => songParts(id, thin)}
           onPickSongs={() => setView({ name: 'library', from: 'party' })}
           onSettings={(patch) => updateSettings({ ...settings, ...patch })}

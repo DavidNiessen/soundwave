@@ -10273,6 +10273,31 @@ button.color-own {
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
+/* Through a song before the others: the board stands in the middle of the page, not over a highway. */
+.scores-wait {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+  gap: 1.4rem;
+  padding-block: 5rem 1.4rem;
+}
+.podium-page .scores-wait .podium-title {
+  font-size: clamp(2.4rem, 6vw, 5.6rem);
+  animation: none;
+}
+.scores-wait .party-board {
+  position: static;
+  width: min(34rem, 100%);
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+.scores-wait .btn {
+  flex: none;
+}
 /* The name lands with the winner's step. */
 .podium-title,
 .podium-line {
