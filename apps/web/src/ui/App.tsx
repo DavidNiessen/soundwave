@@ -38,6 +38,7 @@ import {
   onMac,
   toggledMode,
 } from '../game/displayMode';
+import { loadModifiers, noMissKey, runKey, saveModifiers, type Modifier } from '../game/noMiss';
 import {
   loadPick,
   loadSetlist,
@@ -169,6 +170,8 @@ type EditorView = { name: 'editor'; song: SongMeta; back: View; tested?: Results
 
 /** A set being played: its songs with their charts, where it is, and what has been scored so far. */
 interface Run {
+  /** What changes its rules (nothing when absent). */
+  modifiers?: Modifier[];
   songs: SongMeta[];
   charts: Chart[];
   index: number;
@@ -346,6 +349,11 @@ export function App() {
   const setSetlist = useCallback((next: string[]) => {
     setSetlistState(next);
     saveSetlist(next);
+  }, []);
+  const [modifiers, setModifiersState] = useState<Modifier[]>(loadModifiers);
+  const setModifiers = useCallback((next: Modifier[]) => {
+    setModifiersState(next);
+    saveModifiers(next);
   }, []);
   const setPick = useCallback((next: Pick) => {
     setPickState(next);
@@ -1251,6 +1259,7 @@ export function App() {
           results: [],
           pick: use,
           lobby,
+          modifiers,
         },
         0,
         true,
@@ -1505,7 +1514,7 @@ export function App() {
     });
   };
 
-  const finish = async (run: Run, results: Results, inputs?: ReplayInputs) => {
+  const finish = async (run: Run, results: Results, inputs?: ReplayInputs, speed?: number) => {
     const song = run.songs[run.index];
     const best = await keepScore(run, results, inputs);
     let detail: RunDetail | undefined;
@@ -1513,7 +1522,7 @@ export function App() {
       const heard = await analysisManager.analysis(song.id).catch(() => undefined);
       detail = runDetail(run.charts[run.index], inputs, heard?.sections);
     }
-    setView({ name: 'results', run: withResult(run, { song, results, best, detail }) });
+    setView({ name: 'results', run: withResult(run, { song, results, best, detail, speed }) });
   };
 
   /* Playing together ------------------------------------------------------------------------ */
@@ -2218,6 +2227,8 @@ export function App() {
     const song = run.songs[run.index];
     const more = !run.party && run.index + 1 < run.songs.length;
     const partyRun = run.party;
+    const { part, difficulty } = run.charts[run.index];
+    const recordKey = runKey(song.id, part, difficulty);
     content = (
       <PlayScreen
         key={view.key}
@@ -2241,12 +2252,14 @@ export function App() {
         }}
         onSkip={more ? () => void playAt(withResult(run, { song, results: null }), run.index + 1) : undefined}
         // A test play keeps no score: it goes back to the editor with how it went.
-        onFinish={(r, inputs) => {
+        onFinish={(r, inputs, speed) => {
           if (partyRun) finishPartySong(run, r, inputs);
           else if (run.test) setView({ ...run.test.back, tested: r });
-          else void finish(run, r, inputs);
+          else void finish(run, r, inputs, speed);
         }}
         avatars={avatarsFor(run.charts[run.index].part)}
+        noMiss={run.modifiers?.includes('no-miss') ? noMissKey(recordKey, run.modifiers) : undefined}
+        speedUp={run.modifiers?.includes('speed-up') ? recordKey : undefined}
         together={
           partyRun
             ? {
@@ -2347,6 +2360,8 @@ export function App() {
           scores={scores}
           settings={settings}
           onPick={setPick}
+          modifiers={modifiers}
+          onModifiers={setModifiers}
           onStart={() => void start(view)}
           onBack={() => (view.from === 'library' ? setView({ name: 'library' }) : goHome())}
           onSettings={() => setView({ name: 'settings', back: view })}
@@ -2395,6 +2410,8 @@ export function App() {
           song={r.song}
           subtitle={subtitle(run)}
           results={r.results!}
+          noMiss={run.modifiers?.includes('no-miss')}
+          speed={r.speed}
           part={run.charts[run.index].part}
           best={r.best}
           detail={r.detail}
