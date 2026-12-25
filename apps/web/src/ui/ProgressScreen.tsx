@@ -46,6 +46,8 @@ interface Props {
   onPlay(songId: string): void;
   /** Picks up one of a row of stickers. */
   onSticker(list: Sticker[], index: number): void;
+  /** Opens the stickers to wear. */
+  onWear(): void;
   onBack(): void;
 }
 
@@ -65,7 +67,7 @@ const PAGE = 60;
 const longDate = (d: Date) => d.toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
 const songs = (n: number) => (n === 1 ? '1 song' : `${n.toLocaleString('en-US')} songs`);
 
-export function ProgressScreen({ plays, collection, songs: library, settings, onPlay, onSticker, onBack }: Props) {
+export function ProgressScreen({ plays, collection, songs: library, settings, onPlay, onSticker, onWear, onBack }: Props) {
   const hints = useHints(settings);
   const [tab, setTab] = useState<Tab>(lastTab);
   const pick = (t: Tab) => {
@@ -133,7 +135,7 @@ export function ProgressScreen({ plays, collection, songs: library, settings, on
         plays && (
           <main className="progress-body" id="progress-panel" role="tabpanel" aria-labelledby={`progress-tab-${tab}`} key={tab}>
             {tab === 'stickers' ? (
-              <StickerCase collection={collection} songs={library} hints={hints} actions={actions} onPick={onSticker} />
+              <StickerCase collection={collection} songs={library} hints={hints} actions={actions} onPick={onSticker} onWear={onWear} />
             ) : tab === 'overview' ? (
               <Overview plays={plays} progress={progress} />
             ) : (

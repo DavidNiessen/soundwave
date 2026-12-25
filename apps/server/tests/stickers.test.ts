@@ -4,6 +4,7 @@ import { GameSession } from '@soundwave/core/game/GameSession';
 import { ReplayRecorder } from '@soundwave/core/game/replay';
 import type { ResultLine, ScoreSubmission, SongScore } from '@soundwave/core/net/protocol';
 import { Store, type UserRow } from '../src/db.ts';
+import { Profiles } from '../src/profiles.ts';
 import { Scores } from '../src/scores.ts';
 
 const chartOf = (part: Part = 'lead', difficulty: Difficulty = 'hard', seconds = 60, every = 0.5): Chart => ({
@@ -207,4 +208,33 @@ describe('the stickers that take other players', () => {
     scores.stickers.partyResults('showdown', lines, [ana.id]);
     expect(secrets(ana)).toContain('last');
   });
+});
+
+it('lets others see a sticker worn only as far as its player has earned it here', async () => {
+  const ana = user('ana');
+  const profiles = new Profiles(store, (id) => scores.stickers.tally(id));
+  profiles.setAvatar(ana, { top: '#ff5a72' });
+  profiles.setStuck(ana, {
+    lead: [
+      { spot: 1, key: 'm:plays' },
+      { spot: 2, key: 'x:last' },
+      { spot: 3, key: `s:${SONG}` },
+    ],
+  });
+  expect(profiles.lookOf('ana')).toEqual({ top: '#ff5a72' });
+
+  for (let i = 1; i <= 10; i++) {
+    const chart = chartOf(i % 2 ? 'lead' : 'drums');
+    await scores.submit(ana, send(chart, run(chart, { seed: i })));
+    later(90);
+  }
+  // Ten songs, and the one song on both of its parts. Nobody won a Showdown.
+  const worn = profiles.lookOf('ana')!.stickers!.lead!;
+  expect(worn.map((s) => s.key)).toEqual(['m:plays', `s:${SONG}`]);
+  expect(worn[0]).toMatchObject({ spot: 1, label: '10' });
+  expect(worn[1]).toMatchObject({ spot: 3, name: 'Song', artist: 'Band' });
+
+  // A moderator takes the runs back: the stickers go with them.
+  for (const { id } of store.db.prepare('SELECT id FROM plays').all() as { id: string }[]) scores.stickers.forget(id);
+  expect(profiles.lookOf('ana')).toEqual({ top: '#ff5a72' });
 });

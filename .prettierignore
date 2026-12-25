@@ -16,3 +16,6 @@ local-audio/
 # Written by the Readme Studio workflow and the studio export
 README.md
 readme.config.json
+
+# Written by tools/stage/players/find_spots.mjs
+apps/web/src/render/players/spots.json

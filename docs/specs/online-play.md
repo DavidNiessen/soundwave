@@ -618,7 +618,7 @@ host/server → client
 - **Leaderboards:** `GET /boards/:songId/:chartId/:part/:difficulty`, `POST /scores`.
 - **Shared songs:** `GET /songs?query=`, `POST /songs`, `GET /songs/:id`.
 - **Covers:** `GET /covers/:songId.jpg`.
-- **Profiles:** `GET /profiles/:id`, `PUT /me/profile`.
+- **Profiles:** `GET /profiles/:id`, `PUT /me/profile`, `PUT /me/stickers`.
 - **Invites:** `POST /invites`, `POST /keys` (owner/moderators).
 - **Replays:** `GET /replays/:scoreId`, `POST /replays` (share), `GET /replays?song=`.
 - **Challenges:** `POST /challenges` (to a friend), `GET /me/challenges`, `GET /weekly`, `PUT /weekly` (owner/moderators).

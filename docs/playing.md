@@ -32,6 +32,8 @@ Stickers are earned only by playing, never bought or drawn by chance. There are 
 
 `G` (the left face button) goes through the three kinds, and `,` and `.` (the triggers) turn the page. Press a sticker to pick it up: move the mouse or the right stick to tilt it in the light, drag to spin it, `F` turns it over (the day you earned it is on the back) and `L` switches the lights off. Up and down show the finishes still to come and what each takes, left and right the stickers beside it. After a song, a card shows the stickers it earned; `S` (the right stick click) picks them up.
 
+You can wear them: `W` (the right stick click) in the case opens your character with four places for stickers at every part, on the instrument and on the clothes. `P` changes the part, `Q` and `E` go through the places, a press on a sticker sticks it there, `,` and `.` turn it and `X` takes it off. A sticker lies on the surface it is stuck to and bends with it when your character moves. It is worn wherever your character plays: on stage, in a party and in a Showdown.
+
 Signed in to a server, your songs are counted there as well, and a sticker says whether that server has checked it (see [Playing together](playing-together.md#stickers)).
 
 ## Replays

@@ -16,7 +16,8 @@ let queue: Promise<unknown> = Promise.resolve();
 let studio: Studio | null = null;
 let closing = 0;
 
-const keyOf = (part: Part, look: Avatar) => [part, look.character, look.top, look.bottom, look.finish].join('|');
+const keyOf = (part: Part, look: Avatar) =>
+  [part, look.character, look.top, look.bottom, look.finish, JSON.stringify(look.stickers?.[part])].join('|');
 
 async function take(part: Part, look: Avatar): Promise<string> {
   const { Studio, frameFor } = await import('../render/players/studio');

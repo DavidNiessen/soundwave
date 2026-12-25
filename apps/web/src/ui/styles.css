@@ -16468,6 +16468,115 @@ button.color-own {
   }
 }
 
+/* Wearing stickers: laid out as the look is, the figure up close on the right */
+.wear-figure {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: calc(100% - var(--gutter) - 30rem);
+  /* The words stay clear of whatever part of the figure comes that way. */
+  -webkit-mask: linear-gradient(90deg, transparent 3rem, #000 9rem);
+  mask: linear-gradient(90deg, transparent 3rem, #000 9rem);
+  cursor: grab;
+  touch-action: none;
+}
+.wear-figure:active {
+  cursor: grabbing;
+}
+.wear-spots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.44rem;
+}
+.wear-spots > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 0;
+  padding: 0.5rem 0.3rem 0.6rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.55);
+  color: #0b0a0f;
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.wear-spots > button.on {
+  background: #0b0a0f;
+  color: #fff;
+}
+.wear-thumb {
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  aspect-ratio: 1;
+}
+.wear-thumb:empty::before {
+  content: '';
+  width: 2.6rem;
+  aspect-ratio: 1;
+  border: 2px dashed currentcolor;
+  border-radius: 50%;
+  opacity: 0.45;
+}
+.wear-tray {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
+  grid-auto-rows: max-content;
+  gap: 0.55rem;
+  max-height: clamp(6.5rem, calc(100vh - 33.5rem), 16rem);
+  margin: 0 -0.5rem;
+  padding: 0.5rem;
+  overflow: hidden auto;
+}
+.wear-tray > button {
+  display: block;
+  aspect-ratio: 1;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  transition: transform 0.15s var(--ease);
+}
+.wear-tray > button:is(:hover, :focus-visible) {
+  transform: scale(1.08);
+}
+/* The one worn here, and the one pointed at, are marked along their own outline. */
+.wear-tray > button:is(.on, :focus-visible) .sticker-ring {
+  opacity: 1;
+}
+.wear-tray > button:focus-visible:not(.on) .sticker-ring > :last-child {
+  stroke: #fff;
+}
+.wear-acts {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+.wear-acts > .btn {
+  margin: 0;
+}
+@media (max-width: 860px) {
+  .wear-figure {
+    inset: 3.4rem 0 auto;
+    width: 100%;
+    height: 40vh;
+    -webkit-mask: none;
+    mask: none;
+  }
+  .wear-page .wear-words {
+    margin-top: 38vh;
+  }
+  .wear-page .look-title {
+    display: none;
+  }
+  .wear-tray {
+    max-height: none;
+  }
+}
+
 /* The look: the character large on the right of a bright page, who and what they wear on the left. */
 .overlay.page.look-page > .dialog {
   isolation: isolate;

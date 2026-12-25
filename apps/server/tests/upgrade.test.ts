@@ -12,6 +12,8 @@ import type { Session } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { Store } from '../src/db.ts';
+import { tallyOf } from '@soundwave/core/game/stickers';
+import { Profiles } from '../src/profiles.ts';
 import { Scores } from '../src/scores.ts';
 import { players } from './identity.ts';
 
@@ -121,5 +123,19 @@ it('starts the count for the stickers from the runs an earlier build kept', () =
   expect(now.stickers.tally('ana').values).toMatchObject({ plays: 1, fiveStars: 1, hits: 25, bestStreak: 25 });
   // Once: starting again adds nothing.
   expect(new Scores(old).stickers.tally('ana').values.plays).toBe(1);
+  old.close();
+});
+
+it('keeps the looks of an earlier build when stickers can be worn', () => {
+  const old = new Store(':memory:');
+  old.addUser({ id: 'ana', name: 'ana', pubkey: 'k', role: 'player', created: 0 });
+  old.db.exec('CREATE TABLE profiles (user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, avatar TEXT)');
+  old.db.prepare('INSERT INTO profiles VALUES (?, ?)').run('ana', '{"top":"#ff5a72"}');
+  const profiles = new Profiles(old, () => tallyOf([]));
+  expect(profiles.lookOf('ana')).toEqual({ top: '#ff5a72' });
+  expect(profiles.stuckOf('ana')).toBeNull();
+  profiles.setStuck(old.userById('ana')!, { bass: [{ spot: 0, key: 'm:plays' }] });
+  expect(profiles.avatarOf('ana')).toEqual({ top: '#ff5a72' });
+  expect(profiles.stuckOf('ana')).toEqual({ bass: [{ spot: 0, key: 'm:plays' }] });
   old.close();
 });

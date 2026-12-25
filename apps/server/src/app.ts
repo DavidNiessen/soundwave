@@ -71,6 +71,7 @@ avatar.json        Your look on the stage: three colours, or null when you have 
 runs.json          Every run you sent to the leaderboards: the song, chart, part and difficulty, the
                    score, and the inputs it was judged from (base64; see packages/core/src/game/replay.ts in the
                    game's source). Runs you shared to the replay list say so.
+stickers-worn.json  Which stickers you stuck where, at each part.
 played.json        Every song you finished that counts for your stickers.
 songs-shared.json  The songs you shared to the server's library.
 
@@ -146,7 +147,7 @@ export async function startServer(
   const songs = new Songs(store, config);
   const partySongs = new PartySongs(config);
   const rotation = new Rotation(store);
-  const profiles = new Profiles(store);
+  const profiles = new Profiles(store, (user) => scores.stickers.tally(user));
   /** Each signed-in player's socket (one per player: signing in elsewhere replaces it). */
   const sockets = new Map<string, WebSocket>();
   const clock = () => performance.now();
@@ -332,6 +333,7 @@ export async function startServer(
           'README.txt': EXPORT_README(config.name),
           'account.json': json(accounts.export(u)),
           'avatar.json': json(profiles.avatarOf(u.id) ?? null),
+          'stickers-worn.json': json(profiles.stuckOf(u.id)),
           'runs.json': json(scores.exportOf(u)),
           'played.json': json(scores.stickers.exportOf(u.id)),
           'songs-shared.json': json(songs.exportOf(u)),
@@ -339,15 +341,27 @@ export async function startServer(
         'soundwave-my-data.zip',
       );
     },
-    'GET /me/profile': (req) => ({ avatar: profiles.avatarOf(me(req).id) ?? null }),
+    'GET /me/profile': (req) => {
+      const u = me(req);
+      return { avatar: profiles.avatarOf(u.id) ?? null, stickers: profiles.stuckOf(u.id) };
+    },
     'PUT /me/profile': (req, body) => {
       const u = me(req);
       const a = profiles.setAvatar(u, body.avatar ?? null);
-      parties.setAvatar(u.id, a ?? undefined);
+      parties.setAvatar(u.id, profiles.lookOf(u.id));
       return { avatar: a };
     },
+    'PUT /me/stickers': (req, body) => {
+      const u = me(req);
+      const stickers = profiles.setStuck(u, body.stickers);
+      parties.setAvatar(u.id, profiles.lookOf(u.id));
+      return { stickers };
+    },
     'POST /scores': async (req, body) => {
-      const taken = await scores.submit(me(req), body);
+      const u = me(req);
+      const taken = await scores.submit(u, body);
+      // A sticker they wear may have a better finish now: the party sees it.
+      if (taken.counted && Object.keys(profiles.stuckOf(u.id) ?? {}).length) parties.setAvatar(u.id, profiles.lookOf(u.id));
       notify(body.share === true ? ['boards', 'replays'] : ['boards'], typeof body.songId === 'string' ? [body.songId] : []);
       return taken;
     },
@@ -777,7 +791,7 @@ export async function startServer(
       }
       // The avatar is only needed when the player comes into a party.
       const joining = msg.type === 'party-create' || msg.type === 'party-join';
-      parties.handle({ id: user.id, name: user.name, avatar: joining ? profiles.avatarOf(user.id) : undefined }, msg);
+      parties.handle({ id: user.id, name: user.name, avatar: joining ? profiles.lookOf(user.id) : undefined }, msg);
     });
     ws.on('close', () => {
       clearTimeout(helloTimer);

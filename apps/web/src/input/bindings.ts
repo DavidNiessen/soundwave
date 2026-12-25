@@ -28,6 +28,7 @@ export type Area =
   | 'stickers'
   | 'admin'
   | 'look'
+  | 'wear'
   | 'settings'
   | 'stages'
   | 'song'
@@ -49,6 +50,7 @@ export const AREAS: { id: Area; label: string }[] = [
   { id: 'stickers', label: 'Your stickers' },
   { id: 'admin', label: 'Running a server' },
   { id: 'look', label: 'Your look' },
+  { id: 'wear', label: 'Wearing stickers' },
   { id: 'settings', label: 'Settings' },
   { id: 'stages', label: 'Stages' },
   { id: 'song', label: 'Playing a song' },
@@ -196,6 +198,14 @@ export const COMMANDS: Command[] = [
     { id: 'stickers.next', label: 'Next page, or sticker', key: 'Period', pad: 'b7' },
     { id: 'stickers.flip', label: 'Turn a sticker over', key: 'KeyF', pad: 'b3' },
     { id: 'stickers.lights', label: 'Lights on or off', key: 'KeyL', pad: 'b8' },
+    { id: 'stickers.wear', label: 'Wear your stickers', key: 'KeyW', pad: 'b11' },
+  ]),
+  // Sticking stickers on; the menus' tab keys go from place to place.
+  ...cmd('wear', [
+    { id: 'wear.part', label: 'Dress the next part', key: 'KeyP', pad: 'b3' },
+    { id: 'wear.left', label: 'Turn the sticker left', key: 'Comma', pad: 'b6' },
+    { id: 'wear.right', label: 'Turn the sticker right', key: 'Period', pad: 'b7' },
+    { id: 'wear.off', label: 'Take the sticker off', key: 'KeyX', pad: 'b2' },
   ]),
   // Your look, edited on the Online tab.
   ...cmd('look', [
@@ -407,6 +417,7 @@ const SCREENS: ((c: Command) => boolean)[] = [
       'stickers',
       'admin',
       'look',
+      'wear',
       'settings',
       'song',
       'replay',

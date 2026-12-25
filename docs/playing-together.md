@@ -33,6 +33,8 @@ The stickers you earn ([Progress and stickers](playing.md#progress-and-stickers)
 
 Three of the secret stickers take other players, so only a server can give them. Songs you play signed out, offline or with **Post my scores** switched off count on your device alone. What no server can tell is a program that plays as unevenly, and takes as long, as a person would; a moderator who removes a run takes it out of the player's stickers too.
 
+The stickers you wear are seen by your party. Your game only tells the server which sticker is where; whether you have it, and in which finish, the server says from its own count. One it has not counted is seen by you alone.
+
 ## Running a server
 
 A server is one small Node program with everything in one folder: on Coolify, with Docker Compose behind HTTPS, or on your own PC for your own network. **[docs/server-setup.md](server-setup.md)** walks through it step by step: installing it, becoming its admin with the set-up code it prints, getting back in if you lose your identity, inviting friends, its settings, updates, backups and troubleshooting. [apps/server/README.md](../apps/server/README.md) is the reference for every setting and the API.

@@ -23,10 +23,12 @@ export type StageRate = 'full' | 'frozen' | 'parked';
 
 export type Beat = 'beat' | 'downbeat';
 
-/** From the page to the stage host. Every message but `preload` and `visible` names one stage. */
+/** From the page to the stage host. Every message but `preload`, `visible` and `sticker` names one stage. */
 export type ToStage =
   | { type: 'preload' }
   | { type: 'visible'; visible: boolean }
+  /** A sticker somebody on stage wears, drawn by the page (render/players/stickers.ts). */
+  | { type: 'sticker'; id: string; picture: ImageBitmap }
   | {
       type: 'create';
       id: number;

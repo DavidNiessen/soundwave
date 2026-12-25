@@ -5,6 +5,7 @@ import { shared } from '../aurora/shared';
 import { loadFigure, type Figure } from './figure';
 import { Players, wornBy, type Player } from './players';
 import { keyOf } from './roster';
+import { stickerPicture } from './stickers';
 
 /** Someone in a picture: who, at which part, and where they stand, metres right of and behind the middle. */
 export interface Sitter {
@@ -99,6 +100,7 @@ export class Studio {
   /** Gathers the sitters; draw them with the function it gives, at any beat, then `done` with them. */
   async seat(sitters: Sitter[]) {
     const figures = await Promise.all(sitters.map((s) => loadFigure(wornBy(s.look ?? undefined, keyOf(s.part)).character, s.part)));
+    await Promise.all(sitters.flatMap((s) => (s.look?.stickers?.[s.part] ?? []).map(stickerPicture)));
     const players = new Players();
     const scene = new THREE.Scene();
     scene.add(players.group);

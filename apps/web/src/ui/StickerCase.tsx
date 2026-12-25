@@ -3,7 +3,7 @@
  * still to come as dashed outlines. The one pointed at (or focused) stands on the panel beside the
  * case with what its next finish takes; picking it up opens it in the hand (StickerHold.tsx).
  */
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Shirt } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import {
   allStickers,
@@ -64,9 +64,10 @@ interface Props {
   /** Actions of the page around it. */
   actions: Action[];
   onPick(list: StickerData[], index: number): void;
+  onWear(): void;
 }
 
-export function StickerCase({ collection, songs, hints, actions, onPick }: Props) {
+export function StickerCase({ collection, songs, hints, actions, onPick, onWear }: Props) {
   const [kind, setKind] = useState<Kind>(left.kind);
   const list = collection[kind];
   const [index, setIndex] = useState(() =>
@@ -104,6 +105,7 @@ export function StickerCase({ collection, songs, hints, actions, onPick }: Props
   const several = pages > 1;
   useActions([
     ...actions,
+    { id: 'sticker-wear', label: 'Wear your stickers', icon: Shirt, ...keysOf('stickers.wear'), bar: false, run: onWear },
     {
       id: 'sticker-kind',
       label: 'Other stickers',
@@ -169,6 +171,11 @@ export function StickerCase({ collection, songs, hints, actions, onPick }: Props
             </FinishChip>
           ))}
         </div>
+        <button type="button" className="btn small" data-action="sticker-wear" onClick={onWear}>
+          <Shirt strokeWidth={ICON_STROKE} aria-hidden />
+          Wear them
+          <Hint {...keysOf('stickers.wear')} {...hints} />
+        </button>
       </div>
       <div className="sticker-room">
         <div className={`sticker-lid ${kind}`} ref={lid} onPointerMove={shine}>

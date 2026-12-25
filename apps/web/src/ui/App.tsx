@@ -108,14 +108,19 @@ import { InstallAppCard, UpdateCard } from './AppUpdates';
 import { checkForUpdates, updates } from '../app/updates';
 import { PlayScreen } from './PlayScreen';
 import { ReplayScreen } from './ReplayScreen';
+import type { StuckStickers } from '@soundwave/core/net/protocol';
 import type { Play } from '@soundwave/core/game/progress';
-import { collectionOf, mergeTallies, newlyEarned, tallyOf, type Sticker, type Tally } from '@soundwave/core/game/stickers';
+import { collectionOf, mergeTallies, newlyEarned, tallyOf, wornFrom, type Sticker, type Tally } from '@soundwave/core/game/stickers';
 import { addPlays, listPlays, newPlayId } from '../storage/plays';
 import { ProgressScreen } from './ProgressScreen';
 import { StickerInks } from './Sticker';
 import { StickerDrop, type Earned } from './StickerDrop';
 import { StickerHold } from './StickerHold';
 import { keptTally, keepTally } from '../storage/serverTally';
+import { dressed, keepStuck, keptStuck, setMyWorn } from '../storage/worn';
+import { drawStickersWith } from '../render/players/stickers';
+import { drawSticker } from './stickerPicture';
+import { WearScreen } from './WearScreen';
 import { ResultsScreen, SummaryScreen, type SetResult } from './ResultsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StageBackdrop } from './StageBackdrop';
@@ -612,6 +617,34 @@ export function App() {
   );
   const stickerRefs = useRef({ serverTally, tellServer });
   stickerRefs.current = { serverTally, tellServer };
+  /* What they wear: kept on this device and, signed in, by the server, whose word is the account's. */
+  const [stuck, setStuck] = useState<StuckStickers>(keptStuck);
+  const stuckRef = useRef(stuck);
+  stuckRef.current = stuck;
+  const theirs = onlineState.stuck;
+  useEffect(() => {
+    if (theirs) {
+      setStuck(theirs);
+      keepStuck(theirs);
+      // An account that never chose any starts with what is worn here.
+    } else if (theirs === null && Object.keys(stuckRef.current).length) online.saveStickers(stuckRef.current).catch(() => undefined);
+  }, [theirs]);
+  const sending = useRef(0);
+  const wear = (now: StuckStickers) => {
+    setStuck(now);
+    keepStuck(now);
+    clearTimeout(sending.current);
+    // Turning one takes several presses: they are sent as one change.
+    sending.current = window.setTimeout(() => {
+      if (online.snapshot().account && online.snapshot().stuck !== undefined) online.saveStickers(stuckRef.current).catch(() => undefined);
+    }, 500);
+  };
+  const worn = useMemo(() => wornFrom(stuck, collection), [stuck, collection]);
+  useEffect(() => setMyWorn(worn), [worn]);
+  const myLook = useMemo(() => dressed(onlineState.avatar, worn), [onlineState.avatar, worn]);
+  /** The page for wearing them, and the sticker it was opened with. */
+  const [wearing, setWearing] = useState<{ first?: Sticker } | null>(null);
+  useEffect(() => drawStickersWith((s) => drawSticker(s, async (id) => (byIdRef.current.get(id) ?? (await getSong(id)))?.cover)), []);
   /** What the last song earned, shown over its results. */
   const [earned, setEarned] = useState<Earned[]>([]);
   /** The stickers in the hand. */
@@ -1619,7 +1652,7 @@ export function App() {
 
   /**
    * The band on stage dressed as the players: in a party each member at their part, else the
-   * signed-in player at `part` (the part they play, or would).
+   * player at `part` (the part they play, or would).
    */
   const avatarsFor = (part: Part): Avatars => {
     const out: Avatars = {};
@@ -1627,9 +1660,10 @@ export function App() {
     if (party)
       for (const m of party.members) {
         const at = m.id === onlineState.account?.id ? part : m.part;
-        if (m.avatar && !out[at]) out[at] = m.avatar;
+        const look = m.id === onlineState.account?.id ? (myLook ?? m.avatar) : m.avatar;
+        if (look && !out[at]) out[at] = look;
       }
-    else if (onlineState.account && onlineState.avatar) out[part] = onlineState.avatar;
+    else if (myLook) out[part] = myLook;
     return out;
   };
   /** A Showdown song's players for the stage's ring: everyone still in who has the song, this player on `part`. */
@@ -1639,9 +1673,7 @@ export function App() {
     const song = party?.set[songIndex]?.id ?? '';
     return (party?.members ?? [])
       .filter((m) => !m.eliminated && (m.id === me || m.have.includes(song)))
-      .map((m) =>
-        m.id === me ? { id: m.id, part, avatar: onlineState.avatar ?? m.avatar, me: true } : { id: m.id, part: m.part, avatar: m.avatar },
-      );
+      .map((m) => (m.id === me ? { id: m.id, part, avatar: myLook ?? m.avatar, me: true } : { id: m.id, part: m.part, avatar: m.avatar }));
   };
   const menuLook = JSON.stringify(avatarsFor(pick.part));
   // The menu's band is dressed the same way.
@@ -1654,7 +1686,7 @@ export function App() {
           .filter((m) => !m.eliminated)
           .map((m): RingSeat => {
             const me = m.id === onlineState.account?.id;
-            const avatar = me ? (onlineState.avatar ?? m.avatar) : m.avatar;
+            const avatar = me ? (myLook ?? m.avatar) : m.avatar;
             return { id: m.id, part: m.part, ...(avatar ? { avatar } : {}), ...(me ? { me } : {}) };
           })
       : null,
@@ -2343,6 +2375,7 @@ export function App() {
           collection={collection}
           songs={byId}
           onSticker={(list, start) => setInHand({ list, start })}
+          onWear={() => setWearing({})}
           settings={settings}
           onPlay={(id) => openSet([id], 'home')}
           onBack={() => setView({ name: 'home' })}
@@ -2719,7 +2752,25 @@ export function App() {
             songs={byId}
             settings={settings}
             checked={checked}
+            onWear={(first) => {
+              setInHand(null);
+              setWearing({ first });
+            }}
             onClose={() => setInHand(null)}
+          />
+        )}
+        {wearing && (
+          <WearScreen
+            collection={collection}
+            songs={byId}
+            settings={settings}
+            part={pick.part}
+            look={onlineState.avatar}
+            stuck={stuck}
+            checked={checked}
+            first={wearing.first}
+            onChange={wear}
+            onClose={() => setWearing(null)}
           />
         )}
         <StickerInks />

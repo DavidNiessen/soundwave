@@ -301,6 +301,26 @@ export const CHARACTERS = [
 export type CharacterId = (typeof CHARACTERS)[number];
 export const isCharacter = (v: unknown): v is CharacterId => (CHARACTERS as readonly unknown[]).includes(v);
 
+/** Places for stickers on a figure, at each part: what they are is the part's (ui/wearing.ts). */
+export const STICKER_SPOTS = 4;
+/** A sticker stuck on: which one, on which place, and turned by how many degrees. */
+export interface StuckOn {
+  spot: number;
+  key: string;
+  turn?: number;
+}
+/** The same with how it looks, which is whatever its player has earned by now. */
+export interface WornSticker extends StuckOn {
+  finish: 0 | 1 | 2 | 3 | 4;
+  /** The number on it. */
+  label: string;
+  /** A song's own sticker: which song. */
+  name?: string;
+  artist?: string;
+}
+export type StuckStickers = Partial<Record<Part, StuckOn[]>>;
+export type WornStickers = Partial<Record<Part, WornSticker[]>>;
+
 /**
  * A player's look on the stage (spec 4.2): who they are at whatever part they play (their part's
  * own band member when not given), and colours of their own for what that character wears (the
@@ -312,6 +332,8 @@ export interface Avatar {
   bottom?: string;
   /** The instrument's painted body. */
   finish?: string;
+  /** What they wear at each part. Others see the ones the server has counted as earned (PUT /me/stickers). */
+  stickers?: WornStickers;
 }
 export const AVATAR_COLOR = /^#[0-9a-f]{6}$/;
 

@@ -18,6 +18,7 @@ import {
   type Account,
   type ApiError,
   type Avatar,
+  type StuckStickers,
   type Board,
   type BoardLine,
   type RankLine,
@@ -105,6 +106,8 @@ export interface OnlineState {
   invite: string | null;
   /** The signed-in player's look on the stage, once loaded (null: they have none). */
   avatar: Avatar | null;
+  /** The stickers stuck on, as the server has them: null when none were ever chosen, undefined while it has not said (or is too old to). */
+  stuck?: StuckStickers | null;
   /** The player signed out: the identity waits for them to sign in again, rather than signing in by itself. */
   signedOut: boolean;
 }
@@ -679,7 +682,14 @@ class OnlineClient {
     this.clockAnswers = 0;
     this.heldStart = null;
     this.lastStart = 0;
-    this.set({ status: this.state.server ? 'signed-out' : 'off', account: null, party: null, avatar: null, signedOut: true });
+    this.set({
+      status: this.state.server ? 'signed-out' : 'off',
+      account: null,
+      party: null,
+      avatar: null,
+      stuck: undefined,
+      signedOut: true,
+    });
     this.setBoard(null);
   }
 
@@ -1082,8 +1092,8 @@ class OnlineClient {
           this.pending.push({ type: 'party-join', code: this.waitingParty });
           this.waitingParty = null;
         }
-        void this.request<{ avatar: Avatar | null }>('/me/profile', { auth: true }).then(
-          (r) => this.set({ avatar: r.avatar }),
+        void this.request<{ avatar: Avatar | null; stickers?: StuckStickers | null }>('/me/profile', { auth: true }).then(
+          (r) => this.set({ avatar: r.avatar, stuck: r.stickers }),
           () => {},
         );
         for (const m of this.pending.splice(0)) this.send(m);
@@ -1248,6 +1258,11 @@ class OnlineClient {
   async saveAvatar(avatar: Avatar | null) {
     const r = await this.request<{ avatar: Avatar | null }>('/me/profile', { method: 'PUT', body: { avatar }, auth: true });
     this.set({ avatar: r.avatar });
+  }
+  /** Stores which stickers the player wears where. Others see those the server has counted as earned. */
+  async saveStickers(stickers: StuckStickers) {
+    const r = await this.request<{ stickers: StuckStickers }>('/me/stickers', { method: 'PUT', body: { stickers }, auth: true });
+    this.set({ stuck: r.stickers });
   }
   showdownRotation() {
     return this.request<SetSong[]>('/showdown/rotation', { auth: true });

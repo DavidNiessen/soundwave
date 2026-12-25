@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Play } from '../src/game/progress.ts';
 import { FAMILIES } from '../src/game/progress.ts';
-import { collectionOf, GLOW, mergeTallies, newlyEarned, tallyOf, type Collection } from '../src/game/stickers.ts';
+import { cleanStuck, collectionOf, GLOW, mergeTallies, newlyEarned, tallyOf, wornFrom, type Collection } from '../src/game/stickers.ts';
 
 const DAY = 86_400_000;
 const NOON = Date.UTC(2026, 2, 1, 12);
@@ -126,5 +126,37 @@ describe('what a song earned', () => {
     expect(got[0]).toMatchObject({ sticker: { key: 's:a', finish: 2 }, was: -1 });
     expect(got.map((g) => g.sticker.key)).toEqual(expect.arrayContaining(['m:plays', 'm:gold', 'm:fiveStars']));
     expect(newlyEarned(of(nine), of(nine))).toEqual([]);
+  });
+});
+
+describe('worn stickers', () => {
+  it('are only what has the right shape, one to a place and each once at a part', () => {
+    expect(cleanStuck(null)).toBeUndefined();
+    expect(cleanStuck([])).toBeUndefined();
+    expect(
+      cleanStuck({
+        lead: [
+          { spot: 0, key: 'm:plays', turn: -15, finish: 3 },
+          { spot: 0, key: 'm:hits' },
+          { spot: 1, key: 'm:plays' },
+          { spot: 9, key: 'm:gold' },
+        ],
+        bass: [null, { spot: 1, key: 'nonsense' }],
+        kazoo: [{ spot: 0, key: 'm:plays' }],
+      }),
+    ).toEqual({ lead: [{ spot: 0, key: 'm:plays', turn: 345 }] });
+  });
+
+  it('look as far as they are earned, and are left out before', () => {
+    const stuck = {
+      drums: [
+        { spot: 2, key: 'm:plays', turn: 30 },
+        { spot: 0, key: 'x:night' },
+      ],
+    };
+    expect(wornFrom(stuck, of([]))).toBeUndefined();
+    const c = of(times(60));
+    const s = get(c, 'm:plays');
+    expect(wornFrom(stuck, c)).toEqual({ drums: [{ spot: 2, key: 'm:plays', turn: 30, finish: s.finish, label: s.label }] });
   });
 });

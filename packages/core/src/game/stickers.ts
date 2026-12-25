@@ -7,6 +7,7 @@
  */
 import { PARTS, type Part } from '../chart/types.ts';
 import { FAMILIES, playHour, progressOf, type FamilyId, type Play } from './progress.ts';
+import { STICKER_SPOTS, type StuckOn, type StuckStickers, type WornSticker, type WornStickers } from '../net/protocol.ts';
 import { isGold, shownStars } from './scoring.ts';
 
 /** Normal, silver, gold, holo; and glow, which only the secret ones have. */
@@ -307,6 +308,45 @@ export function collectionOf(
 }
 
 export const allStickers = (c: Collection) => [...c.milestones, ...c.songs, ...c.secrets];
+
+/**
+ * What a player has stuck on, as anyone sent it: only what has the right shape, one sticker to a
+ * place and each sticker once at a part. Undefined when it is no such thing at all.
+ */
+export function cleanStuck(v: unknown): StuckStickers | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const out: StuckStickers = {};
+  for (const part of PARTS) {
+    const list = (v as Record<string, unknown>)[part];
+    if (!Array.isArray(list)) continue;
+    const kept: StuckOn[] = [];
+    for (const s of list.slice(0, STICKER_SPOTS) as Partial<StuckOn>[]) {
+      const { spot, key, turn } = s ?? {};
+      if (typeof key !== 'string' || !/^[msx]:./.test(key) || key.length > 200) continue;
+      if (typeof spot !== 'number' || !Number.isInteger(spot) || spot < 0 || spot >= STICKER_SPOTS) continue;
+      if (kept.some((k) => k.spot === spot || k.key === key)) continue;
+      const by = typeof turn === 'number' && Number.isFinite(turn) ? ((Math.round(turn) % 360) + 360) % 360 : 0;
+      kept.push({ spot, key, ...(by ? { turn: by } : {}) });
+    }
+    if (kept.length) out[part] = kept;
+  }
+  return out;
+}
+
+/** What is stuck on as it looks: each sticker with the finish it has in this collection, without those not earned in it. */
+export function wornFrom(stuck: StuckStickers, collection: Collection): WornStickers | undefined {
+  const all = new Map(allStickers(collection).map((s) => [s.key, s]));
+  const out: WornStickers = {};
+  for (const part of PARTS) {
+    const worn = (stuck[part] ?? []).flatMap((on): WornSticker[] => {
+      const s = all.get(on.key);
+      if (!s || !isEarned(s.finish)) return [];
+      return [{ ...on, finish: s.finish, label: s.label, ...(s.kind === 'song' ? { name: s.name, artist: s.artist } : {}) }];
+    });
+    if (worn.length) out[part] = worn;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** The stickers that went a step further between two collections: a song's own first, then the ones whose finish changed. */
 export function newlyEarned(before: Collection, after: Collection): { sticker: Sticker; was: Finish | -1 }[] {

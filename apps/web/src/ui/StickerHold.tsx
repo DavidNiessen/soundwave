@@ -3,7 +3,7 @@
  * catches the light, a drag spins it, and it can be turned over and looked at with the lights off.
  * Every finish can be looked at before it is earned.
  */
-import { ChevronLeft, ChevronRight, FlipHorizontal2, Lightbulb } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FlipHorizontal2, Lightbulb, Shirt } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import {
   FINISHES,
@@ -132,10 +132,12 @@ interface Props {
   songs: ReadonlyMap<string, SongMeta>;
   settings: Settings;
   checked: Checked | null;
+  /** Sticks one on (StickerHold closes for it). */
+  onWear(s: StickerData): void;
   onClose(): void;
 }
 
-export function StickerHold({ list, start, songs, settings, checked, onClose }: Props) {
+export function StickerHold({ list, start, songs, settings, checked, onWear, onClose }: Props) {
   const hints = useHints(settings);
   const [index, setIndex] = useState(start);
   const s = list[index];
@@ -208,6 +210,15 @@ export function StickerHold({ list, start, songs, settings, checked, onClose }: 
       onClose={onClose}
       actions={[
         { id: 'sticker-flip', label: 'Turn it over', icon: FlipHorizontal2, ...keysOf('stickers.flip'), bar: false, run: turnOver },
+        {
+          id: 'sticker-wear',
+          label: 'Wear it',
+          icon: Shirt,
+          ...keysOf('stickers.wear'),
+          bar: false,
+          disabled: s.finish < 0,
+          run: () => onWear(s),
+        },
         { id: 'sticker-lights', label: 'Lights', icon: Lightbulb, ...keysOf('stickers.lights'), bar: false, run: () => setDark((x) => !x) },
         {
           id: 'sticker-prev',
@@ -324,6 +335,13 @@ export function StickerHold({ list, start, songs, settings, checked, onClose }: 
             </div>
           )}
           <div className="sticker-acts">
+            {s.finish >= 0 && (
+              <button type="button" className="btn" data-action="sticker-wear" data-nav-skip onClick={() => onWear(s)}>
+                <Shirt strokeWidth={ICON_STROKE} aria-hidden />
+                Wear it
+                <Hint {...keysOf('stickers.wear')} {...hints} />
+              </button>
+            )}
             <button type="button" className="btn" data-action="sticker-flip" data-sfx="none" data-nav-skip onClick={turnOver}>
               <FlipHorizontal2 strokeWidth={ICON_STROKE} aria-hidden />
               Turn it over

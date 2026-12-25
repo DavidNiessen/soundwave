@@ -502,6 +502,8 @@ One element for the whole interface (`FocusRing.tsx`). It reads the control's bo
 
 What a player earned is a die-cut sticker: one bold shape of its own, two or three flat colours, an ink outline, and a thick white edge. The finish is the material, not a badge beside it: silver and gold replace the ground and the edge with brushed metal and a band of light, holo with a spectrum that slides as the sticker tilts, and the secret ones glow with the lights off. They lie a few degrees askew in a violet flight case with steel corners. A sticker still to be earned is a dashed outline of its shape. The chosen one straightens, grows a little and gets a white line along its own outline with an ink gap between, never a circle or a box. Gold here is earned like any other gold.
 
+A worn sticker is part of the figure, not a picture laid over it: it follows the surface, bends over a sleeve or a drum shell, takes the figure's two tones and its ink line, and its foil catches the light as the figure moves. The chosen one is marked along its own outline here too.
+
 ### Settings
 
 One card a setting: its name, always a sentence of what it does, and the control. The one in use is tinted violet, never white. On and off is a switch, up to five short choices are segments, an amount is a line with a knob, a key binding is a cap with its lane's colour that turns violet while it listens. A changed setting carries "put back" beside its name. The search (`findSettings.ts`) goes through every group at once: names first, then other words players use, then explanations; it forgives a wrong letter, marks what it found and says which group it is in.

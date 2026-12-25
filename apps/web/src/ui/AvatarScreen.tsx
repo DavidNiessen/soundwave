@@ -5,7 +5,7 @@
  * where their party sees it.
  */
 import { Check, Dices, Palette, RotateCcw, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PARTS, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
@@ -13,6 +13,7 @@ import { TAB_EVENT } from '../input/menuNav';
 import { online } from '@soundwave/client/client';
 import type { Avatar, CharacterId } from '@soundwave/core/net/protocol';
 import { DEFAULT_BAND } from '../render/players/roster';
+import { dressed, useMyWorn } from '../storage/worn';
 import { Hint, useHints, type Action } from './actions';
 import { AvatarStand } from './AvatarPortrait';
 import { Dialog } from './Dialog';
@@ -64,6 +65,8 @@ export function LookEditor({ part, settings, onClose }: { part: Part; settings: 
     setLook_(l && Object.values(l).some(Boolean) ? l : null);
     setNote(null);
   };
+  const worn = useMyWorn();
+  const figure = useMemo(() => dressed(look, worn), [look, worn]);
   /** Who stands there now: the character chosen, or the part's own. */
   const who = characterOf(look?.character ?? DEFAULT_BAND[shown]);
   const pick = (color: string | undefined) => {
@@ -177,7 +180,7 @@ export function LookEditor({ part, settings, onClose }: { part: Part; settings: 
                 <Grooves />
               </div>
               <div className="look-figure" aria-hidden>
-                <AvatarStand part={shown} avatar={look} spin={spin} />
+                <AvatarStand part={shown} avatar={figure} spin={spin} />
               </div>
               <section className="look-words">
                 <h2 className="look-title">Your look</h2>
