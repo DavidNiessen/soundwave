@@ -112,7 +112,7 @@ const GROUPS: {
   { id: 'playing', name: 'Playing', about: 'Note speed, timing and replays', who: 'lead' },
   { id: 'controls', name: 'Controls', about: 'Keys, controller, touch and rumble', who: 'drums' },
   { id: 'sound', name: 'Sound', about: 'Volumes, speakers and song previews', who: 'vocals' },
-  { id: 'picture', name: 'Picture', about: 'Window, text size, motion and the stage', who: 'bass' },
+  { id: 'picture', name: 'Picture', about: 'Window, text size, motion, menu and the stage', who: 'bass' },
   { id: 'online', name: 'Online', about: 'Your server, name, backup and sharing', who: 'duo', dusk: true },
   { id: 'library', name: 'Library and updates', short: 'Library', about: 'Move your songs, updates and clearing up', dusk: true },
 ];
@@ -161,6 +161,7 @@ const LAYOUT: Record<Group, { topics: Topic[]; sections: { title: string; more?:
     topics: ['video'],
     sections: [
       { title: 'Screen', ids: ['displayMode', 'uiScale', 'motion'] },
+      { title: 'Main menu', ids: ['editTab'] },
       { title: 'Stage', ids: ['preset', 'fpsCap'] },
       {
         title: 'Stage details',
@@ -225,7 +226,7 @@ const FIELDS: Record<Page, readonly (keyof Settings)[]> = {
   ],
   shortcuts: ['bindings'],
   sound: ['volume', 'musicVolume', 'sfxVolume', 'songPreviews', 'muteUnfocused', 'outputDevice', 'outputDeviceName'],
-  picture: ['graphics', 'displayMode', 'uiScale', 'motion'],
+  picture: ['graphics', 'displayMode', 'uiScale', 'motion', 'editTab'],
   online: ['postScores', 'shareRuns', 'discordJoin', 'discordStatus', 'shareSongs', 'shareLibrary', 'serverSongs', 'streamQuality'],
   library: ['checkUpdates', 'analyzeAtOnce'],
 };
@@ -1223,6 +1224,18 @@ function buildRows(tab: Topic, c: Ctx): Section[] {
             ],
             set: (v) => set({ motion: v as MotionPref }),
           },
+        ],
+      },
+      {
+        title: 'Main menu',
+        rows: [
+          toggle(
+            'editTab',
+            'Edit tab',
+            'Shows the Edit tab, where you change charts by hand. Hiding it keeps your edited charts, and songs still play them.',
+            s.editTab,
+            (editTab) => set({ editTab }),
+          ),
         ],
       },
       {

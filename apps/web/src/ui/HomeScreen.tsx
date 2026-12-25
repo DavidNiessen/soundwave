@@ -113,6 +113,8 @@ const TABS: [Tab, string][] = [
   ['stage', 'Stage'],
   ['replays', 'Replays'],
 ];
+/** The tabs the menu shows: all of them, without Edit where the player has hidden it. */
+const tabsFor = (s: Settings) => TABS.filter(([id]) => id !== 'edit' || s.editTab);
 const tabIndex = (t: Tab) => TABS.findIndex(([id]) => id === t);
 /**
  * The tab the menu was on last, for as long as the game is open: coming back from the editor lands
@@ -191,7 +193,14 @@ export function HomeScreen({
 }: Props) {
   const style = useGlyphStyle(settings.glyphs);
   const mode = useInputMode();
-  const [tab, setTabState] = useState<Tab>(lastTab);
+  const [tab, setTabState] = useState<Tab>(() => {
+    // Hidden since the menu was last on it: there is no tab to come back to.
+    if (lastTab === 'edit' && !settings.editTab) lastTab = 'play';
+    return lastTab;
+  });
+  const tabs = tabsFor(settings);
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
   const [turn, setTurn] = useState<'fwd' | 'back'>('fwd');
   const tabRef = useRef(tab);
   tabRef.current = tab;
@@ -221,7 +230,8 @@ export function HomeScreen({
     const onTab = (e: Event) => {
       if (document.querySelector('[data-modal]')) return;
       const step = (e as CustomEvent<number>).detail;
-      const next = TABS[tabIndex(tabRef.current) + step]?.[0];
+      const shown = tabsRef.current;
+      const next = shown[shown.findIndex(([id]) => id === tabRef.current) + step]?.[0];
       if (!next) return;
       playSfx('tab');
       menuPulse(step > 0 ? 'tab-right' : 'tab-left');
@@ -417,7 +427,7 @@ export function HomeScreen({
           <Hint {...keysOf('menus.tabPrev')} mode={mode} style={style} />
           <div className="tab-row slide" role="tablist" aria-label="Main menu" ref={tabRow} data-nav-group="home-tabs">
             <span className="sel" aria-hidden />
-            {TABS.map(([id, label]) => (
+            {tabs.map(([id, label]) => (
               <button
                 key={id}
                 type="button"

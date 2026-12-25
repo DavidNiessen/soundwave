@@ -54,6 +54,7 @@ const ALSO: Record<string, string> = {
   displayMode: 'fullscreen borderless windowed screen monitor display',
   uiScale: 'interface scale zoom big small tiny font letters',
   motion: 'animation animations dizzy sick reduced',
+  editTab: 'editor edit track chart charting make hide show remove tabs menu',
   preset: 'graphics quality fps lag stutter choppy slow performance',
   fpsCap: 'fps choppy battery cap limit',
   resolution: 'resolution blurry sharp graphics',

@@ -64,6 +64,8 @@ export interface Settings {
   uiScale: number;
   /** Menu motion: follow the system preference, or always calm / always full. */
   motion: MotionPref;
+  /** Whether the main menu has its Edit tab. Edited charts are played either way. */
+  editTab: boolean;
   /** A short vibration on every touch-pad press, where the device supports it. */
   touchHaptics: boolean;
   /** Which side of the screen the touch overdrive button sits on. */
@@ -180,6 +182,7 @@ export const DEFAULT_SETTINGS: Settings = {
   displayMode: 'borderless',
   uiScale: 1,
   motion: 'system',
+  editTab: true,
   touchHaptics: true,
   touchOverdriveSide: 'right',
   replays: true,
@@ -246,6 +249,7 @@ export function normalizeSettings(raw: Partial<Settings>): Settings {
   s.discordStatus = Boolean(s.discordStatus);
   delete (s as unknown as { displayName?: string }).displayName;
   s.postScores = s.postScores !== false;
+  s.editTab = s.editTab !== false;
   s.shareRuns = s.shareRuns !== false;
   s.discordJoin = Boolean(s.discordJoin);
   s.shareSongs = s.shareSongs !== false;
