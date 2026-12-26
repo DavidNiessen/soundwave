@@ -1,7 +1,8 @@
 import { ListPlus, Volume2 } from 'lucide-react';
 import { canPlay } from '../analysis/manager';
 import { useState } from 'react';
-import { DIFFICULTIES, PARTS } from '@soundwave/core/chart/types';
+import { DIFFICULTIES, PARTS, type Difficulty } from '@soundwave/core/chart/types';
+import { SongRating } from './ChartMeter';
 import { formatTime } from '../game/setlist';
 import type { BestScore, SongMeta } from '../storage/db';
 import { albumName } from './albumName';
@@ -16,6 +17,7 @@ import { analysisLabel, StatusPill, type SongStatus } from './LibraryScreen';
 import { FitTitle } from './FitTitle';
 
 interface Props {
+  difficulty: Difficulty;
   song: SongMeta;
   status: SongStatus;
   scores: BestScore[];
@@ -42,6 +44,7 @@ interface Props {
 
 /** Everything about one song: its best scores, its place in the setlist, analysis, editing, sharing and removal. */
 export function SongSheet({
+  difficulty,
   song,
   status,
   scores,
@@ -60,6 +63,7 @@ export function SongSheet({
   onClose,
 }: Props) {
   const hints = useHints(settings);
+  const [level, setLevel] = useState(difficulty);
   const tint = useTint(song);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Playable: analysed, with notes on some part (only such a song goes in the setlist).
@@ -126,13 +130,25 @@ export function SongSheet({
                 {status.state === 'error' && <span>{status.error}</span>}
               </div>
             )}
-            <table className="song-scores" aria-label="Best scores">
+            <table className="song-scores" aria-label="Chart difficulty and best scores">
               <thead>
                 <tr>
-                  <th scope="col">Best scores</th>
+                  <th scope="col">{ready ? 'Difficulty' : 'Best scores'}</th>
                   {DIFFICULTIES.map((d) => (
                     <th key={d} scope="col">
-                      {DIFFICULTY_LABEL[d]}
+                      {ready ? (
+                        <button
+                          type="button"
+                          className="rating-level"
+                          aria-pressed={level === d}
+                          aria-label={'Compare ' + DIFFICULTY_LABEL[d] + ' difficulty'}
+                          onClick={() => setLevel(d)}
+                        >
+                          {DIFFICULTY_LABEL[d]}
+                        </button>
+                      ) : (
+                        DIFFICULTY_LABEL[d]
+                      )}
                     </th>
                   ))}
                 </tr>
@@ -140,7 +156,10 @@ export function SongSheet({
               <tbody>
                 {PARTS.map((p) => (
                   <tr key={p}>
-                    <th scope="row">{PART_LABEL[p]}</th>
+                    <th scope="row">
+                      {PART_LABEL[p]}
+                      {ready && <SongRating id={song.id} status={status} part={p} difficulty={level} />}
+                    </th>
                     {DIFFICULTIES.map((d) => {
                       const b = mine.find((s) => s.part === p && s.difficulty === d);
                       return (

@@ -2321,6 +2321,7 @@ export function App() {
     } else if (view.name === 'library') {
       screen = (
         <LibraryScreen
+          ratingPick={pick}
           forParty={view.name === 'library' && view.from === 'party'}
           songs={songs}
           status={status}
@@ -2537,6 +2538,7 @@ export function App() {
         {content}
         {sheet && sheetOpen && (
           <SongSheet
+            difficulty={pick.difficulty}
             song={byId.get(sheet.id) ?? sheet}
             status={status[sheet.id] ?? { state: 'idle' }}
             scores={scores}

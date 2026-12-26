@@ -20,7 +20,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { isTextField } from '../input/inputMode';
 import { canPlay, type AnalysisStatus } from '../analysis/manager';
 import type { Settings } from '../game/settings';
-import { bestAccuracies, formatTime, SET_MAX } from '../game/setlist';
+import { bestAccuracies, formatTime, SET_MAX, type Pick } from '../game/setlist';
+import { SongRating } from './ChartMeter';
 import type { BestScore, SongMeta } from '../storage/db';
 import type { SharedSong } from '@soundwave/core/net/protocol';
 import { Hint, useActions, useHints } from './actions';
@@ -42,6 +43,7 @@ import { keysOf } from '../input/bindings';
 export type SongStatus = AnalysisStatus;
 
 interface Props {
+  ratingPick: Pick;
   songs: SongMeta[];
   status: Record<string, SongStatus>;
   /** Ids of the songs in the setlist, in order. */
@@ -161,6 +163,7 @@ export function StatusPill({ status }: { status: SongStatus }) {
 }
 
 export function LibraryScreen({
+  ratingPick,
   songs,
   status,
   setlist,
@@ -532,6 +535,7 @@ export function LibraryScreen({
                     className="song-row"
                     data-autofocus={s.id === startId ? '' : undefined}
                     aria-pressed={ready ? slot >= 0 : undefined}
+                    aria-describedby={ready ? 'rating-' + s.id : undefined}
                     aria-label={`${chosen ? 'Selected. ' : ''}${s.title} by ${s.artist}. ${!ready ? (busy ? 'Being analyzed.' : st.noNotes ? 'No notes found.' : 'Not ready to play.') + ' Opens song details.' : slot >= 0 ? `In the setlist at ${slot + 1}. Press to remove.` : full ? 'The setlist is full.' : 'Press to add to the setlist.'}`}
                     onFocus={() => setCurrentId(s.id)}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && setCurrentId(s.id)}
@@ -575,6 +579,7 @@ export function LibraryScreen({
                             : `Being analyzed, ${Math.round((st.progress ?? 0) * 100)}%`
                           : [s.artist, s.duration > 0 ? formatTime(s.duration) : ''].filter(Boolean).join(', ')}
                       </span>
+                      {ready && <SongRating compact id={s.id} status={st} {...ratingPick} />}
                       {!busy && !ready && <StatusPill status={st} />}
                     </span>
                     <span className={`slot-badge ${slot >= 0 ? 'on' : ''}`} aria-hidden>

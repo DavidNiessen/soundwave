@@ -13840,6 +13840,96 @@ button.color-own {
   background: #0b0a0f;
   color: #fff;
 }
+.chart-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.chart-meter > span {
+  display: flex;
+  gap: 2px;
+  width: 4.7rem;
+  transform: skewX(-11deg);
+}
+.chart-meter i {
+  flex: 1;
+  height: 0.59rem;
+  background: currentColor;
+  opacity: 0.2;
+}
+.chart-meter i[data-filled='true'] {
+  opacity: 1;
+}
+.card-rating {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.42rem;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.card-rating .chart-meter > span {
+  width: 3.9rem;
+}
+.part-rating {
+  display: block;
+  line-height: 1rem;
+}
+.part-rating .chart-meter > span {
+  width: 3.8rem;
+  gap: 1px;
+}
+.lobby .who .chart-meter {
+  display: flex;
+  width: fit-content;
+  margin: 0.25rem 0;
+  background: #16131d;
+  color: #d7ff70;
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.4rem;
+}
+@media (max-width: 700px) {
+  .lobby .who .chart-meter > span {
+    width: 3.25rem;
+    gap: 1px;
+  }
+  .lobby .who .chart-meter {
+    font-size: 0.77rem;
+    margin: 0.12rem 0;
+    padding: 0.18rem 0.32rem;
+  }
+  .lobby .who .keycap-hint {
+    top: 0.65rem;
+    right: 0.65rem;
+  }
+  .part-rating .chart-meter > span {
+    width: clamp(2rem, 13vw, 3.8rem);
+  }
+  .song-scores thead .rating-level {
+    font-size: clamp(0.72rem, 3.6vw, 0.94rem);
+  }
+}
+.rating-level {
+  font: inherit;
+  color: inherit;
+  padding: 0.38rem 0.15rem;
+  width: 100%;
+  border-radius: 0.4rem;
+  background: transparent;
+}
+.rating-level:is(:hover, [aria-pressed='true']) {
+  background: #16131d;
+  color: #d7ff70;
+}
 .song-scores {
   width: min(40rem, 100%);
   border-collapse: collapse;
@@ -13852,6 +13942,7 @@ button.color-own {
   font-weight: 700;
 }
 .song-scores th:first-child {
+  width: 26%;
   text-align: left;
 }
 .song-scores tbody tr {

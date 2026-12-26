@@ -1,6 +1,8 @@
 import { ArrowLeft, Gauge, ListChecks, Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { analysisManager } from '../analysis/manager';
+import { chartRating } from '../game/chartRating';
+import { ChartMeter } from './ChartMeter';
 import { DIFFICULTIES, lanesFor, PARTS, type Difficulty, type Part } from '@soundwave/core/chart/types';
 import type { Settings } from '../game/settings';
 import { partAmong, partFor, songParts, type Pick, type ThinParts } from '../game/setlist';
@@ -50,6 +52,7 @@ const PART_STUFF: Record<Part, string> = { vocals: 'vocals', lead: 'lead instrum
 export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, modifiers, onModifiers, onStart, onBack, onSettings }: Props) {
   const hints = useHints(settings);
   const [counts, setCounts] = useState<Counts>({});
+  const [ratings, setRatings] = useState<Partial<Record<Part, number | null>>>({});
   const [modeOpen, setModeOpen] = useState(false);
   // The parts each song has: those it does not hardly have, less any without a note at this
   // difficulty (once counted).
@@ -67,6 +70,8 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, modif
   useEffect(() => {
     let cancelled = false;
     setCounts({});
+    setRatings({});
+    const first: Partial<Record<Part, number | null>> = {};
     void (async () => {
       for (const s of songs) {
         const n: Partial<Record<Part, number>> = {};
@@ -74,7 +79,9 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, modif
           const chart = await analysisManager.chart(s.id, p, pick.difficulty).catch(() => undefined);
           if (cancelled) return;
           n[p] = chart?.notes.length ?? 0;
+          if (s === songs[0] && chart) first[p] = chartRating(chart);
         }
+        if (s === songs[0]) setRatings(first);
         setCounts((c) => ({ ...c, [s.id]: n }));
       }
     })();
@@ -214,6 +221,7 @@ export function LobbyScreen({ songs, pick, thin, scores, settings, onPick, modif
                     <Figure who={p} />
                     <span className="tile-text">
                       <span className="tile-title">{PART_LABEL[p]}</span>
+                      {!off && <ChartMeter value={ratings[p]} label={'Difficulty · ' + songs[0].title} />}
                       <span className="tile-cap">{off ? why : known ? `${notesOn(p).toLocaleString()} notes` : 'Counting notes…'}</span>
                     </span>
                     {!off && (
