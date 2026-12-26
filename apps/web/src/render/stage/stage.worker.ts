@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { setDetail, supplyMaterials } from '../players/materials';
 import type { FromStage, ToStage } from './protocol';
 import { proxyWorkerFetch } from '../../app/workerFetch';
 import { supplyFigures } from '../players/figure';
@@ -24,8 +25,24 @@ supplyFigures(
       scope.postMessage({ type: 'figure-wanted', id, part } satisfies FromStage);
     }),
 );
+let serial = 0;
+const pending = new Map<number, (file: ArrayBuffer | null) => void>();
+supplyMaterials(
+  (id, part, hash) =>
+    new Promise((done) => {
+      const request = ++serial;
+      pending.set(request, done);
+      scope.postMessage({ type: 'material-wanted', request, id, part, hash } satisfies FromStage);
+    }),
+);
 self.onmessage = (e: MessageEvent<ToStage>) => {
   const m = e.data;
+  if (m.type === 'detail') return setDetail(m.value);
+  if (m.type === 'material') {
+    pending.get(m.request)?.(m.file);
+    pending.delete(m.request);
+    return;
+  }
   if (fetched(m)) return;
   if (m.type !== 'figure') return host.handle(m);
   const key = `${m.id}-${m.part}`;

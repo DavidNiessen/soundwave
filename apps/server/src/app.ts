@@ -278,6 +278,7 @@ export async function startServer(
     },
     'GET /songs': (req) => (me(req), songs.list(new URL(req.url ?? '/', 'http://x').searchParams.get('q') ?? '')),
     // What the server adds to the game (content.ts): listed for everyone signed in, changed by its admins.
+    'GET /materials': (req) => (me(req), { version: 1 }),
     'GET /content': (req) => (me(req), content.list()),
     'POST /content': async (req, body) => {
       const added = await content.add(me(req), body);
@@ -507,6 +508,17 @@ export async function startServer(
     ],
     [
       'GET',
+      /^\/materials\/([0-9a-f]{32})\/(lead|bass|drums|vocals)(?:\/([a-f0-9]{64}))?$/,
+      (req, _b, _ip, [id, part, hash]) => {
+        me(req);
+        const file = content.materials(id, part);
+        if (!hash) return { hash: file.hash, size: file.body.length };
+        if (hash !== file.hash) throw new Refusal(404, 'Materials changed.');
+        return new Binary('application/octet-stream', file.body);
+      },
+    ],
+    [
+      'GET',
       /^\/content\/([0-9a-f]{32})\/([a-z]{1,20})$/,
       (req, _b, _ip, [id, name]) => {
         me(req);
@@ -665,7 +677,7 @@ export async function startServer(
         const m = req.method === method ? pattern.exec(path) : null;
         if (!m) continue;
         route = handler;
-        params = m.slice(1).map(decodeURIComponent);
+        params = m.slice(1).map((value) => decodeURIComponent(value ?? ''));
         break;
       }
     if (!route) return reply(res, 404, { error: 'There is nothing here.' });

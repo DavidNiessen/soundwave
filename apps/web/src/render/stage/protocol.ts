@@ -26,6 +26,8 @@ export type Beat = 'beat' | 'downbeat';
 
 /** From the page to the stage host. Every message but `preload`, `visible` and `sticker` names one stage. */
 export type ToStage =
+  | { type: 'detail'; value: import('../players/materials').Detail }
+  | { type: 'material'; request: number; file: ArrayBuffer | null }
   | { type: 'preload' }
   | { type: 'visible'; visible: boolean }
   /** A sticker somebody on stage wears, drawn by the page (render/players/stickers.ts). */
@@ -78,6 +80,7 @@ export type ToStage =
 
 /** From the stage host to the page. */
 export type FromStage =
+  | { type: 'material-wanted'; request: number; id: string; part: Part; hash: string }
   /** Asks the page for a server's character: only the page is signed in, and keeps what came. */
   | { type: 'figure-wanted'; id: string; part: Part }
   /** The GPU's name, for the Auto graphics tier (null when the browser does not tell). */

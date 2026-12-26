@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { online } from '@soundwave/client/client';
 import { PARTS, type Part } from '@soundwave/core/chart/types';
 import { CONTENT_NAME_MAX, CONTENT_PICTURE_MAX, type ContentId, type ContentItem } from '@soundwave/core/net/protocol';
+import { MATERIAL_MAX, materialHeader, digest } from '@soundwave/core/players/material';
 import { checkFigure, FIGURE_MAX, unpackFigure } from '@soundwave/core/players/figure';
 import { keysOf } from '../input/bindings';
 import { putFigure } from '../render/players/figure';
@@ -206,6 +207,7 @@ const draftId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) =>
 
 function AddCharacter({ onClose, onDone }: { onClose(): void; onDone(name: string): void }) {
   const [name, setName] = useState('');
+  const [materials, setMaterials] = useState<File | null>(null);
   const [files, setFiles] = useState<Partial<Record<Part, File>>>({});
   const [picture, setPicture] = useState<{ blob: Blob; url: string } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -222,6 +224,12 @@ function AddCharacter({ onClose, onDone }: { onClose(): void; onDone(name: strin
     let first: Part | undefined;
     for (const file of chosen)
       try {
+        if (/\.swmat$/i.test(file.name)) {
+          if (file.size > MATERIAL_MAX) throw new Error('Materials exceed 8 MiB.');
+          materialHeader(new Uint8Array(await file.arrayBuffer()));
+          setMaterials(file);
+          continue;
+        }
         if (file.size > FIGURE_MAX) throw new Error(`A figure can be at most ${size(FIGURE_MAX)}.`);
         const figure = await unpackFigure(await file.arrayBuffer());
         checkFigure(figure);
@@ -253,6 +261,16 @@ function AddCharacter({ onClose, onDone }: { onClose(): void; onDone(name: strin
     try {
       const sent: Record<string, string> = { picture: await base64(picture.blob) };
       for (const p of has) sent[p] = await base64(files[p]!);
+      if (materials && (await online.supportsMaterials())) {
+        const { header, chunk } = materialHeader(new Uint8Array(await materials.arrayBuffer()));
+        for (const role of header.roles) {
+          const file = files[role.part];
+          if (!file || (await digest(new Uint8Array(await file.arrayBuffer()))) !== role.figure)
+            throw new Error('Materials need the matching final ' + role.part + ' figure.');
+        }
+        for (const c of [...header.maps, ...header.roles]) if ((await digest(chunk(c))) !== c.hash) throw new Error('Damaged materials.');
+        sent.materials = await base64(materials);
+      }
       const made = await online.addContent({ kind: 'character', name, files: sent });
       onDone(made.name);
       close();
@@ -274,8 +292,17 @@ function AddCharacter({ onClose, onDone }: { onClose(): void; onDone(name: strin
           }}
         >
           <h2 className="display">Add a character</h2>
+          {materials && (
+            <p>
+              {materials.name}{' '}
+              <button type="button" onClick={() => setMaterials(null)}>
+                Remove materials
+              </button>
+            </p>
+          )}
           <p className="hint">
-            One .figure file for each part they play. Add only characters you made or may share: whoever runs the server answers for them.
+            One .figure per part and an optional .swmat for compatible servers. Add only characters you made or may share: whoever runs the
+            server answers for them.
           </p>
           <div className="add-character-who">
             <span className="admin-face big">
@@ -289,7 +316,7 @@ function AddCharacter({ onClose, onDone }: { onClose(): void; onDone(name: strin
               <input
                 ref={chooser}
                 type="file"
-                accept=".figure"
+                accept=".figure,.swmat"
                 multiple
                 hidden
                 onChange={(e) => {

@@ -152,6 +152,7 @@ export class Studio {
     );
     return {
       figures,
+      materialsReady: () => players.materialsReady(),
       draw: (frame: Frame, beat: number, width = frame.w) => {
         const height = Math.round((width * frame.h) / frame.w);
         this.renderer.setSize(width, height, false);

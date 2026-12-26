@@ -8,6 +8,9 @@
  * The file of a figure is only ever read as numbers and colours, and looked at closely before it is
  * drawn (packages/core/src/players/figure.ts).
  */
+import { detail, observeDetail, supplyMaterials } from '../render/players/materials';
+import { digest, MATERIAL_MAX } from '@soundwave/core/players/material';
+import { isContentId } from '@soundwave/core/net/protocol';
 import { online } from '@soundwave/client/client';
 import type { Part } from '@soundwave/core/chart/types';
 import { CONTENT_PICTURE_MAX, type Avatar, type ContentId, type ContentItem, type ContentList } from '@soundwave/core/net/protocol';
@@ -60,6 +63,84 @@ export function seenIn<T extends Avatar | null | undefined>(s: ContentState, loo
 }
 
 class ServerContent {
+  private readonly jobs = new Map<string, { id: string; controller: AbortController; promise: Promise<ArrayBuffer | null> }>();
+  private slots = 0;
+  private queue: (() => void)[] = [];
+  private capability?: Promise<boolean>;
+
+  constructor() {
+    observeDetail(() => {
+      if (detail.quality === 'classic') for (const job of this.jobs.values()) job.controller.abort();
+    });
+  }
+
+  readonly material = async (id: string, part: Part, hash: string): Promise<ArrayBuffer | null> => {
+    if (!isContentId(id) || !allows(this.state, id) || detail.quality === 'classic') return null;
+    const { server } = this.state;
+    const key = [server, id, part, hash].join('/');
+    const existing = this.jobs.get(key);
+    if (existing && !existing.controller.signal.aborted) return existing.promise;
+    const controller = new AbortController();
+    const run = async () => {
+      if (this.slots >= 2) await new Promise<void>((resolve) => this.queue.push(resolve));
+      else this.slots++;
+      try {
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
+        const active = () => !signal.aborted && this.state.server === server && allows(this.state, id) && detail.quality !== 'classic';
+        if (!active()) return null;
+        const cache = await open();
+        const suffix = '/' + id + '/materials-v1/' + part + '/' + hash + '/';
+        const prefix = server ? prefixOf(server) + suffix.slice(1) : null;
+        let info: { size: number; hash: string } | undefined;
+        if (server) {
+          if (!this.item(id) || !(await (this.capability ??= online.supportsMaterials())) || !active()) return null;
+          info = await online.materialInfo(id, part, signal);
+          if (!Number.isInteger(info.size) || info.size < 4 || info.size > MATERIAL_MAX || !/^[a-f0-9]{64}$/.test(info.hash)) return null;
+        }
+        const url = info ? prefix + info.hash : (await cache?.keys())?.find((k) => k.url.includes(suffix))?.url;
+        if (!url || !active()) return null;
+        const expected = url.split('/').pop();
+        const cached = await cache?.match(url);
+        if (cached) {
+          const bytes = await cached.arrayBuffer();
+          if (
+            bytes.byteLength <= MATERIAL_MAX &&
+            (!info || bytes.byteLength === info.size) &&
+            (await digest(new Uint8Array(bytes))) === expected &&
+            active()
+          )
+            return bytes;
+          await cache?.delete(url);
+        }
+        if (!info || !active()) return null;
+        const data = await online.materialFile(id, part, info.hash, info.size, signal);
+        if ((await digest(new Uint8Array(data))) !== info.hash || !active()) return null;
+        if (cache) {
+          try {
+            await cache.put(url, new Response(data));
+            const keys = (await cache.keys()).filter((k) => k.url.includes('/materials-v1/'));
+            for (const old of keys.slice(0, Math.max(0, keys.length - 16))) await cache.delete(old);
+            if (!active()) await cache.delete(url);
+          } catch {
+            /* Storage is optional. */
+          }
+        }
+        return active() ? data : null;
+      } finally {
+        const next = this.queue.shift();
+        if (next) next();
+        else this.slots--;
+      }
+    };
+    const promise = run()
+      .catch(() => null)
+      .finally(() => {
+        if (this.jobs.get(key)?.controller === controller) this.jobs.delete(key);
+      });
+    this.jobs.set(key, { id, controller, promise });
+    return promise;
+  };
+
   private state: ContentState = { on: true, server: null, ...NOTHING };
   private readonly listeners = new Set<() => void>();
   private loading: Promise<void> = Promise.resolve();
@@ -76,6 +157,7 @@ class ServerContent {
 
   private set(change: Partial<ContentState>) {
     this.state = { ...this.state, ...change };
+    for (const job of this.jobs.values()) if (!allows(this.state, job.id)) job.controller.abort();
     for (const l of this.listeners) l();
     // The others' looks are seen through this: they change with it at once, wherever they are shown.
     online.seeLooksAs(this.seen);
@@ -88,6 +170,8 @@ class ServerContent {
   /** Follows what `server` offers, or nothing (null). Called again on every sign-in. */
   connect(server: string | null) {
     this.stop();
+    for (const job of this.jobs.values()) job.controller.abort();
+    this.capability = undefined;
     this.files.clear();
     this.set({ server, ...NOTHING });
     this.stop = server ? online.onChanged(['content'], () => void this.refresh()) : () => {};
@@ -199,3 +283,4 @@ class ServerContent {
 
 export const serverContent = new ServerContent();
 supplyFigures(serverContent.figure);
+supplyMaterials(serverContent.material);

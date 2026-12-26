@@ -96,6 +96,8 @@ export interface Settings {
   serverSongs: 'stream' | 'download';
   /** Whether what a server adds to the game (characters) is shown, and downloaded for it. */
   serverContent: boolean;
+  characterQuality: 'classic' | 'auto' | 'high';
+  soundwaveShading: boolean;
   /** The quality songs are streamed in: as shared, or a smaller copy for a slow connection (src/net/streamQuality.ts). */
   streamQuality: 'high' | 'medium' | 'low';
   /** This player's songs are shared to the servers they sign in to (where the server takes songs). */
@@ -198,6 +200,8 @@ export const DEFAULT_SETTINGS: Settings = {
   shareSongs: true,
   serverSongs: 'stream',
   serverContent: true,
+  characterQuality: 'classic',
+  soundwaveShading: false,
   streamQuality: 'high',
   shareLibrary: false,
   shareAsked: [],
@@ -256,6 +260,8 @@ export function normalizeSettings(raw: Partial<Settings>): Settings {
   s.shareRuns = s.shareRuns !== false;
   s.discordJoin = Boolean(s.discordJoin);
   s.shareSongs = s.shareSongs !== false;
+  if (s.characterQuality !== 'auto' && s.characterQuality !== 'high') s.characterQuality = 'classic';
+  s.soundwaveShading = s.soundwaveShading === true;
   s.serverContent = s.serverContent !== false;
   // Keeping a party's songs was the setting before songs could be streamed or downloaded.
   const legacy = (s as unknown as { keepPartySongs?: boolean }).keepPartySongs;

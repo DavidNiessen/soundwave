@@ -8,6 +8,8 @@
  * `ContentId`). What a kind's files are and how they are checked is in `KINDS`: a new kind of thing
  * is one more entry there.
  */
+import { canonicalMaterials, rolePackage } from './materials.ts';
+import { MATERIAL_MAX } from '@soundwave/core/players/material';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,7 +30,7 @@ import type { Store, UserRow } from './db.ts';
 
 const MB = 1024 * 1024;
 /** The biggest request that adds something: a character on every part and its picture, in base64. */
-export const CONTENT_BODY_MAX = Math.ceil(((FIGURE_MAX * PARTS.length + CONTENT_PICTURE_MAX) * 4) / 3) + 4096;
+export const CONTENT_BODY_MAX = Math.ceil(((FIGURE_MAX * PARTS.length + CONTENT_PICTURE_MAX + MATERIAL_MAX) * 4) / 3) + 4096;
 
 type Files = Map<string, Buffer>;
 
@@ -65,7 +67,7 @@ const KINDS: Record<ContentKind, { word: string; check(files: Files): Promise<vo
       if (!picture || !pictureType(picture)) throw new Refusal(400, 'A character needs a picture: a WebP, PNG or JPEG.');
       if (picture.length > CONTENT_PICTURE_MAX) throw new Refusal(413, `A picture can be at most ${CONTENT_PICTURE_MAX / 1024} KB.`);
       for (const name of files.keys())
-        if (name !== 'picture' && !(PARTS as string[]).includes(name))
+        if (name !== 'materials' && name !== 'picture' && !(PARTS as string[]).includes(name))
           throw new Refusal(400, `A character has no file called "${name.slice(0, 40)}".`);
     },
   },
@@ -131,6 +133,12 @@ export class Content {
     };
   }
 
+  materials(id: string, part: string) {
+    const row = this.on && this.row(id);
+    if (!row || !Object.hasOwn(JSON.parse(row.files), 'materials')) throw new Refusal(404, 'No materials.');
+    return rolePackage(new Uint8Array(readFileSync(join(this.dir, id, 'materials'))), part);
+  }
+
   file(id: string, name: string): { type: string; body: Buffer } {
     const r = this.on ? this.row(id) : undefined;
     // Only a name it was added with leads to a file.
@@ -157,6 +165,11 @@ export class Content {
       files.set(file, Buffer.from(data, 'base64'));
     }
     await KINDS[kind].check(files);
+    const materials = files.get('materials');
+    if (materials) {
+      if (materials.length > MATERIAL_MAX) throw new Refusal(413, 'Materials exceed 8 MiB.');
+      files.set('materials', await canonicalMaterials(materials, files));
+    }
     const size = [...files.values()].reduce((n, b) => n + b.length, 0);
     // Asked after the checks, with nothing awaited between here and the row: two at once cannot both take the last place.
     const { most, used, room } = this.list();
@@ -209,7 +222,7 @@ const itemOf = (r: Row): ContentItem => ({
   id: r.id,
   kind: r.kind,
   name: r.name,
-  files: JSON.parse(r.files) as Record<string, ContentFile>,
+  files: Object.fromEntries(Object.entries(JSON.parse(r.files) as Record<string, ContentFile>).filter(([key]) => key !== 'materials')),
   created: r.created,
 });
 

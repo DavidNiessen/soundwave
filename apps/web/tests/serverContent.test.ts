@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setDetail } from '../src/render/players/materials';
 import { online } from '@soundwave/client/client';
 import type { ContentList, Topic } from '@soundwave/core/net/protocol';
 import { seenIn, serverContent } from '../src/net/serverContent';
@@ -29,6 +30,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  setDetail({ quality: 'classic', shading: false });
   serverContent.connect(null);
   serverContent.setOn(true);
   vi.restoreAllMocks();
@@ -76,4 +78,21 @@ it('refuses a file that is not the one on the list', async () => {
 it('keeps the choice of a server’s character on the device, and nothing that is not an id', () => {
   expect(cleanLook({ custom: ID, top: '#ff0000' })).toEqual({ custom: ID, top: '#ff0000' });
   expect(cleanLook({ custom: '../../etc', top: '#ff0000' })).toEqual({ top: '#ff0000' });
+});
+
+it('does not request materials for Classic, disabled content or unsupported servers', async () => {
+  const supports = vi.spyOn(online, 'supportsMaterials').mockResolvedValue(false);
+  const info = vi.spyOn(online, 'materialInfo');
+  serverContent.connect('https://a.example');
+  await serverContent.refresh();
+  const ask = () => serverContent.material(ID, 'lead', listed(LEAD).hash);
+  expect(await ask()).toBeNull();
+  serverContent.setOn(false);
+  setDetail({ quality: 'high', shading: true });
+  expect(await ask()).toBeNull();
+  expect(supports).not.toHaveBeenCalled();
+  serverContent.setOn(true);
+  expect(await ask()).toBeNull();
+  expect(supports).toHaveBeenCalledOnce();
+  expect(info).not.toHaveBeenCalled();
 });

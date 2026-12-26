@@ -65,3 +65,80 @@ You need [Blender](https://www.blender.org/) 5, [Node.js](https://nodejs.org/) 2
 5. **Add them** on the Admin page, as above.
 
 How the figures are drawn is in [The 3D stage](stage.md#the-players); the file is read by `packages/core/src/players/figure.ts`.
+
+## Optional realistic materials (experimental)
+
+Under **Settings → Online → From the server**, Classic keeps the existing look and
+does not request materials. Auto samples 120 live stage frames and requires a
+95th percentile frame interval of at most 16.7 ms. It keeps monitoring after an
+upgrade and drops back on a slow window. High requests the authored resolution
+up to 1024 px. Soundwave shading adds comic shadows, dots, rim and outlines locally.
+The toggle affects enhanced fills only. Stickers retain their existing shader and
+placement. Neither preference travels with an avatar or replay.
+
+### Authoring
+
+Finish the v1 files, including sticker placement, before preparing the companion.
+Use Blender's Python console with the repository's tools/stage/players directory
+on sys.path. Import export_material, then call obj = export_material.reference(path)
+for each final file. The mesh uses game coordinates and original triangle order.
+Unwrap the Atlas layer in the unit square without editing topology or moving
+vertices. Pad islands and bake without scene lighting. Keep the UV layer active.
+Use a shared atlas for every role. Save your authoring scene separately.
+
+Call export_material.export(output, roles, base, normal, surface) in object mode.
+Each roles entry is a tuple of final path, reference object and a list of integer
+material types in v1 palette order. The indices are 0 cloth, 1 leather, 2 hair,
+3 eye, 4 skin, 5 paint and 6 metal. Supply three square NumPy uint8 arrays with
+four channels and the top row first at either 512 or 1024 px.
+
+- Base RGB is sRGB. Alpha 0 keeps literal colour for logos. Alpha 255 multiplies
+  linear RGB by the swatch including the player's dye. Use white for full palette
+  colour and greys for weave. Intermediate alpha blends the two.
+- Normal RG is linear tangent XY remapped from −1…1 to 0…255, positive Y up.
+  Bake with MikkTSpace. Blue and alpha are unused.
+- Surface RGBA is linear roughness, metalness, occlusion and skin or eye mask.
+  Author the roughness and grain for each surface in these maps.
+
+The exporter calculates Mikk tangents and writes a little-endian uint32 JSON
+length, up to 16 KiB UTF-8 JSON, then three PNG chunks and one corner chunk per
+bound role. Offsets start after JSON. Maps use one IDAT, RGBA8 and filter zero.
+Each corner stores two little-endian UNORM16 UVs and four SNORM8 tangent components
+including handedness. The reader splits seams up to 65,535 render vertices per
+role. Every chunk and final v1 file is SHA-256 bound. Total maximum is 8 MiB.
+
+### Check and compare
+
+From the repository root with Node 24 and workspace dependencies installed, run
+
+```sh
+node tools/stage/players/check_material.mjs band.swmat lead.figure bass.figure drums.figure vocals.figure
+node apps/web/scripts/material-review.mjs lead.figure band.swmat
+```
+
+Pass all bound figures to the first command. The second generates a private HTML
+file under test-results containing one figure and its maps. Open it locally and
+move the beat slider. All three views use Studio framing, distance 9, yaw and
+phase zero, spot 1 and identical lights. Keep the generated page private.
+
+An admin can select the companion alongside the figures when adding a character.
+Older servers receive only the v1 files and picture. On upgraded servers, signed-in
+clients discover support at GET /materials and obtain size and digest at
+GET /materials/{id}/{part}. Append /{digest} for that part and the shared maps.
+The legacy file list excludes the companion. Its storage counts toward quota.
+
+### Review scope
+
+The initial proof uses procedural test textures and a projected UV layout. It
+does not establish authored material quality. One resolution ships per bundle.
+Repeated roles share uploaded textures within a Players instance, but separate
+role downloads include the maps again. CPU decoding on the client occurs in
+the calling context. The stage worker handles its own decoding. Distance-based
+selection, separate high and low downloads, a global memory budget across
+contexts, and optional higher precision normals remain future work.
+
+Before release, check silhouettes, sticker anchors and print across eight beats
+and three distances for every role. Measure warmed frame times on physical
+desktop and phone GPUs, cold joins, eviction and mixed-version multiplayer,
+including Showdown, removal and offline replay. The offline proof measures
+neither GPU time nor network behavior.

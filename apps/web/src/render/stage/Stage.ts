@@ -686,6 +686,7 @@ export class Stage {
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
+    (this.ringPlayers ?? this.band).sample(dt);
     this.crowd.focus(this.camera.position);
     const scale = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.beams.update(this.camera, scale);

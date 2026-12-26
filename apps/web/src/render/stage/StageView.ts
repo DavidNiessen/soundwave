@@ -1,3 +1,4 @@
+import { detail, observeDetail } from '../players/materials';
 import { gpuFound, type GraphicsSettings } from '../../game/graphics';
 import type { Avatar } from '@soundwave/core/net/protocol';
 import type { RingPlace, RingSeat } from '../aurora/ring';
@@ -26,6 +27,7 @@ type Target = 'worker' | 'page';
 
 /** undefined: not started yet; null: the worker cannot be used here. */
 let worker: Worker | null | undefined;
+observeDetail(() => worker?.postMessage({ type: 'detail', value: detail } satisfies ToStage));
 /** The worker can draw with WebGL (false once it has been seen not to). */
 /**
  * The worker can draw with WebGL (false once it has been seen not to). Not in the macOS app: WebKit
@@ -161,6 +163,15 @@ function getWorker(): Worker | null {
       // The worker's fetches, where it cannot make them itself (see fetchProxy).
       if (serveWorkerFetch(w, e.data)) return;
       const m = e.data;
+      if (m.type === 'material-wanted') {
+        const answer = (file: ArrayBuffer | null) =>
+          w.postMessage({ type: 'material', request: m.request, file } satisfies ToStage, file ? [file] : []);
+        void serverContent.material(m.id, m.part, m.hash).then(
+          (f) => answer(f?.slice(0) ?? null),
+          () => answer(null),
+        );
+        return;
+      }
       if (m.type !== 'figure-wanted') return receive(m);
       const { id, part } = m;
       const answer = (file: ArrayBuffer | null) => w.postMessage({ type: 'figure', id, part, file } satisfies ToStage, file ? [file] : []);
@@ -178,6 +189,7 @@ function getWorker(): Worker | null {
       for (const view of views.values()) view.onFailed('the stage worker stopped', true);
     };
     w.postMessage({ type: 'visible', visible: pageVisible() && !covered } satisfies ToStage);
+    w.postMessage({ type: 'detail', value: detail } satisfies ToStage);
     worker = w;
   } catch {
     worker = null;

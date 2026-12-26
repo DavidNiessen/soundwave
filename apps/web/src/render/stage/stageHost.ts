@@ -157,6 +157,8 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
       case 'sticker':
         putPicture(m.id, m.picture);
         return;
+      case 'detail':
+      case 'material':
       case 'figure':
         // For the worker around this host, which asked for it (stage.worker.ts).
         return;

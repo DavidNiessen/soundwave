@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { detail, observeDetail } from '../render/players/materials';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Part } from '@soundwave/core/chart/types';
 import type { Avatar } from '@soundwave/core/net/protocol';
 import type { Studio } from '../render/players/studio';
@@ -19,7 +20,18 @@ let studio: Studio | null = null;
 let closing = 0;
 
 const keyOf = (part: Part, look: Avatar, spot?: Shot) =>
-  [part, spot, look.custom, look.character, look.top, look.bottom, look.finish, JSON.stringify(look.stickers?.[part])].join('|');
+  [
+    detail.quality,
+    detail.shading,
+    part,
+    spot,
+    look.custom,
+    look.character,
+    look.top,
+    look.bottom,
+    look.finish,
+    JSON.stringify(look.stickers?.[part]),
+  ].join('|');
 
 /** What a picture is of: all of them, their face, or one of the places for stickers on them. */
 type Shot = number | 'face' | undefined;
@@ -36,6 +48,8 @@ async function take(part: Part, look: Avatar, spot?: Shot): Promise<string> {
   studio ??= new Studio();
   try {
     const sitting = await studio.seat([{ part, look }]);
+    if (look.custom && detail.quality === 'high' && spot !== 'face')
+      await Promise.race([sitting.materialsReady(), new Promise((resolve) => setTimeout(resolve, 900))]);
     const [figure] = sitting.figures;
     if (spot === 'face') sitting.draw(Studio.faceFrame(figure), 0, 192);
     else if (spot === undefined) sitting.draw(frameFor(figure), 0, WIDTH);
@@ -81,6 +95,7 @@ function pictureOf(part: Part, look: Avatar, spot?: Shot): Promise<string> {
  * undefined until it is taken, null where it cannot be.
  */
 export function usePlayerPicture(part: Part, look: Avatar | null | undefined, spot?: number): string | null | undefined {
+  useSyncExternalStore(observeDetail, () => detail);
   const key = look ? keyOf(part, look, spot) : '';
   const [got, setGot] = useState<{ key: string; url: string | null } | null>(null);
   useEffect(() => {

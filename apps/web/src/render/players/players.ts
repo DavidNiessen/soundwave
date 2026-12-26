@@ -1,3 +1,4 @@
+import { detail, observeDetail, Wardrobe, type Enhanced } from './materials';
 import * as THREE from 'three';
 import { isContentId, STICKER_SPOTS, type AnyCharacter, type Avatar, type WornSticker } from '@soundwave/core/net/protocol';
 import { COMMON, OUTPUT, shared } from '../aurora/shared';
@@ -91,6 +92,13 @@ ${SKINNING}
 attribute vec2 aSheet;
 varying vec2 vSheet;
 #endif
+#ifdef MAPPED
+attribute vec4 aTangent;
+uniform float uType[48];
+varying vec2 vUV;
+varying vec4 vTangent;
+flat varying float vType;
+#endif
 uniform vec3 uLit[${SWATCHES}];
 uniform vec3 uShade[${SWATCHES}];
 uniform float uKind[${SWATCHES}];
@@ -108,6 +116,14 @@ void main() {
   vKind = uKind[c];
   vWPos = w.xyz;
   vWNorm = mat3(m) * fromOcta(aNormal);
+  #ifdef MAPPED
+  mat3 basis=mat3(m);
+  float det=determinant(basis);
+  if(abs(det)>1e-6) vWNorm=normalize(transpose(inverse(basis))*fromOcta(aNormal));
+  vTangent=vec4(basis*aTangent.xyz,aTangent.w*(det<0.0?-1.0:1.0));
+  vUV=uv;
+  vType=uType[c];
+  #endif
   #ifdef STICKER
   vSheet = aSheet;
   // Paper on cloth: a hair above it, so the two never fight over a pixel.
@@ -130,6 +146,42 @@ vec3 showLight(vec3 p, float spot) {
 const FILL_FRAGMENT = /* glsl */ `
 ${COMMON}
 ${SHOW_LIGHT}
+#ifdef MAPPED
+varying vec2 vUV;
+varying vec4 vTangent;
+flat varying float vType;
+uniform sampler2D uBaseMap;
+uniform sampler2D uNormalMap;
+uniform sampler2D uSurfaceMap;
+uniform bool uComic;
+
+// GGX distribution with Schlick Fresnel and Smith visibility. The studio
+// hemisphere supplies a small reflection even when the stage lamps are dark.
+vec3 physical(vec3 albedo, vec3 n, vec3 t, vec3 v, vec3 light, vec4 surface) {
+  vec3 l=normalize(vec3(0.34,0.72,0.62));
+  vec3 h=normalize(v+l);
+  float skin=vType==4.0?surface.a:0.0;
+  float eye=vType==3.0?surface.a:0.0;
+  float rough=clamp(mix(surface.r,0.16,eye),0.14,1.0);
+  float metal=surface.g;
+  float nv=max(dot(n,v),0.001), nl=max(dot(n,l),0.0), nh=max(dot(n,h),0.0);
+  float a2=rough*rough*rough*rough;
+  float q=nh*nh*(a2-1.0)+1.0;
+  float distribution=a2/(3.141593*q*q);
+  float k=(rough+1.0)*(rough+1.0)*0.125;
+  float visibility=0.25/(mix(nv,1.0,k)*mix(nl,1.0,k));
+  vec3 f0=mix(vec3(0.04-0.017*skin),albedo,metal);
+  vec3 fresnel=mix(f0,vec3(1.0),pow(1.0-clamp(dot(v,h),0.0,1.0),5.0));
+  vec3 spec=min(vec3(1.5),distribution*visibility*fresnel*nl);
+  if(vType==2.0) spec+=vec3(0.07)*pow(max(0.0,1.0-dot(t,h)*dot(t,h)),28.0)*nl;
+  vec3 diffuse=albedo*(1.0-metal)*(1.0-fresnel);
+  vec3 wrap=skin*vec3(0.24,0.095,0.06)*max(0.0,1.0-abs(dot(n,l)));
+  float sky=0.5+0.5*reflect(-v,n).y;
+  vec3 ambient=mix(vec3(0.22,0.18,0.23),vec3(0.48,0.51,0.6),n.y*0.5+0.5);
+  vec3 env=fresnel*(0.1+0.65*sky)*(1.0-rough*0.8);
+  return light*(diffuse*(ambient*surface.b+0.76*nl+wrap)+spec+env*surface.b);
+}
+#endif
 uniform float uSpot;
 uniform float uFlashing;
 uniform float uHeight;
@@ -214,6 +266,18 @@ void main() {
   }
   if (there < 0.004) discard;
   #endif
+  #ifdef MAPPED
+  vec4 pigment=texture2D(uBaseMap,vUV);
+  vec4 surface=texture2D(uSurfaceMap,vUV);
+  vec2 xy=texture2D(uNormalMap,vUV).rg*2.0-1.0;
+  vec3 tangentDir=vTangent.xyz-n*dot(n,vTangent.xyz);
+  if(dot(tangentDir,tangentDir)<1e-7) tangentDir=cross(n,abs(n.y)<0.9?vec3(0,1,0):vec3(1,0,0));
+  vec3 t=normalize(tangentDir);
+  vec3 b=cross(n,t)*sign(vTangent.w);
+  n=normalize(mat3(t,b,n)*vec3(xy,sqrt(max(0.0,1.0-dot(xy,xy)))));
+  lit=pigment.rgb*mix(vec3(1.0),vLit,pigment.a);
+  dark=pigment.rgb*mix(vec3(0.48,0.38,0.55),vShade,pigment.a);
+  #endif
   float side = dot(n, normalize(vec3(0.34, 0.72, 0.62)));
   float dist = distance(cameraPosition, vWPos);
   // One tone or the other, and between them dots that grow until they close: as print does it.
@@ -242,6 +306,14 @@ void main() {
     float g = max(0.0, dot(reflect(-v, n), normalize(vec3(0.25, 0.75, 0.6))));
     col = mix(col, vec3(0.97), 0.6 * smoothstep(0.955, 0.965, g));
   }
+  #ifdef MAPPED
+  vec3 smoothColour=physical(lit,n,t,v,light,surface);
+  if(uComic){
+    smoothColour*=mix(vec3(1.0),clamp(dark/max(lit,vec3(0.001)),0.18,1.0),shade*0.85);
+    smoothColour+=mix(uKey,uAccent,0.5)*rim*0.45;
+  }
+  col=vKind==2.0?lit:smoothColour;
+  #endif
   col = mix(col, vec3(1.6), uFlashing);
   #ifdef STICKER
   gl_FragColor = vec4(applyHaze(col, vWPos), there);
@@ -298,6 +370,9 @@ interface Model {
   geometry: THREE.BufferGeometry;
   anim: THREE.DataTexture;
   worn: number;
+  enhanced?: Enhanced;
+  loading?: Promise<void>;
+  generation?: number;
   /** Its surface, once a sticker is on it, and the pieces of it that are stickers, by place. */
   surface?: Surface;
   sheets: Map<number, THREE.BufferGeometry>;
@@ -332,6 +407,11 @@ const PICTURE = 2.16;
 
 function ownUniforms(height: { value: number }) {
   return {
+    uType: { value: new Float32Array(SWATCHES) },
+    uComic: { value: false },
+    uBaseMap: { value: null as THREE.Texture | null },
+    uNormalMap: { value: null as THREE.Texture | null },
+    uSurfaceMap: { value: null as THREE.Texture | null },
     uAnim: { value: null as THREE.Texture | null },
     uLoop: { value: new THREE.Vector2(1, 4) },
     uPhase: { value: 0 },
@@ -362,6 +442,75 @@ export class Players {
   /** Stickers' pictures on the graphics card. */
   private readonly textures = new Map<ImageBitmap, THREE.Texture>();
   private disposed = false;
+  private readonly wardrobe = new Wardrobe();
+  private autoReady = false;
+  private frames: number[] = [];
+  private readonly stopDetail = observeDetail(() => {
+    this.autoReady = false;
+    this.frames = [];
+    for (const m of this.models.values()) this.updateDetail(m);
+  });
+
+  // Only live stages sample headroom. A slow window latches Classic for this stage.
+  sample(dt: number) {
+    if (detail.quality !== 'auto' || this.frames.length >= 120) return;
+    this.frames.push(dt);
+    if (this.frames.length !== 120) return;
+    const fast = this.frames.sort((a, b) => a - b)[113] <= 0.0167;
+    if (fast) this.frames = [];
+    if (fast === this.autoReady) return;
+    this.autoReady = fast;
+    for (const m of this.models.values()) this.updateDetail(m);
+  }
+
+  private updateDetail(m: Model) {
+    const enable = detail.quality === 'high' || (detail.quality === 'auto' && this.autoReady);
+    if (!enable) {
+      m.generation = (m.generation ?? 0) + 1;
+      m.loading = undefined;
+      m.enhanced?.release();
+      m.enhanced = undefined;
+    } else if (!m.loading && !m.enhanced) {
+      const generation = m.generation;
+      const active = () => !this.disposed && m.worn > 0 && generation === m.generation;
+      m.loading = this.wardrobe
+        .load(m.figure, m.geometry, active)
+        .then((result) => {
+          if (!active()) {
+            result?.release();
+            return;
+          }
+          m.enhanced = result;
+          for (const d of this.drawn.values()) if (d.model === m) this.applyDetail(d, m);
+        })
+        .catch(() => {
+          /* The playable figure is already on stage. */
+        });
+    }
+    for (const d of this.drawn.values()) if (d.model === m) this.applyDetail(d, m);
+  }
+
+  private applyDetail(d: Drawn, m: Model) {
+    const e = m.enhanced,
+      u = d.uniforms;
+    const material = d.fill.material;
+    if (Boolean(material.defines.MAPPED) !== Boolean(e)) {
+      material.defines = e ? { MAPPED: 1 } : {};
+      material.needsUpdate = true;
+    }
+    d.fill.geometry = e?.geometry ?? m.geometry;
+    d.ink.visible = !e || detail.shading;
+    u.uComic.value = detail.shading;
+    u.uBaseMap.value = e?.atlas.textures[0] ?? null;
+    u.uNormalMap.value = e?.atlas.textures[1] ?? null;
+    u.uSurfaceMap.value = e?.atlas.textures[2] ?? null;
+    if (e) u.uType.value.set(e.types);
+  }
+
+  async materialsReady() {
+    await Promise.all([...this.models.values()].map((m) => m.loading));
+    return [...this.models.values()].every((m) => m.enhanced);
+  }
   /** Pictures that were still being drawn go on as they come. */
   private readonly unlisten = onPicture(() => {
     for (const [p, d] of this.drawn) if (p.stickers?.length) this.stick(p, d);
@@ -465,6 +614,7 @@ export class Players {
     u.uSize.value.set(...figure.size);
     this.colour(p, d, figure);
     this.stick(p, d);
+    this.updateDetail(model);
     d.root.visible = true;
     this.onDressed?.(p, figure);
   }
@@ -612,6 +762,7 @@ export class Players {
 
   private release(model: Model) {
     if (--model.worn > 0) return;
+    model.enhanced?.release();
     model.geometry.dispose();
     model.anim.dispose();
     for (const g of model.sheets.values()) g.dispose();
@@ -631,6 +782,7 @@ export class Players {
 
   dispose() {
     this.disposed = true;
+    this.stopDetail();
     this.unlisten();
     for (const t of this.textures.values()) t.dispose();
     this.textures.clear();
@@ -640,6 +792,7 @@ export class Players {
       for (const { mesh } of d.stickers.values()) mesh.material.dispose();
     }
     for (const m of this.models.values()) {
+      m.enhanced?.release();
       m.geometry.dispose();
       m.anim.dispose();
       for (const g of m.sheets.values()) g.dispose();

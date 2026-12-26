@@ -488,6 +488,8 @@ class OnlineClient {
       /** What `raw` is, where the server wants to know. */
       type?: string;
       file?: boolean;
+      signal?: AbortSignal;
+      limit?: number;
       progress?: (done: number) => void;
       /** Reads the answer's headers. */
       headers?: (h: Headers) => void;
@@ -499,7 +501,7 @@ class OnlineClient {
     // so the game can say so and try again; files, which can take long, are left to the browser.
     const send = () =>
       fetch(server + path, {
-        ...(init.file || init.raw ? {} : { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+        signal: init.signal ?? (init.file || init.raw ? undefined : AbortSignal.timeout(REQUEST_TIMEOUT_MS)),
         method: init.method ?? (init.body === undefined && !init.raw ? 'GET' : 'POST'),
         headers: {
           ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -523,6 +525,27 @@ class OnlineClient {
       throw new Error('The server could not be reached. Check the address and your connection.');
     }
     if (res.ok) init.headers?.(res.headers);
+    if (init.limit && res.ok) {
+      const reader = res.body!.getReader();
+      const bytes = new Uint8Array(init.limit);
+      let at = 0;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (at + value.length > bytes.length) throw new Error('Materials too large.');
+          bytes.set(value, at);
+          at += value.length;
+        }
+      } finally {
+        await reader.cancel();
+      }
+      if (init.file) {
+        if (at !== bytes.length) throw new Error('Incomplete materials.');
+        return bytes.buffer as T;
+      }
+      return JSON.parse(new TextDecoder().decode(bytes.subarray(0, at))) as T;
+    }
     if (init.file && res.ok) return (init.progress ? await readWithProgress(res, init.progress) : await res.blob()) as T;
     const body = (await res.json().catch(() => ({}))) as T | ApiError;
     if (!res.ok) throw new ServerRefusal(res.status, (body as ApiError).error ?? `The server answered with an error (${res.status}).`);
@@ -1297,6 +1320,15 @@ class OnlineClient {
       if (isOlderServer(e)) return { items: [], most: 0, used: 0, room: 0 };
       throw e;
     });
+  }
+  async supportsMaterials() {
+    return (await this.request<{ version: number }>('/materials', { auth: true, limit: 1024 }).catch(() => null))?.version === 1;
+  }
+  materialInfo(id: string, part: string, signal: AbortSignal) {
+    return this.request<{ hash: string; size: number }>(`/materials/${id}/${part}`, { auth: true, signal, limit: 1024 });
+  }
+  materialFile(id: string, part: string, hash: string, size: number, signal: AbortSignal) {
+    return this.request<ArrayBuffer>(`/materials/${id}/${part}/${hash}`, { auth: true, file: true, signal, limit: size });
   }
   contentFile(id: string, name: string) {
     return this.request<Blob>(`/content/${id}/${name}`, { auth: true, file: true });

@@ -1,3 +1,4 @@
+import { originals } from './materials';
 import type { Part } from '@soundwave/core/chart/types';
 import { isContentId, type AnyCharacter, type ContentId } from '@soundwave/core/net/protocol';
 import { checkFigure, unpackFigure, type Figure } from '@soundwave/core/players/figure';
@@ -27,7 +28,9 @@ async function fetchFigure(id: AnyCharacter, part: Part): Promise<Figure> {
   checkFigure(figure);
   if (figure.part !== part) throw new Error(`${keyFor(id, part)} plays ${figure.part}`);
   // Whatever it calls itself, it is known by the id its server gave it: it can never pass for another.
-  return { ...figure, id };
+  const own = { ...figure, id };
+  originals.set(own, file);
+  return own;
 }
 
 /** Keeps a figure that is not on any server yet (one an admin is about to add), to be drawn like the others. */

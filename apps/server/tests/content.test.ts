@@ -1,6 +1,8 @@
 /** What a server adds to the game: who may change it, what is refused, and that a removal reaches everyone. */
 import { readFileSync } from 'node:fs';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { crc32, digest, materialHeader, readMaterials } from '@soundwave/core/players/material';
+import { unpackFigure } from '@soundwave/core/players/figure';
+import { deflateSync, gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, type ContentItem, type ContentList } from '@soundwave/core/net/protocol';
 import { startServer, type RunningServer } from '../src/app.ts';
@@ -160,3 +162,68 @@ it('shows others a character of its own until it is removed, and never one it do
     'add character "Zed"',
   ]);
 });
+
+async function companion() {
+  const block = (name: string, data: Buffer) => {
+    const b = Buffer.alloc(data.length + 12);
+    b.writeUInt32BE(data.length);
+    b.write(name, 4);
+    data.copy(b, 8);
+    b.writeUInt32BE(crc32(b.subarray(4, -4)), b.length - 4);
+    return b;
+  };
+  const png = Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    block('IHDR', Buffer.from('00000200000002000806000000', 'hex')),
+    block('IDAT', deflateSync(Buffer.alloc(512 * 2049))),
+    block('IEND', Buffer.alloc(0)),
+  ]);
+  const f = await unpackFigure(new Uint8Array(LEAD).buffer);
+  const corners = Buffer.alloc(f.tris * 24, Buffer.from([0, 0, 0, 0, 127, 0, 0, 127]));
+  const maps = [0, 1, 2].map((i) => ({ offset: i * png.length, length: png.length, hash: '' }));
+  for (const m of maps) m.hash = await digest(png);
+  const roles = [
+    {
+      part: 'lead',
+      figure: await digest(new Uint8Array(LEAD)),
+      tris: f.tris,
+      types: f.palette.map(() => 0),
+      hash: await digest(corners),
+      length: corners.length,
+      offset: png.length * 3,
+    },
+  ];
+  const head = Buffer.from(JSON.stringify({ v: 1, size: 512, encoding: 'png-rgba8', maps, roles }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(head.length);
+  return Buffer.concat([length, head, png, png, png, corners]);
+}
+
+it('serves validated materials separately and leaves v1 intact', async () => {
+  const materials = await companion();
+  const added = await add(admin, files({ materials }));
+  expect(added.status).toBe(200);
+  expect(Object.keys(added.body.files).sort()).toEqual(['lead', 'picture']);
+  const url = '/materials/' + added.body.id + '/lead';
+  const info = await ask<{ size: number; hash: string }>('GET', url, player);
+  expect(info.status).toBe(200);
+  const path = server.url + url + '/' + info.body.hash;
+  expect((await fetch(path)).status).toBe(401);
+  const data = await (await fetch(path, { headers: { Authorization: 'Bearer ' + player } })).arrayBuffer();
+  expect(data.byteLength).toBe(info.body.size);
+  expect(await digest(new Uint8Array(data))).toBe(info.body.hash);
+  const f = await unpackFigure(new Uint8Array(LEAD).buffer);
+  const decoded = await readMaterials(data, f, await digest(new Uint8Array(LEAD)));
+  expect(decoded.mesh.index).toEqual(f.index);
+  await expect(readMaterials(data, f, '0'.repeat(64))).rejects.toThrow('Invalid character materials.');
+  expect((await ask('GET', '/content/' + added.body.id + '/materials', player)).status).toBe(404);
+}, 30000);
+
+it('rejects broken packages and mismatched figures before storage', async () => {
+  const materials = await companion();
+  expect(() => materialHeader(materials.subarray(0, -1))).toThrow('Invalid character materials.');
+  expect((await add(admin, files({ materials, lead: changed(LEAD, (h) => (h.id = 'other')) }))).status).toBe(400);
+  materials[materials.length - 1] ^= 1;
+  expect((await add(admin, files({ materials }))).status).toBe(400);
+  expect((await ask<ContentList>('GET', '/content', player)).body.items).toHaveLength(0);
+}, 30000);
