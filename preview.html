@@ -1,0 +1,263 @@
+<!doctype html><meta charset="utf-8"><title>README preview</title><style>body{background:#888;margin:0}img{max-width:100%}</style><section style="background:#0d1117;color:#f0f6fc;padding:32px;border-radius:12px;max-width:896px;margin:24px auto;font:16px -apple-system,Segoe UI,sans-serif"><h1 align="center"><img src="docs/images/icon.png" alt="" width="96"><br>Soundwave</h1>
+
+<p style="text-align:center"><b>Drop in a song you love. Then get on stage and play it.</b><br>
+A free, open-source rhythm game that turns your own music into something you can play.</p>
+
+<p style="text-align:center">
+<a href="https://github.com/DavidNiessen/soundwave/releases/tag/v3.0.0"><img alt="version: v3.0.0" src="./shields-version-dark.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/actions/runs/51673507340"><img alt="pre-release: passing" src="./shields-ci-dark.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/blob/main/LICENSE"><img alt="license: Apache-2.0" src="./shields-license-dark.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/stargazers"><img alt="stars: 3" src="./shields-stars-dark.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/commits/main"><img alt="last commit: 23 h ago" src="./shields-commit-dark.svg" height="28"></a>
+</p>
+
+<p style="text-align:center">
+<a href="https://soundwave.niessen.dev"><b>▶ Play in your browser</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/DavidNiessen/soundwave/releases/latest"><b>Download for Windows, macOS and Linux</b></a> &nbsp;·&nbsp;
+<a href="docs/README.md">Guides</a>
+</p>
+
+<p style="text-align:center">
+<img src="docs/images/gameplay.webp" alt="Playing the lead of a song on Expert: notes run down the five-lane highway in front of the band, overdrive starts, and the multiplier goes to 12" width="100%">
+</p>
+
+There is no fixed song list, because the songs are yours. Give Soundwave an MP3, WAV, FLAC, OGG or M4A. It pulls the vocals, bass, drums and instruments apart, listens to each of them, and writes a chart for every part. Then the lights go up, and the band on stage plays your song with you.
+
+- **Every song you own is a level.** Four parts, each at four difficulties, from a relaxed four lanes to every single note on five.
+- **Your music stays with you.** Songs are analyzed on your own device. There is no account to make and nothing is uploaded, unless you choose to play or share online.
+- **Play it your way.** Keyboard, controller or touchscreen, at a desk, on the couch or on a phone.
+
+## Your first song
+
+1. **[Open the game](https://soundwave.niessen.dev)** or [install the app](#get-the-game), and drop a song on it.
+2. **Wait a moment.** A four-minute song takes about 15 seconds on a fast graphics card, and a few minutes on a processor alone. The first time, the game also downloads its listening model (93 MB).
+3. **Pick a part and a difficulty, and play.** Your keys are `D` `F` `J` `K`, plus `L` on Expert. Hit `Space` for overdrive when the meter is ready: it doubles your points.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/menu.webp" alt="The main menu, with your setlist and sets dealt from your library" width="100%"></td>
+<td width="50%"><img src="docs/images/library.webp" alt="The music library: every song as a card with its best score, and the setlist beside it" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><b>Pick a set</b>, or let the game deal you one</td>
+<td align="center"><b>Your library</b>, with your best score on every song</td>
+</tr>
+</table>
+
+## Take any place in the band
+
+<img src="docs/images/parts.webp" alt="Choosing between vocals, lead, bass and drums, and between Easy, Medium, Hard and Expert" width="100%">
+
+| Difficulty | Lanes | What you play                                                 |
+| ---------- | ----- | ------------------------------------------------------------- |
+| **Easy**   | 4     | The beat: quarter notes, one at a time                        |
+| **Medium** | 4     | Eighth notes, and the first two-note chords                   |
+| **Hard**   | 4     | Sixteenths, with chords spread wider                          |
+| **Expert** | 5     | Everything that was played, with three-note chords            |
+
+Each part is charted from its own sound, so the drums feel like the drums and the vocals follow the singer. [How it listens to a song](docs/analysis.md) explains what happens in between.
+
+## Bring your friends
+
+<img src="docs/images/showdown.webp" alt="A Showdown about to start: six players, each with their own character, part and difficulty, and three songs" width="100%">
+
+Start a party, send the invite, and everyone plays the same song at the same moment, each on the part and difficulty they like.
+
+- **Versus** puts a live board beside the highway and keeps score over the whole set.
+- **Showdown** knocks the lowest players out song by song. Your overdrive becomes a Strike that fogs the highway of the player above you, until one is left standing.
+- **24 characters** to go on stage as, in your own colours. Yes, one is a garden gnome.
+
+Friends who don't have the song get it by itself. Parties need a small server that one of you runs, and [setting one up](docs/server-setup.md) takes about ten minutes.
+
+## Make it yours
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/editor.webp" alt="The track editor: the lanes from above, with the song’s waveform beside them" width="100%"></td>
+<td width="50%"><img src="docs/images/replays.webp" alt="The list of saved replays, with one run’s score, accuracy and longest streak" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><b>Track editor.</b> Change any chart, or write your own from nothing. <a href="docs/track-editor.md">Guide</a></td>
+<td align="center"><b>Replays.</b> Watch any run again, and save the best 30 seconds as a video. <a href="docs/playing.md#replays">Guide</a></td>
+</tr>
+</table>
+
+You can also change the stage's colours, sky and lights, or put your own picture or video behind the highway.
+
+## Get the game
+
+|                                                   | Good to know                                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **[In the browser](https://soundwave.niessen.dev)** | Nothing to install. A computer with a recent graphics card is quickest; a phone may run out of memory on a new song.  |
+| **[Windows, macOS, Linux](https://github.com/DavidNiessen/soundwave/releases/latest)** | Keeps itself up to date, opens song files with a double-click, and adds DualSense haptics and Discord status.            |
+
+The installers are not signed with a developer certificate yet. On Windows, choose **More info**, then **Run anyway** the first time. On macOS, right-click the app and choose **Open**.
+
+Something not working, or an idea for the game? [Open an issue](https://github.com/DavidNiessen/soundwave/issues/new/choose). If you like Soundwave, a star helps other people find it.
+
+## Build it, or build on it
+
+Soundwave is TypeScript, React and three.js, with Tauri around the desktop app. Everything runs on the player's device: [Demucs](https://github.com/adefossez/demucs) separates the stems, [Basic Pitch](https://github.com/spotify/basic-pitch), [SwiftF0](https://github.com/lars76/swift-f0) and [Beat This](https://github.com/CPJKU/beat_this) find the notes, the singing and the beat.
+
+You need [Node.js](https://nodejs.org/) 24.7 or newer and [pnpm](https://pnpm.io/) 12.
+
+```bash
+git clone https://github.com/DavidNiessen/soundwave.git
+cd soundwave
+pnpm install
+pnpm dev            # the game, at http://localhost:5173
+pnpm check          # types, lint, formatting and tests
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) shows where to start and how to send a change. The guides go deeper:
+
+| Playing                                             | How it works                                              |
+| --------------------------------------------------- | --------------------------------------------------------- |
+| [Playing the game](docs/playing.md)                 | [How a song is analyzed](docs/analysis.md)                |
+| [The track editor](docs/track-editor.md)            | [The 3D stage](docs/stage.md)                             |
+| [Playing together](docs/playing-together.md)        | [Song files](docs/song-files.md)                          |
+| [Running a server](docs/server-setup.md)            | [Development](docs/development.md) and [releases](docs/releases.md) |
+
+<p style="text-align:center">
+<a href="https://github.com/DavidNiessen/soundwave/graphs/contributors"><img alt="6 contributors to DavidNiessen/soundwave" src="./contributors-dark.svg" width="100%"></a>
+</p>
+
+<p style="text-align:center">
+<a href="https://github.com/DavidNiessen/soundwave/releases"><img alt="soundwave changelog: v3.0.0, v2.0.0, v1.5.1, v1.5.0" src="./changelog-dark.svg" width="100%"></a>
+</p>
+
+## Licence
+
+The code and the project's own art and audio are free to use under the [Apache License 2.0](LICENSE). Models, fonts and other third-party parts keep [their own licences](docs/third-party.md). The songs in the pictures are made up.
+</section><section style="background:#ffffff;color:#1f2328;padding:32px;border-radius:12px;max-width:896px;margin:24px auto;font:16px -apple-system,Segoe UI,sans-serif"><h1 align="center"><img src="docs/images/icon.png" alt="" width="96"><br>Soundwave</h1>
+
+<p style="text-align:center"><b>Drop in a song you love. Then get on stage and play it.</b><br>
+A free, open-source rhythm game that turns your own music into something you can play.</p>
+
+<p style="text-align:center">
+<a href="https://github.com/DavidNiessen/soundwave/releases/tag/v3.0.0"><img alt="version: v3.0.0" src="./shields-version-light.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/actions/runs/51673507340"><img alt="pre-release: passing" src="./shields-ci-light.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/blob/main/LICENSE"><img alt="license: Apache-2.0" src="./shields-license-light.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/stargazers"><img alt="stars: 3" src="./shields-stars-light.svg" height="28"></a>
+<a href="https://github.com/DavidNiessen/soundwave/commits/main"><img alt="last commit: 23 h ago" src="./shields-commit-light.svg" height="28"></a>
+</p>
+
+<p style="text-align:center">
+<a href="https://soundwave.niessen.dev"><b>▶ Play in your browser</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/DavidNiessen/soundwave/releases/latest"><b>Download for Windows, macOS and Linux</b></a> &nbsp;·&nbsp;
+<a href="docs/README.md">Guides</a>
+</p>
+
+<p style="text-align:center">
+<img src="docs/images/gameplay.webp" alt="Playing the lead of a song on Expert: notes run down the five-lane highway in front of the band, overdrive starts, and the multiplier goes to 12" width="100%">
+</p>
+
+There is no fixed song list, because the songs are yours. Give Soundwave an MP3, WAV, FLAC, OGG or M4A. It pulls the vocals, bass, drums and instruments apart, listens to each of them, and writes a chart for every part. Then the lights go up, and the band on stage plays your song with you.
+
+- **Every song you own is a level.** Four parts, each at four difficulties, from a relaxed four lanes to every single note on five.
+- **Your music stays with you.** Songs are analyzed on your own device. There is no account to make and nothing is uploaded, unless you choose to play or share online.
+- **Play it your way.** Keyboard, controller or touchscreen, at a desk, on the couch or on a phone.
+
+## Your first song
+
+1. **[Open the game](https://soundwave.niessen.dev)** or [install the app](#get-the-game), and drop a song on it.
+2. **Wait a moment.** A four-minute song takes about 15 seconds on a fast graphics card, and a few minutes on a processor alone. The first time, the game also downloads its listening model (93 MB).
+3. **Pick a part and a difficulty, and play.** Your keys are `D` `F` `J` `K`, plus `L` on Expert. Hit `Space` for overdrive when the meter is ready: it doubles your points.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/menu.webp" alt="The main menu, with your setlist and sets dealt from your library" width="100%"></td>
+<td width="50%"><img src="docs/images/library.webp" alt="The music library: every song as a card with its best score, and the setlist beside it" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><b>Pick a set</b>, or let the game deal you one</td>
+<td align="center"><b>Your library</b>, with your best score on every song</td>
+</tr>
+</table>
+
+## Take any place in the band
+
+<img src="docs/images/parts.webp" alt="Choosing between vocals, lead, bass and drums, and between Easy, Medium, Hard and Expert" width="100%">
+
+| Difficulty | Lanes | What you play                                                 |
+| ---------- | ----- | ------------------------------------------------------------- |
+| **Easy**   | 4     | The beat: quarter notes, one at a time                        |
+| **Medium** | 4     | Eighth notes, and the first two-note chords                   |
+| **Hard**   | 4     | Sixteenths, with chords spread wider                          |
+| **Expert** | 5     | Everything that was played, with three-note chords            |
+
+Each part is charted from its own sound, so the drums feel like the drums and the vocals follow the singer. [How it listens to a song](docs/analysis.md) explains what happens in between.
+
+## Bring your friends
+
+<img src="docs/images/showdown.webp" alt="A Showdown about to start: six players, each with their own character, part and difficulty, and three songs" width="100%">
+
+Start a party, send the invite, and everyone plays the same song at the same moment, each on the part and difficulty they like.
+
+- **Versus** puts a live board beside the highway and keeps score over the whole set.
+- **Showdown** knocks the lowest players out song by song. Your overdrive becomes a Strike that fogs the highway of the player above you, until one is left standing.
+- **24 characters** to go on stage as, in your own colours. Yes, one is a garden gnome.
+
+Friends who don't have the song get it by itself. Parties need a small server that one of you runs, and [setting one up](docs/server-setup.md) takes about ten minutes.
+
+## Make it yours
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/editor.webp" alt="The track editor: the lanes from above, with the song’s waveform beside them" width="100%"></td>
+<td width="50%"><img src="docs/images/replays.webp" alt="The list of saved replays, with one run’s score, accuracy and longest streak" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><b>Track editor.</b> Change any chart, or write your own from nothing. <a href="docs/track-editor.md">Guide</a></td>
+<td align="center"><b>Replays.</b> Watch any run again, and save the best 30 seconds as a video. <a href="docs/playing.md#replays">Guide</a></td>
+</tr>
+</table>
+
+You can also change the stage's colours, sky and lights, or put your own picture or video behind the highway.
+
+## Get the game
+
+|                                                   | Good to know                                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **[In the browser](https://soundwave.niessen.dev)** | Nothing to install. A computer with a recent graphics card is quickest; a phone may run out of memory on a new song.  |
+| **[Windows, macOS, Linux](https://github.com/DavidNiessen/soundwave/releases/latest)** | Keeps itself up to date, opens song files with a double-click, and adds DualSense haptics and Discord status.            |
+
+The installers are not signed with a developer certificate yet. On Windows, choose **More info**, then **Run anyway** the first time. On macOS, right-click the app and choose **Open**.
+
+Something not working, or an idea for the game? [Open an issue](https://github.com/DavidNiessen/soundwave/issues/new/choose). If you like Soundwave, a star helps other people find it.
+
+## Build it, or build on it
+
+Soundwave is TypeScript, React and three.js, with Tauri around the desktop app. Everything runs on the player's device: [Demucs](https://github.com/adefossez/demucs) separates the stems, [Basic Pitch](https://github.com/spotify/basic-pitch), [SwiftF0](https://github.com/lars76/swift-f0) and [Beat This](https://github.com/CPJKU/beat_this) find the notes, the singing and the beat.
+
+You need [Node.js](https://nodejs.org/) 24.7 or newer and [pnpm](https://pnpm.io/) 12.
+
+```bash
+git clone https://github.com/DavidNiessen/soundwave.git
+cd soundwave
+pnpm install
+pnpm dev            # the game, at http://localhost:5173
+pnpm check          # types, lint, formatting and tests
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) shows where to start and how to send a change. The guides go deeper:
+
+| Playing                                             | How it works                                              |
+| --------------------------------------------------- | --------------------------------------------------------- |
+| [Playing the game](docs/playing.md)                 | [How a song is analyzed](docs/analysis.md)                |
+| [The track editor](docs/track-editor.md)            | [The 3D stage](docs/stage.md)                             |
+| [Playing together](docs/playing-together.md)        | [Song files](docs/song-files.md)                          |
+| [Running a server](docs/server-setup.md)            | [Development](docs/development.md) and [releases](docs/releases.md) |
+
+<p style="text-align:center">
+<a href="https://github.com/DavidNiessen/soundwave/graphs/contributors"><img alt="6 contributors to DavidNiessen/soundwave" src="./contributors-light.svg" width="100%"></a>
+</p>
+
+<p style="text-align:center">
+<a href="https://github.com/DavidNiessen/soundwave/releases"><img alt="soundwave changelog: v3.0.0, v2.0.0, v1.5.1, v1.5.0" src="./changelog-light.svg" width="100%"></a>
+</p>
+
+## Licence
+
+The code and the project's own art and audio are free to use under the [Apache License 2.0](LICENSE). Models, fonts and other third-party parts keep [their own licences](docs/third-party.md). The songs in the pictures are made up.
+</section>
