@@ -548,7 +548,7 @@ export class AnalysisManager {
   }
 
   /** The chart the game writes from the analysis, whatever was edited by hand. */
-  async generated(id: string, part: Part, difficulty: Difficulty): Promise<Chart | undefined> {
+  async generated(id: string, part: Part, difficulty: Difficulty, cache = true): Promise<Chart | undefined> {
     const key = `${id}:${part}:${difficulty}:generated`;
     const hit = this.charts.get(key);
     if (hit) return hit;
@@ -556,12 +556,13 @@ export class AnalysisManager {
     if (!a) return undefined;
     // All difficulties are derived from expert in one pass, so build and cache them together.
     const all = generateAll(a, part, id);
-    for (const [d, c] of Object.entries(all)) this.charts.set(`${id}:${part}:${d}:generated`, c);
+    // Library previews should not retain four full charts for every song scrolled past.
+    if (cache) for (const [d, c] of Object.entries(all)) this.charts.set(`${id}:${part}:${d}:generated`, c);
     return all[difficulty];
   }
 
   /** The chart to play: the one edited by hand when there is one, else the one written from the analysis. */
-  async chart(id: string, part: Part, difficulty: Difficulty): Promise<Chart | undefined> {
+  async chart(id: string, part: Part, difficulty: Difficulty, cache = true): Promise<Chart | undefined> {
     const key = `${id}:${part}:${difficulty}`;
     const hit = this.charts.get(key);
     if (hit) return hit;
@@ -575,8 +576,8 @@ export class AnalysisManager {
       // A part of a hand-made song that has no chart yet is an empty one.
       if (grid) chart = chartFromNotes(custom ?? [], part, difficulty, grid, duration);
     }
-    chart ??= await this.generated(id, part, difficulty);
-    if (chart) this.charts.set(key, chart);
+    chart ??= await this.generated(id, part, difficulty, cache);
+    if (cache && chart) this.charts.set(key, chart);
     return chart;
   }
 }

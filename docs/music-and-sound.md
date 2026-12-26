@@ -1,6 +1,6 @@
 # Music and sound
 
-The menu theme and every interface sound are the project's own. `tools/audio` holds a small offline orchestra (a sampler, a concert hall and a mastering chain in `orchestra.py`), the score of the theme (`theme.py`), a few synthesized instruments that sit under the orchestra (`synth.py`), the recipes for the interface sounds (`ui.py` for the everyday ones, which are synthesized, and `sfx.py` for the hold, the launch and the finale) and a synthesized festival crowd (`crowd.py`). Three commands regenerate everything in `apps/web/public/audio`:
+The menu theme and every interface sound are the project's own. `tools/audio` holds a small offline orchestra (a sampler, a concert hall and a mastering chain in `orchestra.py`), the score of the theme (`theme.py`), a few synthesized instruments that sit under the orchestra (`synth.py`), the recipes for the interface sounds (`ui.py` for the everyday ones and the stickers, which are synthesized, and `sfx.py` for the hold, the launch and the finale) and a synthesized festival crowd (`crowd.py`). Three commands regenerate everything in `apps/web/public/audio`:
 
 ```
 python tools/audio/theme.py

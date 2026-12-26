@@ -8,7 +8,9 @@ import { playShowdownSfx } from '../audio/showdownSfx';
 import type { Chart } from '@soundwave/core/chart/types';
 import type { Results } from '@soundwave/core/game/GameSession';
 import type { ReplayInputs } from '@soundwave/core/game/replay';
-import { FINALE_SECONDS, PlayController, type PlayPhase } from '../game/PlayController';
+import { AGAIN_LEAD_IN, FINALE_SECONDS, PlayController, type PlayPhase } from '../game/PlayController';
+import { addNoMissRun, noMissRecord } from '../game/noMiss';
+import { addSpeedRun } from '../game/speedUp';
 import type { Settings } from '../game/settings';
 import { useInputMode } from '../input/inputMode';
 import { focusStart } from '../input/menuNav';
@@ -20,6 +22,8 @@ import { hudRefs, PlayHud } from './PlayHud';
 import { ICON_STROKE } from './icons';
 import { HitBanner, type HitNote, type StrikeNote } from './ShowdownHud';
 import { ConnectionNote } from './Reconnect';
+import { NoMissOut, type OutRun } from './NoMissOut';
+import { keysOf } from '../input/bindings';
 import { BOARD_INTERVAL_MS } from '@soundwave/core/net/protocol';
 import { online } from '@soundwave/client/client';
 import type { Avatars } from '../render/stage/Stage';
@@ -38,7 +42,8 @@ interface Props {
   startAt?: number;
   settings: Settings;
   /** The song is over: how it went, and the run as recorded (for its replay). */
-  onFinish(r: Results, inputs?: ReplayInputs): void;
+  /** `speed`: how fast a Speed Up run had become. */
+  onFinish(r: Results, inputs?: ReplayInputs, speed?: number): void;
   /** Leaves the song for the next one in the set (absent on the last song). */
   onSkip?(): void;
   /** Opens the settings over the pause menu; `settingsOpen` says they are showing. */
@@ -47,6 +52,10 @@ interface Props {
   onQuit(): void;
   /** The band on stage dressed as the players on its parts. */
   avatars?: Avatars;
+  /** Played as a No Miss run: the key its record is kept under (see game/noMiss). */
+  noMiss?: string;
+  /** Played as a Speed Up run: the key its top speed is kept under (see game/speedUp). */
+  speedUp?: string;
   /**
    * Played with a party: the song starts at the party's moment `at` (performance.now ms), the
    * score goes out ten times a second, and the party's board stands beside the highway. Nobody
@@ -70,6 +79,9 @@ interface Props {
   };
 }
 
+/** How long the stage goes dark for before the end of a No Miss run is told, ms. Presses still meant for the song land in it. */
+const OUT_DELAY = 650;
+
 /** What the pause menu asks about before it throws the run away. */
 type Ask = 'restart' | 'skip' | 'leave';
 
@@ -88,6 +100,8 @@ export function PlayScreen({
   settingsOpen,
   onQuit,
   avatars,
+  noMiss,
+  speedUp,
   together,
 }: Props) {
   const togetherRef = useRef(together);
@@ -115,6 +129,12 @@ export function PlayScreen({
   const [menuOpen, setMenuOpen] = useState(false);
   const [count, setCount] = useState(3);
   const [run, setRun] = useState(0);
+  /** A No Miss run that ended, once its screen is up. */
+  const [out, setOut] = useState<OutRun | null>(null);
+  /** The furthest No Miss run before this one, for the mark on the timeline. */
+  const [best, setBest] = useState(() => (noMiss ? noMissRecord(noMiss).best : 0));
+  /** How fast a Speed Up run plays now. */
+  const [speed, setSpeed] = useState(1);
   const boltsRef = useRef<HTMLDivElement>(null);
   const [hit, setHit] = useState<HitNote | null>(null);
   const [fired, setFired] = useState<StrikeNote | null>(null);
@@ -134,7 +154,7 @@ export function PlayScreen({
       hudRefs(hudRef.current!),
       stageRef.current!,
       undefined,
-      { avatars: avatarsRef.current, ring: togetherRef.current?.showdown?.ring },
+      { avatars: avatarsRef.current, ring: togetherRef.current?.showdown?.ring, noMiss: !!noMiss, speedUp: !!speedUp },
     );
     let prev: PlayPhase = 'countdown';
     // Discord shows the time left, or that the song is paused or over (src/app/discord.ts). The
@@ -149,7 +169,7 @@ export function PlayScreen({
     ctrl.onPhase = (p, n) => {
       if (p !== shown) {
         shown = p;
-        showSong({ phase: p === 'countdown' ? 'playing' : p, left: ctrl.songLeft });
+        showSong({ phase: p === 'countdown' ? 'playing' : p === 'out' ? 'paused' : p, left: ctrl.songLeft });
       }
       if (p === 'paused' && prev !== 'paused') {
         playSfx('pause');
@@ -172,12 +192,30 @@ export function PlayScreen({
     // before the result comes up. Leaving in that time cancels it.
     let finishTimer = 0;
     ctrl.onFinish = (r, inputs) => {
+      if (noMiss) addNoMissRun(noMiss, 1);
+      const reached = speedUp ? ctrl.playbackRate : undefined;
+      if (speedUp && reached) addSpeedRun(speedUp, reached);
       playSfx('finale');
-      finishTimer = window.setTimeout(() => finishRef.current(r, inputs), FINALE_SECONDS * 1000);
+      finishTimer = window.setTimeout(() => finishRef.current(r, inputs, reached), FINALE_SECONDS * 1000);
+    };
+    setSpeed(1);
+    ctrl.onSpeed = (rate) => {
+      setSpeed(rate);
+      // The song is over sooner now.
+      showSong({ phase: 'playing', left: ctrl.songLeft });
+    };
+    let outTimer = 0;
+    ctrl.onOut = (at) => {
+      if (!noMiss) return;
+      const before = addNoMissRun(noMiss, at);
+      outTimer = window.setTimeout(
+        () => setOut({ at, best: before.best, tries: before.tries + 1, speed: speedUp ? ctrl.playbackRate : undefined }),
+        OUT_DELAY,
+      );
     };
     ctrlRef.current = ctrl;
     const party = togetherRef.current;
-    void (party ? ctrl.startTogether(party.at) : ctrl.start(startAt));
+    void (party ? ctrl.startTogether(party.at) : ctrl.start(startAt, noMiss && run > 0 ? AGAIN_LEAD_IN : undefined));
     // The party sees this player's score as it goes, ten times a second.
     const progress = party
       ? window.setInterval(() => {
@@ -193,13 +231,14 @@ export function PlayScreen({
     return () => {
       document.removeEventListener('visibilitychange', hidden);
       clearTimeout(finishTimer);
+      clearTimeout(outTimer);
       clearInterval(progress);
       unShowdown();
       ctrl.dispose();
       ctrlRef.current = null;
       showSong(null);
     };
-  }, [buffer, chart, startAt, run]);
+  }, [buffer, chart, startAt, run, noMiss, speedUp]);
 
   /**
    * Showdown: the overdrive button asks the server whom to strike when this player has someone to
@@ -308,6 +347,8 @@ export function PlayScreen({
   }, [note]);
 
   useEffect(() => ctrlRef.current?.applySettings(settings), [settings]);
+  const looks = JSON.stringify([avatars, together?.showdown?.ring]);
+  useEffect(() => ctrlRef.current?.setLooks(avatarsRef.current, togetherRef.current?.showdown?.ring), [looks]);
   useEffect(() => {
     if (covered) {
       if (ctrlRef.current) ctrlRef.current.holdPause = true;
@@ -363,8 +404,22 @@ export function PlayScreen({
     window.addEventListener('keydown', trap, true);
     return () => window.removeEventListener('keydown', trap, true);
   }, [paused]);
-  // No bar during a song: this keeps the menu actions of the screen underneath switched off.
-  useActions([]);
+  const again = () => {
+    if (noMiss) setBest(noMissRecord(noMiss).best);
+    setOut(null);
+    setCount(AGAIN_LEAD_IN);
+    setRun((r) => r + 1);
+  };
+  // No bar during a song: this keeps the menu actions of the screen underneath switched off. Only
+  // the end of a No Miss run has keys of its own, for the buttons on it.
+  useActions(
+    out
+      ? [
+          { id: 'retry', label: 'Go again', icon: RotateCcw, ...keysOf('results.retry'), bar: false, run: again },
+          { id: 'leave', label: 'Leave', icon: LogOut, kbd: 'Escape', sfx: 'back', bar: false, run: onQuit },
+        ]
+      : [],
+  );
 
   const set = total > 1;
   const question = {
@@ -398,10 +453,10 @@ export function PlayScreen({
 
   return (
     <div
-      className={`play ${paused ? 'is-paused' : ''} ${settingsOpen ? 'under-settings' : ''}`}
+      className={`play ${paused ? 'is-paused' : ''} ${settingsOpen ? 'under-settings' : ''} ${phase === 'out' ? 'is-out' : ''}`}
       data-lanes={chart.lanes}
       data-od-side={settings.touchOverdriveSide}
-      data-nav-off={paused ? undefined : ''}
+      data-nav-off={paused || out ? undefined : ''}
       inert={settingsOpen}
     >
       <div ref={stageRef} className="layer stage-host" />
@@ -417,6 +472,8 @@ export function PlayScreen({
           settings={settings}
           onPause={() => ctrlRef.current?.pause()}
           showdown={together?.showdown && { ...together.showdown, fired }}
+          noMiss={noMiss ? { best } : undefined}
+          speed={speedUp ? speed : undefined}
         />
       </div>
       {together?.board}
@@ -438,6 +495,9 @@ export function PlayScreen({
         <div className="countdown" key={count}>
           {count}
         </div>
+      )}
+      {out && phase === 'out' && (
+        <NoMissOut run={out} song={title} hints={hints} onAgain={again} onSkip={onSkip} onLeave={onQuit} set={total > 1} />
       )}
       {/* wasPaused: the render that resumes keeps it too, before the effect above has run. */}
       {(paused || pauseLeaving || wasPaused.current) && (

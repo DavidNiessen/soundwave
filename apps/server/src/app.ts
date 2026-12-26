@@ -31,6 +31,7 @@ import { Scores } from './scores.ts';
 import { joinPage } from './joinPage.ts';
 import { COVER_MAX, Songs } from './songs.ts';
 import { PartySongs } from './partySongs.ts';
+import { Content, CONTENT_BODY_MAX } from './content.ts';
 import { clientMessage, SET_LIMIT } from './validate.ts';
 import { addressKey, RateLimit, Uploads } from './limits.ts';
 
@@ -67,10 +68,12 @@ account.json       Your account (name, role, when it was made), a ban if there i
                    you made, and what moderators did about you. You sign in with your identity: the
                    server keeps only its public key for this server, and sign-ins only as hashes
                    of their tokens.
-avatar.json        Your look on the stage: three colours, or null when you have none.
+avatar.json        Your look on the stage: a character and colours, or null when you have none.
 runs.json          Every run you sent to the leaderboards: the song, chart, part and difficulty, the
                    score, and the inputs it was judged from (base64; see packages/core/src/game/replay.ts in the
                    game's source). Runs you shared to the replay list say so.
+stickers-worn.json  Which stickers you stuck where, at each part.
+played.json        Every song you finished that counts for your stickers.
 songs-shared.json  The songs you shared to the server's library.
 
 To delete your account and everything with it: Play together, Delete my account.
@@ -145,7 +148,12 @@ export async function startServer(
   const songs = new Songs(store, config);
   const partySongs = new PartySongs(config);
   const rotation = new Rotation(store);
-  const profiles = new Profiles(store);
+  const content = new Content(store, config);
+  const profiles = new Profiles(
+    store,
+    (user) => scores.stickers.tally(user),
+    (id) => content.has(id),
+  );
   /** Each signed-in player's socket (one per player: signing in elsewhere replaces it). */
   const sockets = new Map<string, WebSocket>();
   const clock = () => performance.now();
@@ -168,6 +176,7 @@ export async function startServer(
     // A song in the server's own library is there for a party as much as one a host sent.
     (id) => partySongs.has(id) || songs.hasFile(id),
     sendAll,
+    (mode, lines, standing) => scores.stickers.partyResults(mode, lines, standing),
   );
   /** What each player online says they are doing. */
   const activity = new Map<string, string>();
@@ -268,6 +277,13 @@ export async function startServer(
       return shared;
     },
     'GET /songs': (req) => (me(req), songs.list(new URL(req.url ?? '/', 'http://x').searchParams.get('q') ?? '')),
+    // What the server adds to the game (content.ts): listed for everyone signed in, changed by its admins.
+    'GET /content': (req) => (me(req), content.list()),
+    'POST /content': async (req, body) => {
+      const added = await content.add(me(req), body);
+      notify(['content', 'log']);
+      return added;
+    },
     'GET /mod/reports': (req) => songs.reports(me(req)),
     'GET /mod/duplicates': (req) => songs.duplicates(me(req)),
     'POST /mod/duplicates/ok': (req, body) => {
@@ -330,24 +346,39 @@ export async function startServer(
           'README.txt': EXPORT_README(config.name),
           'account.json': json(accounts.export(u)),
           'avatar.json': json(profiles.avatarOf(u.id) ?? null),
+          'stickers-worn.json': json(profiles.stuckOf(u.id)),
           'runs.json': json(scores.exportOf(u)),
+          'played.json': json(scores.stickers.exportOf(u.id)),
           'songs-shared.json': json(songs.exportOf(u)),
         }),
         'soundwave-my-data.zip',
       );
     },
-    'GET /me/profile': (req) => ({ avatar: profiles.avatarOf(me(req).id) ?? null }),
+    'GET /me/profile': (req) => {
+      const u = me(req);
+      return { avatar: profiles.avatarOf(u.id) ?? null, stickers: profiles.stuckOf(u.id) };
+    },
     'PUT /me/profile': (req, body) => {
       const u = me(req);
       const a = profiles.setAvatar(u, body.avatar ?? null);
-      parties.setAvatar(u.id, a ?? undefined);
+      parties.setAvatar(u.id, profiles.lookOf(u.id));
       return { avatar: a };
     },
+    'PUT /me/stickers': (req, body) => {
+      const u = me(req);
+      const stickers = profiles.setStuck(u, body.stickers);
+      parties.setAvatar(u.id, profiles.lookOf(u.id));
+      return { stickers };
+    },
     'POST /scores': async (req, body) => {
-      const taken = await scores.submit(me(req), body);
+      const u = me(req);
+      const taken = await scores.submit(u, body);
+      // A sticker they wear may have a better finish now: the party sees it.
+      if (taken.counted && Object.keys(profiles.stuckOf(u.id) ?? {}).length) parties.setAvatar(u.id, profiles.lookOf(u.id));
       notify(body.share === true ? ['boards', 'replays'] : ['boards'], typeof body.songId === 'string' ? [body.songId] : []);
       return taken;
     },
+    'GET /stickers': (req) => scores.stickers.tally(me(req).id),
     'GET /boards/top': (req) => (me(req), scores.topThisWeek()),
     'GET /showdown/rotation': (req) => (me(req), rotation.songs()),
     'POST /showdown/rotation': (req, body) => {
@@ -472,6 +503,35 @@ export async function startServer(
         if (!parties.inSet(u.id, id)) throw new Refusal(403, 'Only the players of a party with this song in its set can get it.');
         if (!partySongs.has(id) && songs.hasFile(id)) return new Binary('application/x-soundwave', songs.file(id).body, `${id}.soundwave`);
         return new Binary('application/x-soundwave', partySongs.get(id), `${id}.soundwave`);
+      },
+    ],
+    [
+      'GET',
+      /^\/content\/([0-9a-f]{32})\/([a-z]{1,20})$/,
+      (req, _b, _ip, [id, name]) => {
+        me(req);
+        const f = content.file(id, name);
+        return new Binary(f.type, f.body);
+      },
+    ],
+    [
+      'POST',
+      /^\/content\/([0-9a-f]{32})\/name$/,
+      (req, body, _ip, [id]) => {
+        const renamed = content.rename(me(req), id, body.name);
+        notify(['content', 'log']);
+        return renamed;
+      },
+    ],
+    [
+      'DELETE',
+      /^\/content\/([0-9a-f]{32})$/,
+      (req, _b, _ip, [id]) => {
+        content.remove(me(req), id);
+        // Whoever has it on in a party is seen without it at once.
+        for (const user of live.keys()) if (profiles.avatarOf(user)?.custom === id) parties.setAvatar(user, profiles.lookOf(user));
+        notify(['content', 'log']);
+        return { ok: true };
       },
     ],
     ['GET', /^\/songs\/([0-9a-f]{64})\/charts$/, (req, _b, _ip, [id]) => (me(req), songs.charts(id))],
@@ -614,7 +674,16 @@ export async function startServer(
       (req.method === 'POST' && path === '/songs') ||
       (req.method === 'PUT' && (path.startsWith('/party/songs/') || /^\/songs\/[0-9a-f]{64}\/copies\//.test(path)));
     const picture = req.method === 'PUT' && COVER_PATH.test(path);
-    const limit = picture ? COVER_MAX : path === '/scores' ? RUN_MAX : upload ? config.songMaxMb * 1024 * 1024 + 1 : BODY_MAX;
+    const adding = key === 'POST /content';
+    const limit = adding
+      ? CONTENT_BODY_MAX
+      : picture
+        ? COVER_MAX
+        : path === '/scores'
+          ? RUN_MAX
+          : upload
+            ? config.songMaxMb * 1024 * 1024 + 1
+            : BODY_MAX;
     const ip = addressOf(req);
     let release: (() => void) | undefined;
     let read = false;
@@ -634,6 +703,7 @@ export async function startServer(
           if ((upload || path === '/scores') && !writeLimit.take(u.id))
             throw new Refusal(429, upload ? 'Too many songs at once. Wait a minute.' : 'Too many scores at once. Wait a minute.');
           if (picture) songs.mayEdit(u);
+          if (adding) content.mayChange(u);
           if (upload) release = await uploads.enter(u.id, res);
         }
         raw = await bodyOf(req, limit, upload && Number.isSafeInteger(declared) ? declared : undefined);
@@ -773,7 +843,7 @@ export async function startServer(
       }
       // The avatar is only needed when the player comes into a party.
       const joining = msg.type === 'party-create' || msg.type === 'party-join';
-      parties.handle({ id: user.id, name: user.name, avatar: joining ? profiles.avatarOf(user.id) : undefined }, msg);
+      parties.handle({ id: user.id, name: user.name, avatar: joining ? profiles.lookOf(user.id) : undefined }, msg);
     });
     ws.on('close', () => {
       clearTimeout(helloTimer);

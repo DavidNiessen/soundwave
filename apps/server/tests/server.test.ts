@@ -331,7 +331,15 @@ describe('accounts', () => {
     expect(users.body[2].banReason).toBe('Cheating');
     expect((await api('GET', '/mod/users', undefined, player.access)).status).not.toBe(200);
     const exp = await exported(owner.access);
-    expect(Object.keys(exp).sort()).toEqual(['README.txt', 'account.json', 'avatar.json', 'runs.json', 'songs-shared.json']);
+    expect(Object.keys(exp).sort()).toEqual([
+      'README.txt',
+      'account.json',
+      'avatar.json',
+      'played.json',
+      'runs.json',
+      'songs-shared.json',
+      'stickers-worn.json',
+    ]);
     expect(JSON.parse(exp['account.json']).account.name).toBe('Owner');
     expect(Object.values(exp).join('\n')).not.toContain('argon2id$');
   });
@@ -503,6 +511,21 @@ describe('parties over the network', () => {
     expect(seen.party!.members.find((x) => x.name === 'Guest')!.avatar).toEqual(theirs);
     const exp = await exported(guestS.access);
     expect(JSON.parse(exp['avatar.json'])).toEqual(theirs);
+  });
+
+  it('keep which stickers a player wears, and show the others none it has not counted', async () => {
+    const s = await signUp('Host');
+    expect((await api<{ stickers: unknown }>('GET', '/me/profile', undefined, s.access)).body.stickers).toBeNull();
+    expect((await api('PUT', '/me/stickers', { stickers: 'all' }, s.access)).status).toBe(400);
+    const stickers = { lead: [{ spot: 0, key: 'm:plays', turn: 30, finish: 3 }] };
+    // What it looks like is not the game's to say, and is not kept.
+    const kept = { lead: [{ spot: 0, key: 'm:plays', turn: 30 }] };
+    expect((await api('PUT', '/me/stickers', { stickers }, s.access)).body).toEqual({ stickers: kept });
+    expect((await api<{ stickers: unknown }>('GET', '/me/profile', undefined, s.access)).body.stickers).toEqual(kept);
+    const host = await connect(s);
+    host.send({ type: 'party-create' });
+    const made = await host.next('party', (m) => !!m.party);
+    expect(made.party!.members[0].avatar).toBeUndefined();
   });
 
   it('show a player’s new name to their party at once, and in what they do there', async () => {

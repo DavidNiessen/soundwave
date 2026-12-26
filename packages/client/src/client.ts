@@ -18,12 +18,17 @@ import {
   type Account,
   type ApiError,
   type Avatar,
+  type ContentItem,
+  type ContentList,
+  type ContentUpload,
+  type StuckStickers,
   type Board,
   type SongBoardEntry,
   type BoardLine,
   type RankLine,
   type Run,
   type ScoreSubmission,
+  type ScoreTaken,
   type SharedSong,
   type UserEntry,
   type Online,
@@ -49,6 +54,7 @@ import {
   type WireChart,
 } from '@soundwave/core/net/protocol';
 import type { SoundwaveAnalysis, SoundwaveEdits, SoundwaveMeta } from '@soundwave/core/storage/soundwaveFile';
+import type { Tally } from '@soundwave/core/game/stickers';
 import { identity } from './identity.ts';
 import { wellFormed } from './check.ts';
 
@@ -102,8 +108,10 @@ export interface OnlineState {
   error: string | null;
   /** An invite's code, from a link the player opened or pasted, waiting for the sign-up it lets in. */
   invite: string | null;
-  /** The signed-in player's look on the stage, once loaded (null: they have none). */
-  avatar: Avatar | null;
+  /** The player's look on the stage, as the server has it: null when they chose none, undefined while it has not said. */
+  avatar?: Avatar | null;
+  /** The stickers stuck on, as the server has them: null when none were ever chosen, undefined while it has not said (or is too old to). */
+  stuck?: StuckStickers | null;
   /** The player signed out: the identity waits for them to sign in again, rather than signing in by itself. */
   signedOut: boolean;
 }
@@ -314,7 +322,6 @@ class OnlineClient {
     party: null,
     error: null,
     invite: null,
-    avatar: null,
     signedOut: false,
   };
   private readonly listeners = new Set<() => void>();
@@ -422,6 +429,25 @@ class OnlineClient {
   onPlayEvent(fn: (e: PlayEvent) => void) {
     this.playListeners.add(fn);
     return () => void this.playListeners.delete(fn);
+  }
+
+  /** How the players' looks are shown on this device (see seeLooksAs). */
+  private seen: (look: Avatar | undefined) => Avatar | undefined = (look) => look;
+  /** The party as the server sent it. */
+  private sentParty: PartyState | null = null;
+  private party(): PartyState | null {
+    const party = this.sentParty;
+    if (!party?.members.some((m) => this.seen(m.avatar) !== m.avatar)) return party;
+    return { ...party, members: party.members.map((m) => ({ ...m, avatar: this.seen(m.avatar) })) };
+  }
+  /**
+   * Every look in the party is seen through `fn` from now on, and whenever this is called again (what
+   * it leaves out may have changed): a character a server added that is switched off here, say.
+   */
+  seeLooksAs(fn: (look: Avatar | undefined) => Avatar | undefined) {
+    this.seen = fn;
+    const party = this.party();
+    if (this.state.party && JSON.stringify(party) !== JSON.stringify(this.state.party)) this.set({ party });
   }
 
   private set(change: Partial<OnlineState>) {
@@ -678,7 +704,14 @@ class OnlineClient {
     this.clockAnswers = 0;
     this.heldStart = null;
     this.lastStart = 0;
-    this.set({ status: this.state.server ? 'signed-out' : 'off', account: null, party: null, avatar: null, signedOut: true });
+    this.set({
+      status: this.state.server ? 'signed-out' : 'off',
+      account: null,
+      party: null,
+      avatar: undefined,
+      stuck: undefined,
+      signedOut: true,
+    });
     this.setBoard(null);
   }
 
@@ -708,7 +741,14 @@ class OnlineClient {
 
   /** Sends a finished run to the leaderboards; the server judges it again before it takes it. */
   postScore(sub: ScoreSubmission) {
-    return this.request<{ id: string; rank: number; best: boolean }>('/scores', { body: sub, auth: true });
+    return this.request<ScoreTaken>('/scores', { body: sub, auth: true });
+  }
+  /** What the server has counted of the player's songs, for their stickers; null on a server from before it counted them. */
+  stickers(): Promise<Tally | null> {
+    return this.request<Tally>('/stickers', { auth: true }).catch((e: unknown) => {
+      if (isOlderServer(e)) return null;
+      throw e;
+    });
   }
   /** Every board a song has on the server, for a song whose charts are not on this device. */
   songBoards(song: string) {
@@ -1078,8 +1118,8 @@ class OnlineClient {
           this.pending.push({ type: 'party-join', code: this.waitingParty });
           this.waitingParty = null;
         }
-        void this.request<{ avatar: Avatar | null }>('/me/profile', { auth: true }).then(
-          (r) => this.set({ avatar: r.avatar }),
+        void this.request<{ avatar: Avatar | null; stickers?: StuckStickers | null }>('/me/profile', { auth: true }).then(
+          (r) => this.set({ avatar: r.avatar, stuck: r.stickers }),
           () => {},
         );
         for (const m of this.pending.splice(0)) this.send(m);
@@ -1106,7 +1146,8 @@ class OnlineClient {
         return;
       }
       case 'party':
-        this.set({ party: msg.party });
+        this.sentParty = msg.party;
+        this.set({ party: this.party() });
         if (msg.party?.phase !== 'playing') {
           this.setBoard(null);
           this.heldStart = null;
@@ -1244,6 +1285,32 @@ class OnlineClient {
   async saveAvatar(avatar: Avatar | null) {
     const r = await this.request<{ avatar: Avatar | null }>('/me/profile', { method: 'PUT', body: { avatar }, auth: true });
     this.set({ avatar: r.avatar });
+  }
+  /** Stores which stickers the player wears where. Others see those the server has counted as earned. */
+  async saveStickers(stickers: StuckStickers) {
+    const r = await this.request<{ stickers: StuckStickers }>('/me/stickers', { method: 'PUT', body: { stickers }, auth: true });
+    this.set({ stuck: r.stickers });
+  }
+  /** What the server adds to the game. One from before it could add anything adds nothing. */
+  content() {
+    return this.request<ContentList>('/content', { auth: true }).catch((e: unknown): ContentList => {
+      if (isOlderServer(e)) return { items: [], most: 0, used: 0, room: 0 };
+      throw e;
+    });
+  }
+  contentFile(id: string, name: string) {
+    return this.request<Blob>(`/content/${id}/${name}`, { auth: true, file: true });
+  }
+  /** An admin adds something. Sent as a file, which may take longer than an ordinary request. */
+  addContent(upload: ContentUpload) {
+    const raw = new Blob([JSON.stringify(upload)]);
+    return this.request<ContentItem>('/content', { raw, type: 'application/json', auth: true });
+  }
+  renameContent(id: string, name: string) {
+    return this.request<ContentItem>(`/content/${id}/name`, { body: { name }, auth: true });
+  }
+  removeContent(id: string) {
+    return this.request<unknown>(`/content/${id}`, { method: 'DELETE', auth: true });
   }
   showdownRotation() {
     return this.request<SetSong[]>('/showdown/rotation', { auth: true });

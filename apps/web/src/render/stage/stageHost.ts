@@ -1,6 +1,7 @@
 import { detectGpu } from '../../game/graphics';
 import { loadVenue, watchVenue } from '../aurora/assets';
 import type { RingPlace, RingSeat } from '../aurora/ring';
+import { putPicture } from '../players/stickers';
 import { Stage, type Avatars, type StageCast } from './Stage';
 import type { Beat, FromStage, StageInput, StageRate, ToStage } from './protocol';
 import type { StageLook } from './look';
@@ -34,6 +35,7 @@ interface Slot {
   cast?: StageCast;
   /** The players' looks, kept for a stage still being built. */
   avatars?: Avatars;
+  seats?: RingSeat[];
   /** The latest ring and Showdown places, for a stage still being built. */
   ring?: RingSeat[] | null;
   places?: RingPlace[];
@@ -131,8 +133,8 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
     if (slot.disposed) return stage.dispose();
     slot.stage = stage;
     if (slot.cast) stage.recast(slot.cast);
-    if (slot.avatars) stage.setAvatars(slot.avatars);
     if (slot.ring !== undefined) stage.setRing(slot.ring);
+    if (slot.avatars) stage.setAvatars(slot.avatars, slot.seats);
     if (slot.places) stage.setPlaces(slot.places);
     // The first frame right away, even in a hidden window: it compiles the shaders, and the loading
     // screen waits for it.
@@ -151,6 +153,12 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
       case 'visible':
         visible = m.visible;
         wake();
+        return;
+      case 'sticker':
+        putPicture(m.id, m.picture);
+        return;
+      case 'figure':
+        // For the worker around this host, which asked for it (stage.worker.ts).
         return;
       case 'create':
         void create(m);
@@ -196,7 +204,7 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
       case 'recast':
         slot.cast = m.cast;
         // The last song's, for a stage taken over from it.
-        slot.avatars = slot.ring = slot.places = undefined;
+        slot.avatars = slot.seats = slot.ring = slot.places = undefined;
         slot.beat = 'none';
         slot.stage?.recast(m.cast);
         break;
@@ -205,7 +213,8 @@ export function createStageHost(post: (m: FromStage) => void, transfer: (m: From
         break;
       case 'avatars':
         slot.avatars = m.avatars;
-        slot.stage?.setAvatars(m.avatars);
+        slot.seats = m.seats;
+        slot.stage?.setAvatars(m.avatars, m.seats);
         break;
       case 'ring':
         slot.ring = m.seats;

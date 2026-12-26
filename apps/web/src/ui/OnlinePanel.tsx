@@ -1,10 +1,10 @@
 /**
  * The main menu's Online tab: everything on a Soundwave server in one place. Signed out, a way in;
  * signed in, starting or joining a party (or the one the player is in), the leaderboards, shared
- * songs, the player's look, who is online and their account. The party itself (its lobby and
+ * songs, who is online and their account. The party itself (its lobby and
  * songs) and making an account are on the Play together screen, which this opens.
  */
-import { Download, Gavel, PartyPopper, Send, Shirt, Trophy, UserPlus, UserRound } from 'lucide-react';
+import { Download, Gavel, PartyPopper, Send, Trophy, UserPlus, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Settings } from '../game/settings';
 import { keysOf } from '../input/bindings';
@@ -13,7 +13,6 @@ import { REPOSITORY_URL } from '../app/release';
 import { type Role } from '@soundwave/core/net/protocol';
 import { EscHint, Hint, keyName, useActions, useHints, type Action } from './actions';
 import type { Part } from '@soundwave/core/chart/types';
-import { LookEditor } from './AvatarScreen';
 import { Dialog } from './Dialog';
 import { IdentityDialog } from './IdentityDialog';
 import { identity } from '@soundwave/client/identity';
@@ -109,9 +108,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
   }, [accountSignal]);
   const [newName, setNewName] = useState(s.account?.name ?? '');
   const [renameNote, setRenameNote] = useState<string | null>(null);
-  /** The page for the player's look is open. */
-  const [look, setLook] = useState(false);
-  const onAvatar = () => setLook(true);
   const mod = s.account!.role !== 'player';
   const party = s.party;
   /** The connection is gone and being tried again: a party cannot be started or joined until it is back. */
@@ -151,49 +147,44 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
   }, [party, onParty]);
   useEffect(() => online.onServerError(() => (asked.current = false)), []);
 
-  useActions(
-    [
-      ...base,
-      {
-        id: 'party-create',
-        label: party ? 'Your party' : 'Start a party',
-        icon: PartyPopper,
-        ...keysOf('party.create'),
-        disabled: !party && away,
-        run: start,
-      },
-      ...(party
-        ? []
-        : [
-            {
-              id: 'party-join',
-              label: 'Join a party',
-              icon: UserPlus,
-              ...keysOf('party.join'),
-              disabled: away,
-              run: () => (code.trim() ? join() : codeInput.current?.focus()),
-            },
-          ]),
-      {
-        id: 'party-account',
-        label: 'Your account',
-        icon: UserRound,
-        ...keysOf('party.signOut'),
-        bar: false,
-        run: () => setModal('account'),
-      },
-      { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), bar: false, run: () => setModal('invite') },
-      { id: 'party-boards', label: 'Leaderboards', icon: Trophy, ...keysOf('party.boards'), bar: false, run: onBoards },
-      { id: 'party-avatar', label: 'Your look', icon: Shirt, ...keysOf('party.avatar'), bar: false, run: onAvatar },
-      ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), bar: false, run: onAdmin }] : []),
-    ],
-    { passive: look },
-  );
+  useActions([
+    ...base,
+    {
+      id: 'party-create',
+      label: party ? 'Your party' : 'Start a party',
+      icon: PartyPopper,
+      ...keysOf('party.create'),
+      disabled: !party && away,
+      run: start,
+    },
+    ...(party
+      ? []
+      : [
+          {
+            id: 'party-join',
+            label: 'Join a party',
+            icon: UserPlus,
+            ...keysOf('party.join'),
+            disabled: away,
+            run: () => (code.trim() ? join() : codeInput.current?.focus()),
+          },
+        ]),
+    {
+      id: 'party-account',
+      label: 'Your account',
+      icon: UserRound,
+      ...keysOf('party.signOut'),
+      bar: false,
+      run: () => setModal('account'),
+    },
+    { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), bar: false, run: () => setModal('invite') },
+    { id: 'party-boards', label: 'Leaderboards', icon: Trophy, ...keysOf('party.boards'), bar: false, run: onBoards },
+    ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), bar: false, run: onAdmin }] : []),
+  ]);
 
   // Each is a poster as well as a shortcut, so a controller and a finger reach it too.
   const more: [string, string, Who, string, () => void][] = [
     ['party-boards', 'party.boards', 'lead', 'Leaderboards', onBoards],
-    ['party-avatar', 'party.avatar', 'vocals', 'Your look', onAvatar],
     ['party-invite', 'party.invite', 'bass', 'Invite friends', () => setModal('invite')],
   ];
   if (mod) more.push(['party-admin', 'party.admin', 'drums', 'Run the server', onAdmin]);
@@ -321,13 +312,11 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                   </button>
                 </form>
               )}
-              {poster(more[0])}
             </div>
-            <div className="online-row">{more.slice(1).map(poster)}</div>
+            <div className="online-row">{more.map(poster)}</div>
           </div>
           <OnlineSidebar onBoards={onBoards} />
         </div>
-        {look && <LookEditor part={part} settings={settings} onClose={() => setLook(false)} />}
         {modal === 'account' && (
           <Dialog
             title="Your account"
@@ -352,14 +341,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                 bar: false,
                 run: () => void saveData(),
               },
-              {
-                id: 'account-look',
-                label: 'Change your look',
-                icon: Shirt,
-                ...keysOf('party.avatar'),
-                bar: false,
-                run: () => (setModal(null), onAvatar()),
-              },
             ]}
           >
             <div className="panes">
@@ -374,10 +355,6 @@ function SignedIn({ settings, onParty, onPartyInvite, onBoards, onAdmin, base, p
                       : 'The connection is lost. Trying again…'}
                   </p>
                 </div>
-                <button type="button" className="btn white" data-action="account-look" onClick={() => (setModal(null), onAvatar())}>
-                  Change your look
-                  <Hint {...keysOf('party.avatar')} {...hints} />
-                </button>
               </section>
               <section className="pane option-list" data-nav-group="account">
                 <form

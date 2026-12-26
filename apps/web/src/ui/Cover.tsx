@@ -1,4 +1,4 @@
-import { memo, type Ref } from 'react';
+import { memo, type Ref, type SVGProps } from 'react';
 import { coverArt } from './coverArt';
 import { useObjectUrl } from './useObjectUrl';
 
@@ -13,10 +13,11 @@ export function Cover({ blob, title, className = '', ref }: { blob?: Blob; title
   );
 }
 
-const PaperCover = memo(function PaperCover({ title }: { title: string }) {
+/** The picture alone, which can also lie within another drawing. */
+export const PaperCover = memo(function PaperCover({ title, ...rest }: { title: string } & SVGProps<SVGSVGElement>) {
   const { colors, shapes, flip } = coverArt(title);
   return (
-    <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice">
+    <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" {...rest}>
       <rect width="200" height="200" fill={colors[0]} />
       <g transform={flip ? 'matrix(-1 0 0 1 200 0)' : undefined}>
         {shapes.map(({ d, color, band }, i) => (

@@ -302,16 +302,89 @@ export type CharacterId = (typeof CHARACTERS)[number];
 export const isCharacter = (v: unknown): v is CharacterId => (CHARACTERS as readonly unknown[]).includes(v);
 
 /**
+ * What a server adds to the game for the players on it. Data and media only, never anything that
+ * runs. Characters are the only kind so far; another kind is one more word here, and what its files
+ * are and how they are checked in apps/server/src/content.ts.
+ */
+export type ContentKind = 'character';
+/**
+ * A thing from a server: 32 hex digits the server drew at random when it was added, so it is never
+ * taken for one of the game's own, nor for one of another server's.
+ */
+export type ContentId = string;
+export const CONTENT_ID = /^[0-9a-f]{32}$/;
+export const isContentId = (v: unknown): v is ContentId => typeof v === 'string' && CONTENT_ID.test(v);
+/** Whoever stands on the stage: one of the game's own, or one from a server. */
+export type AnyCharacter = CharacterId | ContentId;
+export interface ContentFile {
+  /** SHA-256 of the file, which the game checks what it downloads against. */
+  hash: string;
+  size: number;
+}
+/** One thing a server offers. A character's files are its figures by part (not every part has to be there) and its `picture`. */
+export interface ContentItem {
+  id: ContentId;
+  kind: ContentKind;
+  name: string;
+  files: Record<string, ContentFile>;
+  created: number;
+}
+/** `GET /content`: all of it, and how much there may be (`most` 0: the owner has it switched off). */
+export interface ContentList {
+  items: ContentItem[];
+  most: number;
+  /** Bytes it takes on the server, and may take. */
+  used: number;
+  room: number;
+}
+/** `POST /content`: a new thing, its files in base64. */
+export interface ContentUpload {
+  kind: ContentKind;
+  name: string;
+  files: Record<string, string>;
+}
+export const CONTENT_NAME_MAX = 24;
+/** The picture of a thing, for the menus: a small square WebP, PNG or JPEG. */
+export const CONTENT_PICTURE_MAX = 128 * 1024;
+
+/** Places for stickers on a figure, at each part: what they are is the part's (ui/wearing.ts). */
+export const STICKER_SPOTS = 4;
+/** A sticker stuck on: which one, on which place, and turned by how many degrees. */
+export interface StuckOn {
+  spot: number;
+  key: string;
+  turn?: number;
+}
+/** The same with how it looks, which is whatever its player has earned by now. */
+export interface WornSticker extends StuckOn {
+  finish: 0 | 1 | 2 | 3 | 4;
+  /** The number on it. */
+  label: string;
+  /** A song's own sticker: which song. */
+  name?: string;
+  artist?: string;
+}
+export type StuckStickers = Partial<Record<Part, StuckOn[]>>;
+export type WornStickers = Partial<Record<Part, WornSticker[]>>;
+
+/**
  * A player's look on the stage (spec 4.2): who they are at whatever part they play (their part's
  * own band member when not given), and colours of their own for what that character wears (the
  * character's own where not given). Colours are `#rrggbb`.
  */
 export interface Avatar {
   character?: CharacterId;
+  /**
+   * A character of the server's own instead, which comes before `character`. Apart from it, so a
+   * game or a server that knows nothing of these shows the part's own band member.
+   */
+  custom?: ContentId;
   top?: string;
   bottom?: string;
   /** The instrument's painted body. */
   finish?: string;
+  /** What they wear at each part. Others see the ones the server has counted as earned (PUT /me/stickers). */
+  stickers?: WornStickers;
 }
 export const AVATAR_COLOR = /^#[0-9a-f]{6}$/;
 
@@ -479,8 +552,8 @@ export type ClientMessage =
  * and the games showing them fetch them again, so every screen stays live without asking over and
  * over. `users`, `log` and `reports` go to the owner and moderators only.
  */
-export type Topic = 'songs' | 'reports' | 'users' | 'log' | 'rotation' | 'replays' | 'boards' | 'presence';
-export const TOPICS: readonly Topic[] = ['songs', 'reports', 'users', 'log', 'rotation', 'replays', 'boards', 'presence'];
+export type Topic = 'songs' | 'reports' | 'users' | 'log' | 'rotation' | 'replays' | 'boards' | 'presence' | 'content';
+export const TOPICS: readonly Topic[] = ['songs', 'reports', 'users', 'log', 'rotation', 'replays', 'boards', 'presence', 'content'];
 /** The topics only the owner and moderators are told about. */
 export const MOD_TOPICS: readonly Topic[] = ['users', 'log', 'reports'];
 
@@ -533,6 +606,23 @@ export interface ScoreSubmission {
   result: SongScore;
   /** Share it to the list of replays too, if it beats every run of the player's shared on this chart. */
   share?: boolean;
+  /** For the player's stickers: how far their clock is ahead of UTC (minutes), so a day ends at their midnight. */
+  offset?: number;
+  /** The parts the song has. */
+  parts?: Part[];
+  /** What it was played in, unless alone. A Showdown's runs go on no board. */
+  mode?: PartyMode;
+}
+
+/** The answer to it. */
+export interface ScoreTaken {
+  id: string;
+  /** The player's place on the board (0: it went on none). */
+  rank: number;
+  /** It beats the player's earlier runs there. */
+  best: boolean;
+  /** The server counts it for the player's stickers (`GET /stickers`). */
+  counted: boolean;
 }
 
 export interface RankLine {

@@ -19,8 +19,8 @@ Decisions made while building, which override what follows:
   a song list the owner and moderators set (`GET`/`POST /showdown/rotation`). Showdown runs are not posted to the
   leaderboards, since hits shape them. Players level at a cut all stay.
 - **Avatars, as built:** a player picks one of 24 characters (`apps/web/public/players`), who plays every part with that
-  part's instrument, and may give them colours of their own (top, trousers and skirt, instrument finish). The look
-  editor (Play together → Your look) shows them playing, at any part. Stored as `{ character, top, bottom, finish }`,
+  part's instrument, and may give them colours of their own (top, trousers and skirt, instrument finish). The You
+  tab of the main menu shows them playing, at any part, and changes it. Stored as `{ character, top, bottom, finish }`,
   all of them optional (`GET`/`PUT /me/profile`); without a character, the part's own band member stands there. The profile has no line of text: dropped,
   the avatar is enough and free text from players would need moderating.
 - **Ending a party:** the host holds it (the button, or `L`), since it ends the party for everyone; players leave with a
@@ -493,6 +493,8 @@ All numbers (durations, protection, the 2× cap) are starting values to tune in 
   outfit colours and an instrument finish, and see a preview turning on the stage.
 - **On stage:** when you play a part, **your** avatar stands at that part's place on the stage. In a party, every
   player's avatar stands at their part, sharing the stage as one band.
+- **Characters from the server:** admins can add characters of the server's own (`GET` and `POST /content`; [guide](../server-characters.md)). A look names one in
+  `custom`, apart from `character`, so a game that knows nothing of them shows the part's own band member.
 - **Storage:** avatars are a small JSON description stored on the server, not images, so they cost almost nothing.
 
 ### 4.3 The connected main menu
@@ -553,6 +555,7 @@ The calm counterpart to Showdown: up to four players, one per part (lead, vocals
 - **Friends can join from Discord:** off by default (5.4).
 - **Showdown hits reach me as:** **Fog** (default) or **Drain** (calm hits, nothing on the highway moves or flashes).
 - **Sharing:** **Share my songs with the session** (level 1, on by default; friends still accept each song).
+- **The server's own characters:** shown (default) or not.
 
 ### 5.2 Key files
 
@@ -618,7 +621,8 @@ host/server → client
 - **Leaderboards:** `GET /boards/:songId/:chartId/:part/:difficulty`, `POST /scores`.
 - **Shared songs:** `GET /songs?query=`, `POST /songs`, `GET /songs/:id`.
 - **Covers:** `GET /covers/:songId.jpg`.
-- **Profiles:** `GET /profiles/:id`, `PUT /me/profile`.
+- **Profiles:** `GET /profiles/:id`, `PUT /me/profile`, `PUT /me/stickers`.
+- **Server content:** `GET /content`, `GET /content/:id/:file`, `POST /content`, `POST /content/:id/name`, `DELETE /content/:id` (changes: owner).
 - **Invites:** `POST /invites`, `POST /keys` (owner/moderators).
 - **Replays:** `GET /replays/:scoreId`, `POST /replays` (share), `GET /replays?song=`.
 - **Challenges:** `POST /challenges` (to a friend), `GET /me/challenges`, `GET /weekly`, `PUT /weekly` (owner/moderators).
