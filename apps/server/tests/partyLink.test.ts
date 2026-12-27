@@ -20,7 +20,7 @@ Object.assign(globalThis, {
     removeItem: (k: string) => void storage.delete(k),
   },
 });
-const { online, parseInvite } = await import('@soundwave/client/client');
+const { online, parseInvite, readWayIn } = await import('@soundwave/client/client');
 const { forgetLoadedIdentity } = await import('@soundwave/client/identity');
 
 let server: RunningServer;
@@ -86,6 +86,18 @@ afterEach(async () => {
   forgetLoadedIdentity();
   await server.close();
   store.close();
+});
+
+it('signs up from a pasted server URL with an invite query and no join path', async () => {
+  await hosting({ mode: 'invite' });
+  const { code } = server.accounts.makeInvite(store.userByName('Owner')!, 1, 1);
+  const way = readWayIn(`${server.url}/?invite=${encodeURIComponent(code)}`);
+  if (way?.kind !== 'invite') throw new Error('Dropped the pasted invite');
+  await online.accept(way);
+  expect(online.snapshot().invite).toBe(code);
+  await online.join({ name: 'Friend', invite: online.snapshot().invite! });
+  await until((s) => s.status === 'online');
+  expect(online.snapshot().invite).toBeNull();
 });
 
 it('brings a friend new to an invite-only server into the party, asking only their name', async () => {

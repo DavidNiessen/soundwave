@@ -122,6 +122,18 @@ describe('server addresses', () => {
     expect(parseInvite('Join my Soundwave party: B7KQX http://play.example.com')).toBeNull();
   });
 
+  it('keeps the invite query when a server address is pasted into any Online door', () => {
+    const server = 'https://play.example.com';
+    const want = { kind: 'invite', server, invite: 'AbC+123' };
+    for (const address of [server, server + '/', server + '/join/', server + '/soundwave/join', 'play.example.com']) {
+      expect(readWayIn(address + '?invite=AbC%2B123')).toEqual(want);
+    }
+    expect(readWayIn(server + '/?party=b7kqx&invite=AbC%2B123')).toEqual({ ...want, party: 'B7KQX' });
+    expect(readWayIn(server + '/?invite=')).toEqual({ kind: 'address', server });
+    expect(readWayIn('http://play.example.com/?invite=AbC123')).toBeNull();
+    expect(parseRecovery(server + '/?recover=AbC123')).toBeNull();
+  });
+
   it('tell what a text typed as the way in is', () => {
     expect(readWayIn('play.example.com')).toEqual({ kind: 'address', server: 'https://play.example.com' });
     expect(readWayIn('https://play.example.com/join?invite=AbC123')?.kind).toBe('invite');

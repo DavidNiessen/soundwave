@@ -159,10 +159,10 @@ function blockedHere(server: string): boolean {
  * A server's address as the player typed it, made whole: HTTPS unless it is on this machine or
  * this network (where a home server has no certificate). Throws a sentence for the player.
  */
-export function serverAddress(typed: string): string {
+function serverUrl(typed: string): URL {
   let s = typed.trim();
   if (!s) throw new Error('Enter the server’s address.');
-  if (!/^[a-z]+:\/\//i.test(s)) s = (isLocal(s.split(/[:/]/)[0]) ? 'http://' : 'https://') + s;
+  if (!/^[a-z]+:\/\//i.test(s)) s = (isLocal(s.split(/[:/?#]/)[0]) ? 'http://' : 'https://') + s;
   let url: URL;
   try {
     url = new URL(s);
@@ -172,7 +172,11 @@ export function serverAddress(typed: string): string {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('A server address starts with https://.');
   if (url.protocol === 'http:' && !isLocal(url.hostname))
     throw new Error('Servers outside your own network need HTTPS (https://), so what you send them stays private.');
-  return url.origin;
+  return url;
+}
+
+export function serverAddress(typed: string): string {
+  return serverUrl(typed).origin;
 }
 
 /**
@@ -273,7 +277,7 @@ export const dropServer = (server: string) => keepServers(knownServers().filter(
  * alone; a party also comes as a line of text (partyLine). Null when the text holds none of them.
  */
 export function parseInvite(text: string): Invitation | null {
-  const link = parseJoinLink(text);
+  const link = parseJoinLink(text, true);
   if (!link) return parsePartyLine(text);
   const invite = link.query.get('invite');
   const party = link.query.get('party')?.toUpperCase();
@@ -292,12 +296,12 @@ export function parseRecovery(text: string): { server: string; code: string } | 
 }
 
 /** The link to a server's join page in a text (alone, or in the chat message it came in): the server, and what it carries. */
-function parseJoinLink(text: string): { server: string; query: URLSearchParams } | null {
+function parseJoinLink(text: string, allowInviteAddress = false): { server: string; query: URLSearchParams } | null {
   const found = /\b(?:https?|soundwave):\/\/[^\s<>"]+/i.exec(text);
-  if (!found) return null;
+  if (!found && !(allowInviteAddress && /[?&]invite=/.test(text))) return null;
   let url: URL;
   try {
-    url = new URL(found[0].replace(/[.,;:!?)]+$/, ''));
+    url = found ? new URL(found[0].replace(/[.,;:!?)]+$/, '')) : serverUrl(text);
   } catch {
     return null;
   }
@@ -305,7 +309,12 @@ function parseJoinLink(text: string): { server: string; query: URLSearchParams }
   const named = url.searchParams.get('server');
   try {
     if (named) return { server: serverAddress(named), query };
-    if (url.pathname.replace(/\/+$/, '') === '/join' && (url.protocol === 'https:' || url.protocol === 'http:'))
+    // Keep the invite before normalising a pasted server URL to its origin. Recovery links
+    // still require the join page or an explicitly named server.
+    if (
+      (url.pathname.replace(/\/+$/, '') === '/join' || (allowInviteAddress && query.get('invite'))) &&
+      (url.protocol === 'https:' || url.protocol === 'http:')
+    )
       return { server: serverAddress(url.origin), query };
   } catch {
     return null;
