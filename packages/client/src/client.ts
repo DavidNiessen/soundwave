@@ -18,12 +18,17 @@ import {
   type Account,
   type ApiError,
   type Avatar,
+  type ContentItem,
+  type ContentList,
+  type ContentUpload,
+  type StuckStickers,
   type Board,
   type SongBoardEntry,
   type BoardLine,
   type RankLine,
   type Run,
   type ScoreSubmission,
+  type ScoreTaken,
   type SharedSong,
   type UserEntry,
   type Online,
@@ -49,6 +54,7 @@ import {
   type WireChart,
 } from '@soundwave/core/net/protocol';
 import type { SoundwaveAnalysis, SoundwaveEdits, SoundwaveMeta } from '@soundwave/core/storage/soundwaveFile';
+import type { Tally } from '@soundwave/core/game/stickers';
 import { identity } from './identity.ts';
 import { wellFormed } from './check.ts';
 
@@ -102,8 +108,10 @@ export interface OnlineState {
   error: string | null;
   /** An invite's code, from a link the player opened or pasted, waiting for the sign-up it lets in. */
   invite: string | null;
-  /** The signed-in player's look on the stage, once loaded (null: they have none). */
-  avatar: Avatar | null;
+  /** The player's look on the stage, as the server has it: null when they chose none, undefined while it has not said. */
+  avatar?: Avatar | null;
+  /** The stickers stuck on, as the server has them: null when none were ever chosen, undefined while it has not said (or is too old to). */
+  stuck?: StuckStickers | null;
   /** The player signed out: the identity waits for them to sign in again, rather than signing in by itself. */
   signedOut: boolean;
 }
@@ -151,10 +159,10 @@ function blockedHere(server: string): boolean {
  * A server's address as the player typed it, made whole: HTTPS unless it is on this machine or
  * this network (where a home server has no certificate). Throws a sentence for the player.
  */
-export function serverAddress(typed: string): string {
+function serverUrl(typed: string): URL {
   let s = typed.trim();
   if (!s) throw new Error('Enter the server’s address.');
-  if (!/^[a-z]+:\/\//i.test(s)) s = (isLocal(s.split(/[:/]/)[0]) ? 'http://' : 'https://') + s;
+  if (!/^[a-z]+:\/\//i.test(s)) s = (isLocal(s.split(/[:/?#]/)[0]) ? 'http://' : 'https://') + s;
   let url: URL;
   try {
     url = new URL(s);
@@ -164,7 +172,11 @@ export function serverAddress(typed: string): string {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('A server address starts with https://.');
   if (url.protocol === 'http:' && !isLocal(url.hostname))
     throw new Error('Servers outside your own network need HTTPS (https://), so what you send them stays private.');
-  return url.origin;
+  return url;
+}
+
+export function serverAddress(typed: string): string {
+  return serverUrl(typed).origin;
 }
 
 /**
@@ -265,7 +277,7 @@ export const dropServer = (server: string) => keepServers(knownServers().filter(
  * alone; a party also comes as a line of text (partyLine). Null when the text holds none of them.
  */
 export function parseInvite(text: string): Invitation | null {
-  const link = parseJoinLink(text);
+  const link = parseJoinLink(text, true);
   if (!link) return parsePartyLine(text);
   const invite = link.query.get('invite');
   const party = link.query.get('party')?.toUpperCase();
@@ -284,12 +296,12 @@ export function parseRecovery(text: string): { server: string; code: string } | 
 }
 
 /** The link to a server's join page in a text (alone, or in the chat message it came in): the server, and what it carries. */
-function parseJoinLink(text: string): { server: string; query: URLSearchParams } | null {
+function parseJoinLink(text: string, allowInviteAddress = false): { server: string; query: URLSearchParams } | null {
   const found = /\b(?:https?|soundwave):\/\/[^\s<>"]+/i.exec(text);
-  if (!found) return null;
+  if (!found && !(allowInviteAddress && /[?&]invite=/.test(text))) return null;
   let url: URL;
   try {
-    url = new URL(found[0].replace(/[.,;:!?)]+$/, ''));
+    url = found ? new URL(found[0].replace(/[.,;:!?)]+$/, '')) : serverUrl(text);
   } catch {
     return null;
   }
@@ -297,7 +309,12 @@ function parseJoinLink(text: string): { server: string; query: URLSearchParams }
   const named = url.searchParams.get('server');
   try {
     if (named) return { server: serverAddress(named), query };
-    if (url.pathname.replace(/\/+$/, '') === '/join' && (url.protocol === 'https:' || url.protocol === 'http:'))
+    // Keep the invite before normalising a pasted server URL to its origin. Recovery links
+    // still require the join page or an explicitly named server.
+    if (
+      (url.pathname.replace(/\/+$/, '') === '/join' || (allowInviteAddress && query.get('invite'))) &&
+      (url.protocol === 'https:' || url.protocol === 'http:')
+    )
       return { server: serverAddress(url.origin), query };
   } catch {
     return null;
@@ -314,7 +331,6 @@ class OnlineClient {
     party: null,
     error: null,
     invite: null,
-    avatar: null,
     signedOut: false,
   };
   private readonly listeners = new Set<() => void>();
@@ -424,6 +440,25 @@ class OnlineClient {
     return () => void this.playListeners.delete(fn);
   }
 
+  /** How the players' looks are shown on this device (see seeLooksAs). */
+  private seen: (look: Avatar | undefined) => Avatar | undefined = (look) => look;
+  /** The party as the server sent it. */
+  private sentParty: PartyState | null = null;
+  private party(): PartyState | null {
+    const party = this.sentParty;
+    if (!party?.members.some((m) => this.seen(m.avatar) !== m.avatar)) return party;
+    return { ...party, members: party.members.map((m) => ({ ...m, avatar: this.seen(m.avatar) })) };
+  }
+  /**
+   * Every look in the party is seen through `fn` from now on, and whenever this is called again (what
+   * it leaves out may have changed): a character a server added that is switched off here, say.
+   */
+  seeLooksAs(fn: (look: Avatar | undefined) => Avatar | undefined) {
+    this.seen = fn;
+    const party = this.party();
+    if (this.state.party && JSON.stringify(party) !== JSON.stringify(this.state.party)) this.set({ party });
+  }
+
   private set(change: Partial<OnlineState>) {
     this.state = { ...this.state, ...change };
     for (const l of this.listeners) l();
@@ -462,6 +497,8 @@ class OnlineClient {
       /** What `raw` is, where the server wants to know. */
       type?: string;
       file?: boolean;
+      signal?: AbortSignal;
+      limit?: number;
       progress?: (done: number) => void;
       /** Reads the answer's headers. */
       headers?: (h: Headers) => void;
@@ -473,7 +510,7 @@ class OnlineClient {
     // so the game can say so and try again; files, which can take long, are left to the browser.
     const send = () =>
       fetch(server + path, {
-        ...(init.file || init.raw ? {} : { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+        signal: init.signal ?? (init.file || init.raw ? undefined : AbortSignal.timeout(REQUEST_TIMEOUT_MS)),
         method: init.method ?? (init.body === undefined && !init.raw ? 'GET' : 'POST'),
         headers: {
           ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -497,6 +534,27 @@ class OnlineClient {
       throw new Error('The server could not be reached. Check the address and your connection.');
     }
     if (res.ok) init.headers?.(res.headers);
+    if (init.limit && res.ok) {
+      const reader = res.body!.getReader();
+      const bytes = new Uint8Array(init.limit);
+      let at = 0;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (at + value.length > bytes.length) throw new Error('Materials too large.');
+          bytes.set(value, at);
+          at += value.length;
+        }
+      } finally {
+        await reader.cancel();
+      }
+      if (init.file) {
+        if (at !== bytes.length) throw new Error('Incomplete materials.');
+        return bytes.buffer as T;
+      }
+      return JSON.parse(new TextDecoder().decode(bytes.subarray(0, at))) as T;
+    }
     if (init.file && res.ok) return (init.progress ? await readWithProgress(res, init.progress) : await res.blob()) as T;
     const body = (await res.json().catch(() => ({}))) as T | ApiError;
     if (!res.ok) throw new ServerRefusal(res.status, (body as ApiError).error ?? `The server answered with an error (${res.status}).`);
@@ -678,7 +736,14 @@ class OnlineClient {
     this.clockAnswers = 0;
     this.heldStart = null;
     this.lastStart = 0;
-    this.set({ status: this.state.server ? 'signed-out' : 'off', account: null, party: null, avatar: null, signedOut: true });
+    this.set({
+      status: this.state.server ? 'signed-out' : 'off',
+      account: null,
+      party: null,
+      avatar: undefined,
+      stuck: undefined,
+      signedOut: true,
+    });
     this.setBoard(null);
   }
 
@@ -708,7 +773,14 @@ class OnlineClient {
 
   /** Sends a finished run to the leaderboards; the server judges it again before it takes it. */
   postScore(sub: ScoreSubmission) {
-    return this.request<{ id: string; rank: number; best: boolean }>('/scores', { body: sub, auth: true });
+    return this.request<ScoreTaken>('/scores', { body: sub, auth: true });
+  }
+  /** What the server has counted of the player's songs, for their stickers; null on a server from before it counted them. */
+  stickers(): Promise<Tally | null> {
+    return this.request<Tally>('/stickers', { auth: true }).catch((e: unknown) => {
+      if (isOlderServer(e)) return null;
+      throw e;
+    });
   }
   /** Every board a song has on the server, for a song whose charts are not on this device. */
   songBoards(song: string) {
@@ -1078,8 +1150,8 @@ class OnlineClient {
           this.pending.push({ type: 'party-join', code: this.waitingParty });
           this.waitingParty = null;
         }
-        void this.request<{ avatar: Avatar | null }>('/me/profile', { auth: true }).then(
-          (r) => this.set({ avatar: r.avatar }),
+        void this.request<{ avatar: Avatar | null; stickers?: StuckStickers | null }>('/me/profile', { auth: true }).then(
+          (r) => this.set({ avatar: r.avatar, stuck: r.stickers }),
           () => {},
         );
         for (const m of this.pending.splice(0)) this.send(m);
@@ -1106,7 +1178,8 @@ class OnlineClient {
         return;
       }
       case 'party':
-        this.set({ party: msg.party });
+        this.sentParty = msg.party;
+        this.set({ party: this.party() });
         if (msg.party?.phase !== 'playing') {
           this.setBoard(null);
           this.heldStart = null;
@@ -1244,6 +1317,41 @@ class OnlineClient {
   async saveAvatar(avatar: Avatar | null) {
     const r = await this.request<{ avatar: Avatar | null }>('/me/profile', { method: 'PUT', body: { avatar }, auth: true });
     this.set({ avatar: r.avatar });
+  }
+  /** Stores which stickers the player wears where. Others see those the server has counted as earned. */
+  async saveStickers(stickers: StuckStickers) {
+    const r = await this.request<{ stickers: StuckStickers }>('/me/stickers', { method: 'PUT', body: { stickers }, auth: true });
+    this.set({ stuck: r.stickers });
+  }
+  /** What the server adds to the game. One from before it could add anything adds nothing. */
+  content() {
+    return this.request<ContentList>('/content', { auth: true }).catch((e: unknown): ContentList => {
+      if (isOlderServer(e)) return { items: [], most: 0, used: 0, room: 0 };
+      throw e;
+    });
+  }
+  async supportsMaterials() {
+    return (await this.request<{ version: number }>('/materials', { auth: true, limit: 1024 }).catch(() => null))?.version === 1;
+  }
+  materialInfo(id: string, part: string, signal: AbortSignal) {
+    return this.request<{ hash: string; size: number }>(`/materials/${id}/${part}`, { auth: true, signal, limit: 1024 });
+  }
+  materialFile(id: string, part: string, hash: string, size: number, signal: AbortSignal) {
+    return this.request<ArrayBuffer>(`/materials/${id}/${part}/${hash}`, { auth: true, file: true, signal, limit: size });
+  }
+  contentFile(id: string, name: string) {
+    return this.request<Blob>(`/content/${id}/${name}`, { auth: true, file: true });
+  }
+  /** An admin adds something. Sent as a file, which may take longer than an ordinary request. */
+  addContent(upload: ContentUpload) {
+    const raw = new Blob([JSON.stringify(upload)]);
+    return this.request<ContentItem>('/content', { raw, type: 'application/json', auth: true });
+  }
+  renameContent(id: string, name: string) {
+    return this.request<ContentItem>(`/content/${id}/name`, { body: { name }, auth: true });
+  }
+  removeContent(id: string) {
+    return this.request<unknown>(`/content/${id}`, { method: 'DELETE', auth: true });
   }
   showdownRotation() {
     return this.request<SetSong[]>('/showdown/rotation', { auth: true });

@@ -15,6 +15,7 @@ import {
   type RestoreResult,
 } from '../storage/backup';
 import { deleteLibrary, listSongs } from '../storage/db';
+import { deletePlays } from '../storage/plays';
 import { chooseSaveTarget } from '../storage/share';
 import { EnterHint, EscHint, useHints } from './actions';
 import { Dialog } from './Dialog';
@@ -88,6 +89,7 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
       // Nothing may write to the library while it goes: every analysis is stopped first.
       for (const id of Object.keys(analysisManager.snapshot())) analysisManager.forget(id);
       await deleteLibrary();
+      await deletePlays();
       clearPreferences();
       // The game starts again as it came: no songs, default settings.
       location.reload();
@@ -197,8 +199,8 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
                   {Object.keys(b.preferences).length ? ' and settings' : ''}.
                 </p>
                 <p className="hint">
-                  Songs you already have stay as they are; the others are added with their charts. Better scores are kept, replays are
-                  added, and your settings are replaced by the backup’s. The game restarts afterwards.
+                  Songs you already have stay as they are; the others are added with their charts. Better scores are kept, your progress and
+                  replays are added, and your settings are replaced by the backup’s. The game restarts afterwards.
                 </p>
                 <button type="button" className="btn primary big" onClick={() => void restore(b)}>
                   Import
@@ -237,7 +239,7 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
               <span className="meter thick" aria-hidden>
                 <span style={{ width: `${state.kind === 'saving' ? 100 : state.total ? (state.done / state.total) * 100 : 0}%` }} />
               </span>
-              <p className="hint small">Songs, charts, best scores, replays and settings, in one file.</p>
+              <p className="hint small">Songs, charts, best scores, progress, replays and settings, in one file.</p>
               <button type="button" className="btn wide" data-autofocus data-sfx="back" onClick={close}>
                 {state.kind === 'saving' ? 'Hide' : 'Cancel'}
                 <EscHint />
@@ -298,8 +300,8 @@ export function useLibraryBackup(settings: Settings): LibraryBackup {
               <h2 className="display">Delete everything?</h2>
               <p className="hint">
                 This removes {state.kind === 'askDelete' && state.songs !== null ? songs(state.songs) : 'every song'}, their charts, the
-                charts you edited by hand, your best scores, every replay and your settings from this device. It cannot be undone. Export
-                your library first if you want to keep it.
+                charts you edited by hand, your best scores, your progress, every replay and your settings from this device. It cannot be
+                undone. Export your library first if you want to keep it.
               </p>
               {/* First, so it has the focus: keeping everything is the safe answer. */}
               <button

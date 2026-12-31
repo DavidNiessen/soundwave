@@ -277,6 +277,16 @@ export class Ring {
     }
   }
 
+  /** The players as they look now, on the podiums they have. */
+  dress(seats: RingSeat[]) {
+    for (const p of seats) {
+      const seat = this.byId.get(p.id);
+      if (!seat) continue;
+      Object.assign(seat.person, wornBy(p.avatar, p.part));
+      this.players.restyle(seat.person);
+    }
+  }
+
   /** A Strike from one player to another, landing in `ms` milliseconds. */
   strike(from: string, to: string, ms: number) {
     const a = this.byId.get(from);

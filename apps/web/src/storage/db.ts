@@ -244,12 +244,12 @@ export async function listAllScores(): Promise<BestScore[]> {
   return (await db()).getAll('scores');
 }
 
-/** Stores the score if it beats the previous best. Returns the previous best score, if any. */
-export async function submitScore(s: Omit<BestScore, 'key' | 'date'>): Promise<number | undefined> {
+/** Stores the score if it beats the previous best, as played now unless it says when. Returns the previous best score, if any. */
+export async function submitScore(s: Omit<BestScore, 'key' | 'date'> & { date?: number }): Promise<number | undefined> {
   const d = await db();
   const key = scoreKey(s.songId, s.part, s.difficulty);
   const prev = await d.get('scores', key);
-  if (!prev || s.score > prev.score) await d.put('scores', { ...s, key, date: Date.now() });
+  if (!prev || s.score > prev.score) await d.put('scores', { ...s, key, date: s.date ?? Date.now() });
   return prev?.score;
 }
 

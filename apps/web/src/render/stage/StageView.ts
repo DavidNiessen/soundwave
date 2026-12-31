@@ -1,6 +1,10 @@
+import { detail, observeDetail } from '../players/materials';
 import { gpuFound, type GraphicsSettings } from '../../game/graphics';
+import type { Avatar } from '@soundwave/core/net/protocol';
 import type { RingPlace, RingSeat } from '../aurora/ring';
+import { pictureId, stickerPicture } from '../players/stickers';
 import type { Avatars, StageCast, StageOptions } from './Stage';
+import { serverContent } from '../../net/serverContent';
 import { serveWorkerFetch } from '../../app/workerFetch';
 import { DEFAULT_LOOK, type StageLook } from './look';
 import type { Beat, FromStage, StageInput, StageRate, ToStage } from './protocol';
@@ -23,6 +27,7 @@ type Target = 'worker' | 'page';
 
 /** undefined: not started yet; null: the worker cannot be used here. */
 let worker: Worker | null | undefined;
+observeDetail(() => worker?.postMessage({ type: 'detail', value: detail } satisfies ToStage));
 /** The worker can draw with WebGL (false once it has been seen not to). */
 /**
  * The worker can draw with WebGL (false once it has been seen not to). Not in the macOS app: WebKit
@@ -118,6 +123,29 @@ function receive(m: FromStage) {
   }
 }
 
+/** The stickers whose pictures the worker has been sent. */
+const sent = new Set<string>();
+/** The most it is counted on to still have (it keeps more, see players/stickers.ts). */
+const SENT_MAX = 120;
+
+/** Draws the stickers of the players in a message for the worker, which cannot draw them, and sends them after it. */
+function sendStickers(m: ToStage) {
+  const from = m.type === 'create' ? m.options : m.type === 'recast' ? m.cast : m.type === 'avatars' ? m : null;
+  const seats = m.type === 'ring' || m.type === 'avatars' ? m.seats : from && 'ring' in from ? from.ring : null;
+  const looks: (Avatar | undefined)[] = [...Object.values(from?.avatars ?? {}), ...(seats ?? []).map((s) => s.avatar)];
+  for (const look of looks)
+    for (const s of Object.values(look?.stickers ?? {}).flat()) {
+      const id = pictureId(s);
+      if (sent.has(id)) continue;
+      if (sent.size >= SENT_MAX) sent.clear();
+      sent.add(id);
+      void stickerPicture(s).then((picture) => {
+        if (picture && worker) worker.postMessage({ type: 'sticker', id, picture } satisfies ToStage);
+        else sent.delete(id);
+      });
+    }
+}
+
 function canHandOver(): boolean {
   return (
     typeof Worker === 'function' &&
@@ -133,7 +161,25 @@ function getWorker(): Worker | null {
     const w = new Worker(new URL('./stage.worker.ts', import.meta.url), { type: 'module', name: 'stage' });
     w.onmessage = (e: MessageEvent<FromStage>) => {
       // The worker's fetches, where it cannot make them itself (see fetchProxy).
-      if (!serveWorkerFetch(w, e.data)) receive(e.data);
+      if (serveWorkerFetch(w, e.data)) return;
+      const m = e.data;
+      if (m.type === 'material-wanted') {
+        const answer = (file: ArrayBuffer | null) =>
+          w.postMessage({ type: 'material', request: m.request, file } satisfies ToStage, file ? [file] : []);
+        void serverContent.material(m.id, m.part, m.hash).then(
+          (f) => answer(f?.slice(0) ?? null),
+          () => answer(null),
+        );
+        return;
+      }
+      if (m.type !== 'figure-wanted') return receive(m);
+      const { id, part } = m;
+      const answer = (file: ArrayBuffer | null) => w.postMessage({ type: 'figure', id, part, file } satisfies ToStage, file ? [file] : []);
+      serverContent.figure(id, part).then(
+        // A copy: whoever else asked at the same time has the same bytes.
+        (file) => answer(file?.slice(0) ?? null),
+        () => answer(null),
+      );
     };
     // The worker's script would not load or run: every stage it holds goes to the page instead.
     w.onerror = (e) => {
@@ -143,6 +189,7 @@ function getWorker(): Worker | null {
       for (const view of views.values()) view.onFailed('the stage worker stopped', true);
     };
     w.postMessage({ type: 'visible', visible: pageVisible() && !covered } satisfies ToStage);
+    w.postMessage({ type: 'detail', value: detail } satisfies ToStage);
     worker = w;
   } catch {
     worker = null;
@@ -232,6 +279,7 @@ export class StageView {
     if (target === 'worker') {
       const offscreen = canvas.transferControlToOffscreen();
       worker!.postMessage({ ...base, canvas: offscreen } satisfies ToStage, [offscreen]);
+      sendStickers({ ...base, canvas });
       if (this.frameTaker) worker!.postMessage({ type: 'capture', id: this.id, on: true } satisfies ToStage);
     } else {
       this.send({ ...base, canvas });
@@ -247,8 +295,10 @@ export class StageView {
 
   private send(m: ToStage, transfer: Transferable[] = []) {
     if (this.disposed && m.type !== 'dispose') return;
-    if (this.target === 'worker') worker?.postMessage(m, transfer);
-    else if (this.pageHandle) this.pageHandle(m);
+    if (this.target === 'worker') {
+      worker?.postMessage(m, transfer);
+      sendStickers(m);
+    } else if (this.pageHandle) this.pageHandle(m);
     else this.queue.push(m);
   }
 
@@ -352,9 +402,9 @@ export class StageView {
     this.send({ type: 'relief', id: this.id, level });
   }
 
-  /** Dresses the band as the players on its parts. */
-  setAvatars(avatars: Avatars) {
-    this.send({ type: 'avatars', id: this.id, avatars });
+  /** Dresses the band as the players on its parts, and those on a Showdown's ring (`seats`) as they look now. */
+  setAvatars(avatars: Avatars, seats?: RingSeat[]) {
+    this.send({ type: 'avatars', id: this.id, avatars, seats });
   }
 
   /** A Showdown's players on a ring of podiums in place of the band, or the band again (null). */

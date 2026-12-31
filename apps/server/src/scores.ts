@@ -9,7 +9,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Chart } from '@soundwave/core/chart/types';
 import { GameSession } from '@soundwave/core/game/GameSession';
-import { OP, replayResults } from '@soundwave/core/game/replay';
+import { OP } from '@soundwave/core/game/replay';
 import {
   chartKey,
   SONG_ID,
@@ -20,12 +20,14 @@ import {
   type RankLine,
   type Run,
   type ScoreSubmission,
+  type ScoreTaken,
   type SongBoardEntry,
   type SongScore,
   type WireChart,
 } from '@soundwave/core/net/protocol';
 import { Refusal } from './accounts.ts';
 import type { Store, UserRow } from './db.ts';
+import { measure, Stickers } from './stickers.ts';
 import { chart as checkChart } from './validate.ts';
 
 /** The most operations one run may hold: hours of play at any rate. */
@@ -143,6 +145,8 @@ const canModerate = (u: UserRow) => u.role === 'owner' || u.role === 'moderator'
 export class Scores {
   private readonly store: Store;
   private readonly now: () => number;
+  /** The count of what everyone played, which each run taken goes into. */
+  readonly stickers: Stickers;
 
   constructor(store: Store, now: () => number = Date.now) {
     this.store = store;
@@ -171,10 +175,11 @@ export class Scores {
       CREATE INDEX IF NOT EXISTS scores_board ON scores (song_id, chart_id, part, difficulty, score DESC);
       CREATE INDEX IF NOT EXISTS scores_at ON scores (at);
     `);
+    this.stickers = new Stickers(store, now);
   }
 
   /** Takes a run, if judging it again gives exactly the result the game reported. */
-  submit(user: UserRow, body: Partial<ScoreSubmission>): { id: string; rank: number; best: boolean } {
+  submit(user: UserRow, body: Partial<ScoreSubmission>): ScoreTaken {
     const chart = checkChart(body.chart);
     if (!chart) throw new Refusal(400, 'That run’s chart is damaged.');
     if (!realistic(chart)) throw new Refusal(422, 'That run’s chart is not one a song can have, so it was not taken.');
@@ -187,7 +192,8 @@ export class Scores {
     for (let i = 0; i < ops.length; i++) times[i] = timeBytes.readFloatLE(i * 4);
     if (!playable(chart, ops, times)) throw new Refusal(422, 'That run’s inputs are not ones a game records, so it was not taken.');
     const claimed = body.result;
-    const judged = replayResults(chart as Chart, { ops, times });
+    const measured = measure(chart as Chart, { ops, times });
+    const judged = measured.results;
     const same =
       !!claimed &&
       judged.score === claimed.score &&
@@ -198,9 +204,22 @@ export class Scores {
     if (!same) throw new Refusal(422, 'That score does not match its run, so it was not taken.');
 
     const chartId = chartIdOf(chart);
+    const id = randomUUID();
+    const { title = '', artist = '', offset, parts, mode } = body;
+    const counted = this.stickers.count({
+      id,
+      user: user.id,
+      songId: body.songId,
+      chartId,
+      chart: chart as Chart,
+      inputs: { ops, times },
+      measured,
+      sent: { title, artist, offset, parts, mode },
+    });
+    // A Showdown's runs are shaped by the others' hits: they count for stickers, not on the song's boards.
+    if (mode === 'showdown') return { id, rank: 0, best: false, counted };
     this.store.db.prepare('INSERT OR IGNORE INTO charts (id, json) VALUES (?, ?)').run(chartId, JSON.stringify(chart));
     const before = this.bestOf(user.id, body.songId, chartId, chart.part, chart.difficulty);
-    const id = randomUUID();
     this.store.db
       .prepare(
         `INSERT INTO scores (id, user, song_id, chart_id, part, difficulty, score, stars, accuracy, best_streak, full_combo, at, title, artist, ops, times)
@@ -238,7 +257,9 @@ export class Scores {
       )
       .run(...key, id, ...key, RUNS_KEPT, ...key, this.now() - WEEK_MS);
     const board = this.board(user, body.songId, chartId, chart.part, chart.difficulty, false);
-    return { id, rank: board.me?.rank ?? 0, best: before === undefined || judged.score > before };
+    // First of one is no top spot: somebody has to be behind.
+    if (counted && board.lines[0]?.scoreId === id && board.lines.length > 1) this.stickers.feat(user.id, 'top', id);
+    return { id, rank: board.me?.rank ?? 0, best: before === undefined || judged.score > before, counted };
   }
 
   /**
@@ -394,6 +415,7 @@ export class Scores {
     const r = this.store.db.prepare('SELECT user FROM scores WHERE id = ?').get(id) as { user: string } | undefined;
     if (!r) throw new Refusal(404, 'That run is no longer on the server.');
     this.store.db.prepare('DELETE FROM scores WHERE id = ?').run(id);
+    this.stickers.forget(id);
     this.store.log({
       at: this.now(),
       actor: actor.id,

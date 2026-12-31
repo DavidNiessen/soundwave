@@ -32,6 +32,12 @@ LEVELS = {
     "add": -17.0,
     "star": -15.5,
     "best": -11.5,
+    "sticker-lift": -20.0,
+    "sticker-stick": -16.0,
+    "sticker-peel": -19.5,
+    "sticker-turn": -25.0,
+    "sticker-flip": -20.5,
+    "sticker-shine": -22.0,
 }
 
 
@@ -139,6 +145,47 @@ def move(k: int) -> np.ndarray:
     return room(mix((0, 0.5, click([2500, 2900, 2250][k])), (0, 0.55, bar("B5", 0.03, [0.2, 0.28, 0.15][k]))), 0.1, -18)
 
 
+def peel(seconds: float, start: float, end: float, ticks: int) -> np.ndarray:
+    """Glue letting go of paper: a breath of noise in small catches, closer together as it comes free."""
+    x = air(seconds, start, end, 0.7)
+    t = t_(seconds)[: len(x)]
+    grip = np.full(len(x), 0.25)
+    for at in seconds * (np.linspace(0.05, 1, ticks) ** 0.6) + rng.uniform(-0.004, 0.004, ticks):
+        grip += (t >= at) * np.exp(-np.maximum(0, t - at) / 0.006)
+    return x * grip
+
+
+def slap() -> np.ndarray:
+    """A flat hand on a sticker: the smack of the paper, wide and very short."""
+    n = rng.standard_normal(int(0.07 * SR))
+    b = signal.butter(2, [500, 5200], "bandpass", fs=SR, output="sos")
+    return signal.sosfilt(b, n * np.exp(-t_(0.07) / 0.009)) * 0.9
+
+
+def stick(k: int) -> np.ndarray:
+    # Down it goes, and a thumb runs over it: three takes, each on another step of the chord.
+    low, high = [("D5", "A5"), ("F#5", "B5"), ("A5", "D6")][k]
+    return room(
+        mix(
+            (0, 0.35, air(0.07, 900, 2600, 0.8)),
+            (0.06, 0.9, slap()),
+            (0.06, 1.0, thump(210, 80, 0.14)),
+            (0.065, 0.45, bar(low, 0.08)),
+            (0.13, 0.3, air(0.13, 2400, 5200, 0.3), 0.15),
+            (0.15, 0.6, bar(high, 0.16), 0.15),
+        ),
+        0.24,
+    )
+
+
+def shine(k: int) -> np.ndarray:
+    """Light running over foil: silver, gold, holo, and the ink that glows, each with more in it."""
+    notes = [["A6", "D7"], ["F#6", "A6", "D7"], ["D6", "A6", "B6", "F#7", "A7"], ["B5", "F#6", "C#7"]][k]
+    step = [0.05, 0.05, 0.045, 0.1][k]
+    spread = [(step * i, 0.4, bell(n, 0.28 + 0.05 * k), (-1) ** i * 0.5) for i, n in enumerate(notes)]
+    return room(mix(*spread, (0, 0.25, air(0.25 + 0.06 * k, 5000, 11000, 0.3))), 0.5, -11)
+
+
 SOUNDS = {
     "move-1": lambda: move(0),
     "move-2": lambda: move(1),
@@ -163,6 +210,16 @@ SOUNDS = {
         0.35,
     ),
     "best": lambda: best(),
+    # A sticker coming off its sheet, going on, coming off again, being turned, and turned over.
+    "sticker-lift": lambda: room(mix((0, 0.9, peel(0.17, 900, 5200, 9)), (0.16, 0.35, click(3200)), (0.16, 0.5, bar("A5", 0.09)))),
+    "sticker-peel": lambda: room(mix((0, 1.0, peel(0.21, 3800, 1100, 11)), (0.2, 0.6, thump(150, 70)), (0.2, 0.45, bar("D5", 0.07, 0.2)))),
+    "sticker-turn-1": lambda: room(mix((0, 0.5, click(1900)), (0, 0.5, air(0.05, 1500, 2600)), (0.01, 0.3, bar("D6", 0.025))), 0.1, -18),
+    "sticker-turn-2": lambda: room(mix((0, 0.5, click(2200)), (0, 0.5, air(0.05, 1700, 2900)), (0.01, 0.3, bar("E6", 0.025))), 0.1, -18),
+    "sticker-flip": lambda: room(
+        mix((0, 0.8, air(0.2, 600, 3600, 0.6), -0.2), (0.17, 0.6, slap()), (0.17, 0.5, thump(170, 80)), (0.175, 0.4, bar("F#5", 0.07), 0.2))
+    ),
+    **{f"sticker-stick-{k + 1}": (lambda k=k: stick(k)) for k in range(3)},
+    **{f"sticker-shine-{k + 1}": (lambda k=k: shine(k)) for k in range(4)},
     **{f"star-{k + 1}": (lambda k=k: star(k)) for k in range(5)},
 }
 

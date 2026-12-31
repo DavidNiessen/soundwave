@@ -147,3 +147,15 @@ describe('songs analyzed at once', () => {
     expect(normalizeSettings({ analyzeAtOnce: 'many' as unknown as number }).analyzeAtOnce).toBe(2);
   });
 });
+
+describe('the Edit tab setting', () => {
+  it('shows the tab by default, also for settings stored before the option existed', () => {
+    expect(DEFAULT_SETTINGS.editTab).toBe(true);
+    const { editTab: _, ...stored } = DEFAULT_SETTINGS;
+    expect(normalizeSettings(stored).editTab).toBe(true);
+  });
+
+  it('keeps a stored choice', () => {
+    expect(normalizeSettings({ editTab: false }).editTab).toBe(false);
+  });
+});

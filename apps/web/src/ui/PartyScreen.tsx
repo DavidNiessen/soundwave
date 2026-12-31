@@ -68,6 +68,7 @@ import ringPicture from '@soundwave/brand/band/ring.webp';
 import { Grooves, SceneGround } from './MatchArt';
 import { PageBack, PageHead } from './PageHead';
 import { characterOf } from './roster';
+import { ServerFace } from './ServerCharacters';
 import { PartyNews, Podium, Seat, useSeats, type Place } from './PartyArt';
 import { Seg } from './Seg';
 import { ShowdownBetween, type LastRun } from './ShowdownBetween';
@@ -103,6 +104,8 @@ interface Props {
   onPartyInvite(invite: Invitation): void;
   /** The player's own last song in this party, for the stats between a Showdown's songs. */
   lastRun?: LastRun;
+  /** The wipe into the party's next song is closing over this screen. */
+  launching: boolean;
   /** The parts a song has (in the player's library), for picking one for the next song. */
   partsOf(songId: string): Part[];
 }
@@ -172,7 +175,16 @@ export function PartyScreen(props: Props) {
   // A stored sign-in connects by itself; until it has, the screen says so.
   useEffect(() => online.resume(), []);
 
-  const party = s.account ? s.party : null;
+  // The party is already playing while the wipe into its song closes: what was on screen stays there
+  // until it is covered, rather than turning into the lobby for a moment.
+  const now = s.account ? s.party : null;
+  const before = useRef(now);
+  if (!(props.launching && now?.phase === 'playing' && before.current?.code === now.code)) before.current = now;
+  const party = before.current;
+  const finished = useSyncExternalStore(
+    online.subscribeBoard,
+    () => !!party && !!s.account && finishedSong(party, s.account.id, props.lastRun),
+  );
   let body: React.ReactNode;
   /** On the way in the poster carries the title. */
   const wayIn = s.status === 'off' || s.status === 'signed-out' || !s.account;
@@ -185,7 +197,7 @@ export function PartyScreen(props: Props) {
       );
   } else if (!party) body = <NoParty onLeft={props.onLeft} />;
   else {
-    body = <InParty {...props} s={s} party={party} />;
+    body = <InParty {...props} s={s} party={party} finished={finished} />;
   }
 
   if (party?.showdown && party.phase === 'results') return <div className="page party in-party">{body}</div>;
@@ -193,6 +205,9 @@ export function PartyScreen(props: Props) {
   // A Versus song's results stand on a bright ground of their own, in the song's colours.
   const podium = party?.phase === 'results' && party.members.some((m) => m.id === s.account?.id);
   if (podium) return <PodiumPage song={props.library.get(party.set[party.songIndex]?.id) ?? party.set[party.songIndex]}>{body}</PodiumPage>;
+
+  if (party && finished)
+    return <PodiumPage song={props.library.get(party.set[party.songIndex]?.id) ?? party.set[party.songIndex]}>{body}</PodiumPage>;
 
   // Why the sign-in did not work stays by it. Everything else that goes wrong is a notification.
   const problem = wayIn && s.error && s.info && (
@@ -229,6 +244,14 @@ export function PartyScreen(props: Props) {
       {body}
     </div>
   );
+}
+
+/** Whether the player is through the song the party still plays: they wait for the others' scores, not in the lobby. */
+function finishedSong(party: PartyState, me: string, lastRun?: LastRun) {
+  if (party.phase !== 'playing') return false;
+  const board = online.board();
+  const mine = board?.songIndex === party.songIndex ? board.lines.find((l) => l.id === me) : undefined;
+  return !!mine?.done || (!mine?.out && lastRun?.songIndex === party.songIndex);
 }
 
 function PodiumPage({ song, children }: { song?: { cover?: Blob; title: string }; children: React.ReactNode }) {
@@ -563,7 +586,7 @@ function NoParty({ onLeft }: { onLeft(): void }) {
 type PartyProps = Props & { s: OnlineState; party: PartyState };
 
 /** Whichever stage the party is at, and the player's choices and songs, reported as they change. */
-function InParty(props: PartyProps) {
+function InParty(props: PartyProps & { finished: boolean }) {
   const { party, s, library, pick, settings } = props;
   const me = party.members.find((m) => m.id === s.account!.id);
   const calibrated = isCalibrated(settings);
@@ -590,6 +613,7 @@ function InParty(props: PartyProps) {
     ) : (
       <PartyResults {...props} me={me} />
     );
+  if (props.finished) return <WaitingForScores {...props} me={me} />;
   if (!party.mode) return <PartyRoom {...props} me={me} />;
   return <ModeLobby {...props} me={me} have={have} />;
 }
@@ -1399,6 +1423,13 @@ export function PartyBoard({ me }: { me: string }) {
 /** A player's badge: their character's face, or a disc with their initial for who chose none (in their colours, or violet). */
 export function PlayerFace({ id, className = '' }: { id: string; className?: string }) {
   const m = online.snapshot().party?.members.find((x) => x.id === id);
+  const theirs = m?.avatar?.custom;
+  if (theirs)
+    return (
+      <span className={`sd-face who ${className}`} style={{ background: m.avatar?.top ?? '#b9a4ff' }} aria-hidden>
+        <ServerFace id={theirs} />
+      </span>
+    );
   const who = m?.avatar?.character;
   if (who)
     return (
@@ -1528,9 +1559,9 @@ function BoardRow({
   /** Their connection is gone for now. */
   away: boolean;
   /** Showdown: your Strike would hit this player. */
-  target: boolean;
+  target?: boolean;
   /** Showdown: this player's Strike would hit you. */
-  threat: boolean;
+  threat?: boolean;
 }) {
   return (
     <li className={`party-board-row ${me ? 'me' : ''} ${l.out ? 'out' : ''} ${away ? 'away' : ''} ${l.hit ? 'hit' : ''}`}>
@@ -1557,6 +1588,54 @@ function PartyBoardPanel({ s, party, hints }: { s: OnlineState; party: PartyStat
         <Megaphone strokeWidth={ICON_STROKE} aria-hidden />
         Cheer them on
       </button>
+    </div>
+  );
+}
+
+/** Through the song before the others: their scores as they come in, until the results are made. */
+function WaitingForScores({ party, me, settings, onBack }: PartyProps & { me: Member }) {
+  const hints = useHints(settings);
+  const board = useSyncExternalStore(online.subscribeBoard, online.board);
+  const host = party.host === me.id;
+  const song = party.set[party.songIndex];
+  const lines = board?.lines ?? [];
+  const left = lines.filter((l) => l.id !== me.id && !l.done && !l.out);
+  const ranked = party.showdown
+    ? standing(lines, me.id, party.cut).ranked
+    : lines.filter((l) => !l.out || l.score > 0).sort((a, b) => b.score - a.score);
+  useActions([
+    { ...backAction(onBack), bar: false },
+    { id: 'party-cheer', label: 'Cheer', icon: Megaphone, ...keysOf('party.cheer'), bar: false, run: () => online.cheer() },
+    ...leaveAction(host),
+  ]);
+  return (
+    <div className="scores-wait">
+      <header className="podium-head">
+        <PageBack hints={hints} onBack={onBack} label="Main menu" text="Main menu" />
+        <span className="dark-tag">
+          Song {party.songIndex + 1} of {party.set.length}, {song?.title}
+        </span>
+        <LeaveButton host={host} hints={hints} />
+      </header>
+      <h1 className="podium-title" role="status">
+        {left.length === 1
+          ? `Waiting for ${nameOf(party, left[0].id)}`
+          : left.length
+            ? `Waiting for ${left.length} players`
+            : 'Adding up the scores'}
+      </h1>
+      <ol className="party-board" aria-label="Scores">
+        {ranked.map((l, i) => (
+          <BoardRow key={l.id} l={l} rank={i + 1} name={nameOf(party, l.id)} me={l.id === me.id} away={isAway(party, l)} />
+        ))}
+      </ol>
+      {left.length > 0 && (
+        <button type="button" className="btn" data-action="party-cheer" data-autofocus onClick={() => online.cheer()}>
+          <Megaphone strokeWidth={ICON_STROKE} aria-hidden />
+          Cheer them on
+          <Hint {...keysOf('party.cheer')} {...hints} />
+        </button>
+      )}
     </div>
   );
 }

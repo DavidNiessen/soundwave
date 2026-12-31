@@ -2,7 +2,7 @@
 
 ![The track editor: the lanes from above with the waveform beside them, the chart’s numbers on the left, and the grid and tools on the right](images/editor.webp)
 
-The **Edit** tab of the main menu is the list of your tracks, with the highlighted track's sixteen charts beside it (which are yours, which are the game's). Pick a track to open it in the editor, or bring in a new one with **New track** and choose how it gets its first charts:
+The **Edit** tab of the main menu (which can be hidden under Settings → Picture → Main menu; your edited charts are kept and still played) is the list of your tracks, with the highlighted track's sixteen charts beside it (which are yours, which are the game's). Pick a track to open it in the editor, or bring in a new one with **New track** and choose how it gets its first charts:
 
 - **Analyze** – the game charts the song as usual and you change what you like.
 - **Start from scratch** – no analysis. The game only listens for the tempo (a few seconds, on any device, phones included) and you get empty lanes with the bar lines in place.

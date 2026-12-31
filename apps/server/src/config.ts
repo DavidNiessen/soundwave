@@ -51,6 +51,13 @@ export interface Config {
   partyCacheMb: number;
   /** How long a party's song is kept after it was last used, days. */
   partyCacheDays: number;
+  /**
+   * How many things of its own (characters, so far) the server may offer its players; 0 switches it
+   * off. Whoever runs the server answers for having the rights to them (apps/server/README.md).
+   */
+  contentItems: number;
+  /** How much they may take on the server's disk in all, MB. */
+  contentMb: number;
 }
 
 const MODES: JoinMode[] = ['public', 'password', 'invite'];
@@ -74,6 +81,8 @@ export const DEFAULTS: Config = {
   partySongs: true,
   partyCacheMb: 4000,
   partyCacheDays: 7,
+  contentItems: 50,
+  contentMb: 100,
 };
 
 /** Reads the settings: defaults, then the file, then the environment. */
@@ -105,6 +114,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     ...(env.SOUNDWAVE_PARTY_SONGS ? { partySongs: env.SOUNDWAVE_PARTY_SONGS === '1' || env.SOUNDWAVE_PARTY_SONGS === 'true' } : {}),
     ...(env.SOUNDWAVE_PARTY_CACHE_MB ? { partyCacheMb: Number(env.SOUNDWAVE_PARTY_CACHE_MB) } : {}),
     ...(env.SOUNDWAVE_PARTY_CACHE_DAYS ? { partyCacheDays: Number(env.SOUNDWAVE_PARTY_CACHE_DAYS) } : {}),
+    ...(env.SOUNDWAVE_CONTENT_ITEMS ? { contentItems: Number(env.SOUNDWAVE_CONTENT_ITEMS) } : {}),
+    ...(env.SOUNDWAVE_CONTENT_MB ? { contentMb: Number(env.SOUNDWAVE_CONTENT_MB) } : {}),
     ...(env.SOUNDWAVE_TRUST_PROXY ? { trustProxy: proxyHopsOf(env.SOUNDWAVE_TRUST_PROXY) } : {}),
   };
   const c: Config = { ...DEFAULTS, ...fromFile, ...fromEnv, ...overrides, dataDir };
@@ -112,6 +123,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
   if (!['off', 'charts', 'songs'].includes(c.songSharing)) throw new Error('songSharing must be off, charts or songs.');
   if (!(c.songMaxMb > 0) || !(c.quotaMb > 0)) throw new Error('songMaxMb and quotaMb must be more than 0.');
   if (!(c.partyCacheMb > 0) || !(c.partyCacheDays > 0)) throw new Error('partyCacheMb and partyCacheDays must be more than 0.');
+  if (!Number.isInteger(c.contentItems) || c.contentItems < 0) throw new Error('contentItems must be a whole number, 0 or more.');
+  if (!(c.contentMb > 0)) throw new Error('contentMb must be more than 0.');
   if (c.mode === 'password' && !c.password) throw new Error('mode "password" needs a password (SOUNDWAVE_PASSWORD).');
   if (!Number.isInteger(c.port) || c.port < 0 || c.port > 65535) throw new Error(`port must be a number from 0 to 65535.`);
   if (!(typeof c.trustProxy === 'boolean' || (Number.isInteger(c.trustProxy) && c.trustProxy >= 0 && c.trustProxy <= 10)))

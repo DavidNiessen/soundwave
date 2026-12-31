@@ -112,7 +112,7 @@ const GROUPS: {
   { id: 'playing', name: 'Playing', about: 'Note speed, timing and replays', who: 'lead' },
   { id: 'controls', name: 'Controls', about: 'Keys, controller, touch and rumble', who: 'drums' },
   { id: 'sound', name: 'Sound', about: 'Volumes, speakers and song previews', who: 'vocals' },
-  { id: 'picture', name: 'Picture', about: 'Window, text size, motion and the stage', who: 'bass' },
+  { id: 'picture', name: 'Picture', about: 'Window, text size, motion, menu and the stage', who: 'bass' },
   { id: 'online', name: 'Online', about: 'Your server, name, backup and sharing', who: 'duo', dusk: true },
   { id: 'library', name: 'Library and updates', short: 'Library', about: 'Move your songs, updates and clearing up', dusk: true },
 ];
@@ -161,6 +161,7 @@ const LAYOUT: Record<Group, { topics: Topic[]; sections: { title: string; more?:
     topics: ['video'],
     sections: [
       { title: 'Screen', ids: ['displayMode', 'uiScale', 'motion'] },
+      { title: 'Main menu', ids: ['editTab'] },
       { title: 'Stage', ids: ['preset', 'fpsCap'] },
       {
         title: 'Stage details',
@@ -175,6 +176,7 @@ const LAYOUT: Record<Group, { topics: Topic[]; sections: { title: string; more?:
       { title: 'You', ids: ['serverInfo', 'identityInfo', 'identityName', 'identityExport', 'identityImport'] },
       { title: 'What I share', ids: ['postScores', 'shareRuns', 'shareLibrary', 'shareSongs'] },
       { title: 'Other players’ songs', ids: ['serverSongs', 'streamQuality'] },
+      { title: 'From the server', ids: ['serverContent', 'characterQuality', 'soundwaveShading'] },
       { title: 'Discord', ids: ['discordStatus', 'discordJoin'] },
     ],
   },
@@ -225,8 +227,20 @@ const FIELDS: Record<Page, readonly (keyof Settings)[]> = {
   ],
   shortcuts: ['bindings'],
   sound: ['volume', 'musicVolume', 'sfxVolume', 'songPreviews', 'muteUnfocused', 'outputDevice', 'outputDeviceName'],
-  picture: ['graphics', 'displayMode', 'uiScale', 'motion'],
-  online: ['postScores', 'shareRuns', 'discordJoin', 'discordStatus', 'shareSongs', 'shareLibrary', 'serverSongs', 'streamQuality'],
+  picture: ['graphics', 'displayMode', 'uiScale', 'motion', 'editTab'],
+  online: [
+    'postScores',
+    'shareRuns',
+    'discordJoin',
+    'discordStatus',
+    'shareSongs',
+    'shareLibrary',
+    'serverSongs',
+    'streamQuality',
+    'serverContent',
+    'characterQuality',
+    'soundwaveShading',
+  ],
   library: ['checkUpdates', 'analyzeAtOnce'],
 };
 
@@ -1223,6 +1237,18 @@ function buildRows(tab: Topic, c: Ctx): Section[] {
             ],
             set: (v) => set({ motion: v as MotionPref }),
           },
+        ],
+      },
+      {
+        title: 'Main menu',
+        rows: [
+          toggle(
+            'editTab',
+            'Edit tab',
+            'Shows the Edit tab, where you change charts by hand. Hiding it keeps your edited charts, and songs still play them.',
+            s.editTab,
+            (editTab) => set({ editTab }),
+          ),
         ],
       },
       {
@@ -2562,6 +2588,40 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
       ],
     },
     {
+      title: 'From the server',
+      rows: [
+        onOff(
+          'serverContent',
+          'The server’s own characters',
+          'A server can add characters to the game. Off, the band’s own stand in for them, and none are downloaded.',
+          s.serverContent,
+          (v) => set({ serverContent: v }),
+        ),
+        {
+          kind: 'choice',
+          id: 'characterQuality',
+          label: 'Realistic characters',
+          help: 'Optional material downloads for supported characters. Only you see this change.',
+          value: s.characterQuality,
+          disabled: !s.serverContent,
+          options: [
+            { value: 'classic', label: 'Classic', help: 'Original Soundwave look. No extra downloads.' },
+            { value: 'auto', label: 'Auto', help: 'Upgrade on stage when frame time allows.' },
+            { value: 'high', label: 'High', help: 'Use available maps up to 1024 px.' },
+          ],
+          set: (v) => set({ characterQuality: v as Settings['characterQuality'] }),
+        },
+        onOff(
+          'soundwaveShading',
+          'Soundwave shading',
+          'Add two-tone shadows, dots, rim light and outlines over realistic materials.',
+          s.soundwaveShading,
+          (v) => set({ soundwaveShading: v }),
+          !s.serverContent || s.characterQuality === 'classic',
+        ),
+      ],
+    },
+    {
       title: 'Your songs',
       rows: [
         onOff(
@@ -2583,8 +2643,12 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
     {
       title: 'Scores and friends',
       rows: [
-        onOff('postScores', 'Post my scores', 'Songs you finish while signed in go on the server’s leaderboards.', s.postScores, (v) =>
-          set({ postScores: v }),
+        onOff(
+          'postScores',
+          'Post my scores',
+          'Songs you finish while signed in go on the server’s leaderboards and count for your stickers there.',
+          s.postScores,
+          (v) => set({ postScores: v }),
         ),
         onOff(
           'shareRuns',

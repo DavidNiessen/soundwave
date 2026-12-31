@@ -28,6 +28,9 @@ services:
       - SOUNDWAVE_SONG_SHARING=${SOUNDWAVE_SONG_SHARING:-off}
       - SOUNDWAVE_PARTY_SONGS=${SOUNDWAVE_PARTY_SONGS:-true}
       - SOUNDWAVE_PARTY_CACHE_MB=${SOUNDWAVE_PARTY_CACHE_MB:-4000}
+      # Characters of the server's own: how many, and what they may take in all (docs/server-characters.md).
+      - SOUNDWAVE_CONTENT_ITEMS=${SOUNDWAVE_CONTENT_ITEMS:-50}
+      - SOUNDWAVE_CONTENT_MB=${SOUNDWAVE_CONTENT_MB:-100}
     volumes:
       - soundwave-data:/data
     # Reached through Coolify's proxy; without Coolify, publish it to the proxy on this machine

@@ -9,6 +9,8 @@ const PULSE: Partial<Record<Sfx, MenuPulse>> = {
   launch: 'launch',
   'toggle-on': 'select',
   'toggle-off': 'back',
+  'sticker-lift': 'select',
+  'sticker-peel': 'back',
 };
 
 /** A menu sound plus, on a controller, its matching pulse. */

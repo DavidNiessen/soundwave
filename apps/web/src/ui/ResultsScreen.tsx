@@ -4,6 +4,7 @@ import { playSfx } from '../audio/sfx';
 import { PARTS, type Part } from '@soundwave/core/chart/types';
 import type { Results } from '@soundwave/core/game/GameSession';
 import type { Settings } from '../game/settings';
+import { speedLabel } from '../game/speedUp';
 import { menuPulse } from '../input/rumble';
 import type { SongMeta } from '../storage/db';
 import { Hint, useActions, useHints } from './actions';
@@ -27,6 +28,8 @@ export interface SetResult {
   best?: number;
   /** Its timing and sections, read from the run. */
   detail?: RunDetail;
+  /** The speed a Speed Up run reached. */
+  speed?: number;
 }
 
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduced';
@@ -60,6 +63,10 @@ interface Props {
   /** "Lead, Expert". */
   subtitle: string;
   results: Results;
+  /** Played through as a No Miss run. */
+  noMiss?: boolean;
+  /** The speed it reached, played as a Speed Up run. */
+  speed?: number;
   /** The part it was played on: that band member stands beside the score. */
   part: Part;
   best?: number;
@@ -86,6 +93,8 @@ export function ResultsScreen({
   song,
   subtitle,
   results: r,
+  noMiss,
+  speed,
   part,
   best,
   detail,
@@ -192,6 +201,8 @@ export function ResultsScreen({
               <p className="run-tag">
                 {subtitle}
                 {newBest && <b>New best</b>}
+                {noMiss && <b className="gold">No Miss</b>}
+                {speed !== undefined && <b className={speed > 1 ? 'gold' : undefined}>Speed Up {speedLabel(speed)}</b>}
                 {isGold(r.stars) && <b className="gold">Gold stars</b>}
                 {r.fullCombo && <b className="gold">Full combo</b>}
               </p>

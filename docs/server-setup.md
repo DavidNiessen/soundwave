@@ -218,16 +218,17 @@ Set these as environment variables (in Coolify, in `.env`, or before the command
 `soundwave-server.json` in the data folder. Environment variables win. The ones you are most likely
 to want:
 
-| Variable                 | Default                         | What it does                                                                                       |
-| ------------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `SOUNDWAVE_NAME`         | `Soundwave server`              | The name players see.                                                                              |
-| `SOUNDWAVE_DESCRIPTION`  |                                 | One line about the server.                                                                         |
-| `SOUNDWAVE_MODE`         | `invite`                        | Who can join: `invite`, `password` or `public`.                                                    |
-| `SOUNDWAVE_PASSWORD`     |                                 | The server's password, which joining needs in `password` mode.                                     |
-| `SOUNDWAVE_PUBLIC_URL`   | Coolify's domain                | The address players use (`https://…`). Invite and recovery links carry it. Set it outside Coolify. |
-| `SOUNDWAVE_SONG_SHARING` | `off`                           | `songs` lets players share whole songs, `charts` everything but the audio. See below.              |
-| `SOUNDWAVE_PARTY_SONGS`  | `true`                          | Pass a party's songs on to players who don't have them.                                            |
-| `SOUNDWAVE_WEB_GAME`     | `https://soundwave.niessen.dev` | The web game that invite and recovery links offer.                                                 |
+| Variable                  | Default                         | What it does                                                                                       |
+| ------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `SOUNDWAVE_NAME`          | `Soundwave server`              | The name players see.                                                                              |
+| `SOUNDWAVE_DESCRIPTION`   |                                 | One line about the server.                                                                         |
+| `SOUNDWAVE_MODE`          | `invite`                        | Who can join: `invite`, `password` or `public`.                                                    |
+| `SOUNDWAVE_PASSWORD`      |                                 | The server's password, which joining needs in `password` mode.                                     |
+| `SOUNDWAVE_PUBLIC_URL`    | Coolify's domain                | The address players use (`https://…`). Invite and recovery links carry it. Set it outside Coolify. |
+| `SOUNDWAVE_SONG_SHARING`  | `off`                           | `songs` lets players share whole songs, `charts` everything but the audio. See below.              |
+| `SOUNDWAVE_PARTY_SONGS`   | `true`                          | Pass a party's songs on to players who don't have them.                                            |
+| `SOUNDWAVE_WEB_GAME`      | `https://soundwave.niessen.dev` | The web game that invite and recovery links offer.                                                 |
+| `SOUNDWAVE_CONTENT_ITEMS` | `50`                            | How many characters of its own the server may have; `0` for none. See below.                       |
 
 The rest (song size limits, the party song cache, public covers for Discord) is in
 [apps/server/README.md](../apps/server/README.md#settings). Restart the server after changing a setting;
@@ -238,6 +239,10 @@ answer for what your server hands out. With it on, players can share songs from 
 everyone on the server can stream or download them; the owner and moderators keep the server's own
 library on the Admin page. A party's songs reaching the players who lack them
 (`SOUNDWAVE_PARTY_SONGS`) is a separate, temporary cache only that party can use.
+
+**About characters of your own.** Admins can add characters to the game for the players on their
+server (Admin → **Characters**; [how to make one](server-characters.md)). Whoever runs the server is
+responsible for having the rights to them: add only what you made yourself or may pass on.
 
 ## 6. Run it day to day
 
@@ -252,8 +257,8 @@ A game and a server of different versions refuse each other with a sentence sayi
 update, so nobody plays on a mismatch by accident.
 
 **Backups.** Everything is in the data folder: the database (`soundwave.db`, which also holds the
-secret sign-ins are signed with), shared songs and their covers, and the party song cache, which can
-be lost without harm. Back up the `soundwave-data` volume (or `./data`). Stop the server first, or
+secret sign-ins are signed with), shared songs and their covers, the server's own characters
+(`content`), and the party song cache, which can be lost without harm. Back up the `soundwave-data` volume (or `./data`). Stop the server first, or
 copy `soundwave.db` together with its `-wal` and `-shm` files.
 
 **Moderation.** On the **Admin** page:
@@ -276,6 +281,8 @@ copy `soundwave.db` together with its `-wal` and `-shm` files.
   Showdown plays when its host picks the server's. Tick songs in the library to remove several at
   once. **Sync my details** puts the titles, artists, albums and covers from your own library on the
   server, for the songs you have under other details there: it shows what would change first.
+- **Characters**: the ones this server adds to the game. Admins add, rename and remove them;
+  removing one takes effect for everyone at once.
 
 **Health.** `GET /health` answers `{ "ok": true, … }` with the number of players and parties while
 the server and its database work. Docker and Coolify use it to know when the server is up, and

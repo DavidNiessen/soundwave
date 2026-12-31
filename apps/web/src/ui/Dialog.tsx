@@ -46,6 +46,8 @@ interface Props {
   /** Actions for the bar while the dialog is open (Close is added). */
   actions?: Action[];
   closeLabel?: string;
+  /** What is in it declares the actions itself, Close among them (useActions). */
+  passive?: boolean;
   /** Asked before it closes: false keeps it open (it asks something first). */
   mayClose?(): boolean;
   /** A press outside closes it (true); false for a question a stray click must not answer. */
@@ -64,6 +66,7 @@ export function Dialog({
   onClose,
   actions = [],
   closeLabel = 'Close',
+  passive = false,
   outsideCloses = true,
   mayClose,
   hints,
@@ -81,7 +84,9 @@ export function Dialog({
     if (may.current?.() !== false) leave();
   }, [leave]);
 
-  useActions([...actions, { id: 'close', label: closeLabel, icon: X, kbd: 'Escape', sfx: 'back', bar: !backText, run: close }]);
+  useActions([...actions, { id: 'close', label: closeLabel, icon: X, kbd: 'Escape', sfx: 'back', bar: !backText, run: close }], {
+    passive,
+  });
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;

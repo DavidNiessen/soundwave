@@ -17,7 +17,9 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
  * The focus light: one ring that travels from control to control, taking each control's size and
  * corner radius as it lands. With the keyboard or a controller it follows focus; with a mouse it
  * follows the pointer, so pointing at a control looks the same as moving onto it. Touch players
- * never see it. The control it is on also carries `.is-focus` for its own lit state. A control
+ * never see it. The control it is on also carries `.is-focus` for its own lit state, and one that
+ * marks itself (`data-ring="none"`) carries only that: `:focus-visible` would not do, as browsers
+ * leave it out after a mouse click, also for a controller that takes over from there. A control
  * inside a larger box that reads as one control (a search field with its icon and key) has the ring
  * round that box: mark the box with `data-ring-box`.
  */
@@ -26,6 +28,7 @@ export function FocusRing() {
   useEffect(() => {
     const ring = ref.current!;
     let target: HTMLElement | null = null;
+    let marked: HTMLElement | null = null;
     let scroller: HTMLElement | null = null;
     let shown = false;
     let movedAt = 0;
@@ -57,7 +60,7 @@ export function FocusRing() {
       // (`data-ring-off`: a screen whose controls are hidden for the moment, as a replay's are.)
       if (mode === 'touch' || document.querySelector('[data-nav-off], [data-ring-off]')) return null;
       const el = usesFocus(mode) ? (document.activeElement as HTMLElement | null) : hovered;
-      if (!el || el === document.body || !el.isConnected || el.dataset.ring === 'none') return null;
+      if (!el || el === document.body || !el.isConnected) return null;
       // Behind an open dialog nothing is pointed at.
       if (mode === 'mouse') {
         const modals = document.querySelectorAll('[data-modal]');
@@ -69,10 +72,15 @@ export function FocusRing() {
 
     const frame = () => {
       raf = requestAnimationFrame(frame);
-      const el = pick();
+      const lit = pick();
+      if (lit !== marked) {
+        marked?.classList.remove('is-focus');
+        marked = lit;
+      }
+      // Looked at every frame: a control whose own classes change is drawn without this one.
+      if (lit && !lit.classList.contains('is-focus')) lit.classList.add('is-focus');
+      const el = lit?.dataset.ring === 'none' ? null : lit;
       if (el !== target) {
-        target?.classList.remove('is-focus');
-        el?.classList.add('is-focus');
         // Arriving from nowhere the ring fades in on the spot; between controls it glides.
         // Onto a new screen it lands with the control instead of flying across the change.
         ring.classList.toggle('glide', !!el && shown && !!target?.isConnected);
@@ -127,7 +135,7 @@ export function FocusRing() {
       cancelAnimationFrame(raf);
       document.removeEventListener('pointerover', over, true);
       document.documentElement.removeEventListener('pointerleave', gone);
-      target?.classList.remove('is-focus');
+      marked?.classList.remove('is-focus');
     };
   }, []);
   return <div ref={ref} className="focus-ring" aria-hidden />;

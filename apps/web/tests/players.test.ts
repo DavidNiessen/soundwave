@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { PARTS } from '@soundwave/core/chart/types';
 import { CHARACTERS } from '@soundwave/core/net/protocol';
-import { unpackFigure } from '../src/render/players/figure';
+import { checkFigure, unpackFigure } from '../src/render/players/figure';
 import { DEFAULT_BAND } from '../src/render/players/roster';
 
 const file = (id: string, part: string) => {
@@ -16,6 +16,8 @@ describe('the players’ figures', () => {
     for (const part of PARTS) {
       const f = await unpackFigure(file(id, part));
       expect(f).toMatchObject({ id, part });
+      // What a server's own are held to is no stricter than what the game's are.
+      checkFigure(f);
       expect(f.beats).toBe(part === 'vocals' ? 8 : 4);
       expect(f.frames).toBe(f.beats * 12);
       // Standing on the floor, about as tall as a person.

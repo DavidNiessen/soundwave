@@ -25,7 +25,10 @@ export type Area =
   | 'party'
   | 'between'
   | 'boards'
+  | 'stickers'
   | 'admin'
+  | 'you'
+  | 'wear'
   | 'look'
   | 'settings'
   | 'stages'
@@ -45,8 +48,11 @@ export const AREAS: { id: Area; label: string }[] = [
   { id: 'party', label: 'In a party' },
   { id: 'between', label: 'Between a party’s songs' },
   { id: 'boards', label: 'Leaderboards' },
+  { id: 'stickers', label: 'Your stickers' },
   { id: 'admin', label: 'Running a server' },
-  { id: 'look', label: 'Your look' },
+  { id: 'you', label: 'You tab' },
+  { id: 'wear', label: 'Putting stickers on' },
+  { id: 'look', label: 'Choosing your character' },
   { id: 'settings', label: 'Settings' },
   { id: 'stages', label: 'Stages' },
   { id: 'song', label: 'Playing a song' },
@@ -102,8 +108,9 @@ export const COMMANDS: Command[] = [
     { id: 'home.analysis', label: 'Songs being analyzed', key: 'KeyL', pad: 'b6', also: ['library'] },
     { id: 'home.update', label: 'Update the game', key: 'KeyU' },
     { id: 'home.install', label: 'Get the app', key: 'KeyI' },
-    // No controller button: the shoulder buttons reach the tab, and the Stage tab's New stage has this one.
+    // No controller button for these two: the shoulder buttons reach the tabs, and the Stage tab's New stage has this one.
     { id: 'home.together', label: 'Online tab', key: 'KeyT' },
+    { id: 'home.you', label: 'You tab', key: 'KeyP' },
     { id: 'home.replayKeep', label: 'Keep a replay', key: 'KeyK', pad: 'b8' },
     { id: 'home.replayExport', label: 'Export a replay’s video', key: 'KeyV', pad: 'b11' },
   ]),
@@ -126,6 +133,7 @@ export const COMMANDS: Command[] = [
     { id: 'lobby.part2', label: 'Lead', key: 'Digit2' },
     { id: 'lobby.part3', label: 'Bass', key: 'Digit3' },
     { id: 'lobby.part4', label: 'Drums', key: 'Digit4' },
+    { id: 'lobby.mode', label: 'Game mode', key: 'KeyM', pad: 'b7' },
     { id: 'lobby.settings', label: 'Settings', key: 'KeyS', pad: 'b8' },
   ]),
   ...cmd('results', [
@@ -136,6 +144,7 @@ export const COMMANDS: Command[] = [
     { id: 'results.part3', label: 'Next song: bass', key: 'Digit3' },
     { id: 'results.part4', label: 'Next song: drums', key: 'Digit4' },
     { id: 'results.replays', label: 'Watch the replays (after a set)', key: 'KeyV', pad: 'b8' },
+    { id: 'results.sticker', label: 'Pick up the sticker a song earned', key: 'KeyS', pad: 'b11', also: ['party', 'between'] },
   ]),
   // The Online tab, signed in: a party to start or join, the server's boards, the player's look and account.
   ...cmd('online', [
@@ -146,7 +155,6 @@ export const COMMANDS: Command[] = [
     { id: 'party.backup', label: 'Back up my identity (in Your account; signed out: bring one back)', key: 'KeyB' },
     { id: 'party.invite', label: 'Invite a friend', key: 'KeyF', pad: 'b8' },
     { id: 'party.boards', label: 'Leaderboards', key: 'KeyG', pad: 'b10' },
-    { id: 'party.avatar', label: 'Your look on the stage', key: 'KeyV' },
     { id: 'party.admin', label: 'Run the server', key: 'KeyM', pad: 'b11' },
   ]),
   // A party's room and lobby: the mode, the set, the player's part and being ready.
@@ -185,14 +193,30 @@ export const COMMANDS: Command[] = [
     { id: 'boards.week', label: 'This week, or all time', key: 'KeyW', pad: 'b3' },
     { id: 'boards.replays', label: 'Song boards, or shared replays', key: 'KeyR', pad: 'b8' },
   ]),
-  // Your look, edited on the Online tab.
+  // The sticker case, whose kinds the menus' tab keys switch, and a sticker picked up out of it.
+  ...cmd('stickers', [
+    { id: 'stickers.prev', label: 'Previous page, or sticker', key: 'Comma', pad: 'b6' },
+    { id: 'stickers.next', label: 'Next page, or sticker', key: 'Period', pad: 'b7' },
+    { id: 'stickers.flip', label: 'Turn a sticker over', key: 'KeyF', pad: 'b2' },
+    { id: 'stickers.lights', label: 'Lights on or off', key: 'KeyL', pad: 'b8' },
+    { id: 'stickers.wear', label: 'Wear the sticker', key: 'KeyW', pad: 'b3' },
+  ]),
+  // The player's own look, with nothing open yet.
+  ...cmd('you', [
+    { id: 'you.part', label: 'Stand at the next part', key: 'KeyN', pad: 'b3' },
+    { id: 'you.stickers', label: 'Your stickers', key: 'KeyC', pad: 'b2' },
+    { id: 'you.stats', label: 'Your stats and history', key: 'KeyH', pad: 'b8' },
+  ]),
+  // A card of it open; the menus' tab keys go from one thing to the next.
+  ...cmd('wear', [
+    { id: 'wear.left', label: 'Turn the sticker left', key: 'Comma', pad: 'b6' },
+    { id: 'wear.right', label: 'Turn the sticker right', key: 'Period', pad: 'b7' },
+    { id: 'wear.off', label: 'Take the sticker off', key: 'KeyX', pad: 'b2' },
+    { id: 'wear.around', label: 'Turn the player around', key: 'KeyR', pad: 'b8' },
+  ]),
   ...cmd('look', [
-    { id: 'look.part', label: 'Try it on at the next part', key: 'KeyP', pad: 'b3' },
-    { id: 'look.slot', label: 'Colour the next thing (top, bottom, instrument)', key: 'KeyF', pad: 'b2' },
-    { id: 'look.random', label: 'Surprise me (a random character and colours)', key: 'KeyX', pad: 'b8' },
-    { id: 'look.undo', label: 'Undo changes', key: 'KeyU' },
-    { id: 'look.own', label: 'Their own colours (none of yours)', key: 'KeyO' },
-    { id: 'look.save', label: 'Save your look', key: 'KeyK', pad: 'b9' },
+    { id: 'look.random', label: 'Surprise me (a random character and colours)', key: 'KeyG', pad: 'b3' },
+    { id: 'look.undo', label: 'Undo the surprise', key: 'KeyU', pad: 'b2' },
   ]),
   // The admin page's sections, by number, as its tiles stand.
   ...cmd('admin', [
@@ -204,7 +228,8 @@ export const COMMANDS: Command[] = [
     { id: 'admin.log', label: 'Moderation log', key: 'Digit5' },
     { id: 'admin.reports', label: 'Reported songs', key: 'Digit6' },
     { id: 'admin.duplicates', label: 'Possible duplicates', key: 'Digit7' },
-    { id: 'admin.add', label: 'Add songs to the server library', key: 'KeyA', pad: 'b8' },
+    { id: 'admin.characters', label: 'Characters', key: 'Digit8' },
+    { id: 'admin.add', label: 'Add songs, or a character, to the server', key: 'KeyA', pad: 'b8' },
     { id: 'admin.sort', label: 'Sort the server library another way', key: 'KeyS', pad: 'b2' },
     { id: 'admin.sync', label: 'Put your songs’ details on the server', key: 'KeyY', pad: 'b9' },
     { id: 'admin.select', label: 'Select or deselect a song of the server library', key: 'KeyX', pad: 'b3' },
@@ -370,7 +395,7 @@ export const MODIFIER_CODES = new Set([
 /** Whether a command works in an area (its own, or one it also works in). */
 const isIn = (c: Command, area: Area) => c.area === area || !!c.also?.includes(area);
 /** The main menu's own shortcuts, which every tab keeps (the Stage tab without Settings). */
-const HOME_ALWAYS = new Set(['home.together', 'home.settings', 'home.update', 'home.install']);
+const HOME_ALWAYS = new Set(['home.together', 'home.you', 'home.settings', 'home.update', 'home.install']);
 const always = (c: Command) => HOME_ALWAYS.has(c.id);
 /**
  * The shortcuts that answer at the same time, screen by screen: two of them on one input is a clash,
@@ -383,10 +408,26 @@ const SCREENS: ((c: Command) => boolean)[] = [
   (c) => always(c) || c.id === 'home.search' || c.id === 'home.new',
   (c) => (always(c) && c.id !== 'home.settings') || isIn(c, 'stages') || isIn(c, 'lists'),
   (c) => always(c) || c.id === 'home.search' || c.id.startsWith('home.replay') || isIn(c, 'lists'),
+  (c) => always(c) || isIn(c, 'you'),
   (c) => isIn(c, 'library') || isIn(c, 'lists'),
-  ...(['details', 'lobby', 'results', 'party', 'between', 'boards', 'admin', 'look', 'settings', 'song', 'replay', 'editor'] as const).map(
-    (a) => (c: Command) => isIn(c, a),
-  ),
+  ...(
+    [
+      'details',
+      'lobby',
+      'results',
+      'party',
+      'between',
+      'boards',
+      'admin',
+      'stickers',
+      'wear',
+      'look',
+      'settings',
+      'song',
+      'replay',
+      'editor',
+    ] as const
+  ).map((a) => (c: Command) => isIn(c, a)),
 ];
 /** A song and the editor take no menu shortcuts. */
 const withMenus = (o: Command) => o.area !== 'song' && o.area !== 'editor';
